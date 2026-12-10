@@ -6060,7 +6060,15 @@ def id.is(x, y):
     case Git.IdWord{_s} Git.IdNum{_n}:
       {==}
     case Git.IdWord{+s} Git.IdWord{+t}:
-      str_ord.cmp(String.order(s, t))
+      Equal.trans(Cmp, String.order(s, t),
+        oc(Git.ord.str(Cmp.is_eq(String.order(s, t)),
+          Cmp.is_le(String.order(s, t)))),
+        oc(Git.ord.str(String.eq(s, t), Cmp.is_le(String.order(s, t)))),
+        str_ord.cmp(String.order(s, t)),
+        Equal.cong(Bool, Cmp, b => oc(Git.ord.str(b, Cmp.is_le(String.order(s, t)))),
+          Cmp.is_eq(String.order(s, t)), String.eq(s, t),
+          Equal.sym(Bool, String.eq(s, t), Cmp.is_eq(String.order(s, t)),
+            Eq.string_eq_order(s, t))))
 
 # LAW: two identifiers compared the other way round
 law id.flip:

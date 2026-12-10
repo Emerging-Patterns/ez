@@ -1,6 +1,7 @@
 # proofs of laws/TargetClassified.bend
 import Base
 import ../src/check/eq.bend as Eq
+import ../src/check/str.bend as Str
 import ../src/pkg/pkg.bend as K
 import ../src/add/world.bend as A
 import ../src/ez/target.bend as Tgt
@@ -94,17 +95,24 @@ law no_url.arm:
     == True{} : Bool}
   for ih: {Tgt.name.all(r) == True{} : Bool}
     -> {String.contains(r ++ t, "://") == String.contains(t, "://") : Bool}
-  {String.contains.if(r ++ t, "://", String.starts_with.go.if("//", r ++ t, c))
+  {String.contains.if(r ++ t, "://", String.contains.pre("//", r ++ t, c))
     == String.contains(t, "://") : Bool}
 
 def no_url.arm(r, t, c, s, d, ti, w, e, ih):
   match c:
     case True{}:
       Eq.bit.absurd(&2,
-        {String.contains.if(r ++ t, "://", String.starts_with.go.if("//", r ++ t, True{}))
+        {String.contains.if(r ++ t, "://", String.contains.pre("//", r ++ t, True{}))
           == String.contains(t, "://") : Bool}, e)
     case False{}:
-      ih(keep_true(Tgt.kind.slash(s, d, ti, w), r, e))
+      Equal.trans(Bool,
+        String.contains.if(r ++ t, "://", String.contains.pre("//", r ++ t, False{})),
+        String.contains(r ++ t, "://"),
+        String.contains(t, "://"),
+        Equal.cong(Bool, Bool, x => String.contains.if(r ++ t, "://", x),
+          String.contains.pre("//", r ++ t, False{}), False{},
+          Str.contains_pre_false("//", r ++ t)),
+        ih(keep_true(Tgt.kind.slash(s, d, ti, w), r, e)))
 
 # LAW: a name puts no `://` in front of what follows it
 law no_url:
@@ -410,7 +418,14 @@ def no_url_two(a, b, ea, eb):
       String.contains(a ++ ("/" ++ b), "://"),
       String.contains(b, "://"),
       String.contains(b ++ "", "://"),
-      no_url(a, "/" ++ b, seg_name(a, ea)),
+      Equal.trans(Bool,
+        String.contains(a ++ ("/" ++ b), "://"),
+        String.contains("/" ++ b, "://"),
+        String.contains(b, "://"),
+        no_url(a, "/" ++ b, seg_name(a, ea)),
+        Equal.cong(Bool, Bool, x => String.contains.if(b, "://", x),
+          String.contains.pre("//", b, False{}), False{},
+          Str.contains_pre_false("//", b))),
       Equal.cong(String, Bool, y => String.contains(y, "://"), b, b ++ "",
         Equal.sym(String, b ++ "", b, Eq.append_nil(b)))),
     no_url(b, "", seg_name(b, eb)))

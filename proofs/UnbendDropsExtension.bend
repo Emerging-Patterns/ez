@@ -4,89 +4,6 @@ import ../src/check/eq.bend as Eq
 import ../laws/UnbendDropsExtension.bend as Laws
 import ./lemmas/NatSubSelf.bend as M1
 
-# LAW: reversing a concatenation is concatenating the reverses
-law reverse_go_app:
-  for a: String
-  for +b: String
-  for +acc: String
-  {String.reverse.go(String.append(a, b), acc)
-    == String.reverse.go(b, String.reverse.go(a, acc)) : String}
-
-def reverse_go_app(a, b, acc):
-  match a:
-    case SNil{}:
-      {==}
-    case SCon{+h, +t}:
-      reverse_go_app(t, b, SCon{h, acc})
-
-# LAW: the accumulator of a reverse is appended after what was reversed
-law reverse_go_acc:
-  for s: String
-  for +acc: String
-  {String.reverse.go(s, acc)
-    == String.append(String.reverse.go(s, SNil{}), acc) : String}
-
-def reverse_go_acc(s, acc):
-  match s:
-    case SNil{}:
-      {==}
-    case SCon{+h, +t}:
-      Equal.trans(String,
-        String.reverse.go(t, SCon{h, acc}),
-        String.append(String.reverse.go(t, SNil{}), SCon{h, acc}),
-        String.append(String.reverse.go(SCon{h, t}, SNil{}), acc),
-        reverse_go_acc(t, SCon{h, acc}),
-        Equal.trans(String,
-          String.append(String.reverse.go(t, SNil{}), SCon{h, acc}),
-          String.append(String.append(String.reverse.go(t, SNil{}),
-            SCon{h, SNil{}}), acc),
-          String.append(String.reverse.go(t, SCon{h, SNil{}}), acc),
-          Equal.sym(String,
-            String.append(String.append(String.reverse.go(t, SNil{}),
-              SCon{h, SNil{}}), acc),
-            String.append(String.reverse.go(t, SNil{}), SCon{h, acc}),
-            Eq.append_assoc(String.reverse.go(t, SNil{}), SCon{h, SNil{}},
-              acc)),
-          Equal.cong(String, String, x => String.append(x, acc),
-            String.append(String.reverse.go(t, SNil{}), SCon{h, SNil{}}),
-            String.reverse.go(t, SCon{h, SNil{}}),
-            Equal.sym(String,
-              String.reverse.go(t, SCon{h, SNil{}}),
-              String.append(String.reverse.go(t, SNil{}), SCon{h, SNil{}}),
-              reverse_go_acc(t, SCon{h, SNil{}})))))
-
-law reverse_append:
-  for +a: String
-  for +b: String
-  {String.reverse(String.append(a, b))
-    == String.append(String.reverse(b), String.reverse(a)) : String}
-
-def reverse_append(a, b):
-  Equal.trans(String,
-    String.reverse.go(String.append(a, b), SNil{}),
-    String.reverse.go(b, String.reverse.go(a, SNil{})),
-    String.append(String.reverse.go(b, SNil{}), String.reverse.go(a, SNil{})),
-    reverse_go_app(a, b, SNil{}),
-    reverse_go_acc(b, String.reverse.go(a, SNil{})))
-
-# LAW: a string with `.bend` glued on ends with `.bend`
-law ends_bend:
-  for +p: String
-  {String.ends_with(p ++ ".bend", ".bend") == True{} : Bool}
-
-def ends_bend(p):
-  Equal.trans(Bool,
-    String.starts_with(String.reverse(p ++ ".bend"), String.reverse(".bend")),
-    String.starts_with(String.append(String.reverse(".bend"), String.reverse(p)),
-      String.reverse(".bend")),
-    True{},
-    Equal.cong(String, Bool,
-      s => String.starts_with(s, String.reverse(".bend")),
-      String.reverse(p ++ ".bend"),
-      String.append(String.reverse(".bend"), String.reverse(p)),
-      reverse_append(p, ".bend")),
-    Eq.starts_append(String.reverse(".bend"), String.reverse(p)))
-
 # LAW: taking as many characters as a prefix has leaves the prefix
 law take_prefix:
   for +p: String
@@ -207,6 +124,102 @@ def add_sub(n, m):
         sub_add_succ(p, m),
         Equal.cong(Nat, Nat, k => 1n+k,
           Nat.sub(Nat.add(p, m), m), p, add_sub(p, m)))
+
+# LAW: counting a string's chars on from a start adds them to it
+law ends_len:
+  for +s: String
+  for +n: Nat
+  {String.ends_with.len(s, n) == Nat.add(String.length(s), n) : Nat}
+
+def ends_len(s, n):
+  match s:
+    case SNil{}:
+      {==}
+    case SCon{_h, +t}:
+      Equal.trans(Nat,
+        String.ends_with.len(t, 1n+n),
+        Nat.add(String.length(t), 1n+n),
+        1n+Nat.add(String.length(t), n),
+        ends_len(t, 1n+n),
+        add_succ_right(String.length(t), n))
+
+# LAW: adding zero on the right leaves the number
+law add_zero_right:
+  for +m: Nat
+  {Nat.add(m, 0n) == m : Nat}
+
+def add_zero_right(m):
+  match m:
+    case 0n:
+      {==}
+    case 1n+p:
+      Equal.cong(Nat, Nat, x => 1n+x, Nat.add(p, 0n), p, add_zero_right(p))
+
+# LAW: dropping as many characters as a prefix has leaves what follows it
+law drop_prefix:
+  for +p: String
+  for +s: String
+  {String.drop(String.append(p, s), String.length(p)) == s : String}
+
+def drop_prefix(p, s):
+  match p:
+    case SNil{}:
+      match s:
+        case SNil{}:
+          {==}
+        case SCon{_h, _t}:
+          {==}
+    case SCon{_h, +t}:
+      drop_prefix(t, s)
+
+# LAW: a string with `.bend` glued on ends with `.bend`
+law ends_bend:
+  for +p: String
+  {String.ends_with(p ++ ".bend", ".bend") == True{} : Bool}
+
+# the count of what is in front of the suffix is the prefix's length, so the
+# drop leaves the suffix, which equals itself
+def ends_bend(p):
+  Equal.trans(Bool,
+    String.eq(String.drop(p ++ ".bend",
+      Nat.sub(String.ends_with.len(p ++ ".bend", 0n),
+        String.ends_with.len(".bend", 0n))), ".bend"),
+    String.eq(String.drop(p ++ ".bend", String.length(p)), ".bend"),
+    True{},
+    Equal.cong(Nat, Bool,
+      n => String.eq(String.drop(p ++ ".bend", n), ".bend"),
+      Nat.sub(String.ends_with.len(p ++ ".bend", 0n),
+        String.ends_with.len(".bend", 0n)),
+      String.length(p),
+      Equal.trans(Nat,
+        Nat.sub(String.ends_with.len(p ++ ".bend", 0n),
+          String.ends_with.len(".bend", 0n)),
+        Nat.sub(Nat.add(String.length(p), String.length(".bend")),
+          String.length(".bend")),
+        String.length(p),
+        Equal.cong(Nat, Nat, n => Nat.sub(n, String.length(".bend")),
+          String.ends_with.len(p ++ ".bend", 0n),
+          Nat.add(String.length(p), String.length(".bend")),
+          Equal.trans(Nat,
+            String.ends_with.len(p ++ ".bend", 0n),
+            String.length(p ++ ".bend"),
+            Nat.add(String.length(p), String.length(".bend")),
+            Equal.trans(Nat,
+              String.ends_with.len(p ++ ".bend", 0n),
+              Nat.add(String.length(p ++ ".bend"), 0n),
+              String.length(p ++ ".bend"),
+              ends_len(p ++ ".bend", 0n),
+              add_zero_right(String.length(p ++ ".bend"))),
+            length_append(p, ".bend"))),
+        add_sub(String.length(p), String.length(".bend")))),
+    Equal.trans(Bool,
+      String.eq(String.drop(p ++ ".bend", String.length(p)), ".bend"),
+      String.eq(".bend", ".bend"),
+      True{},
+      Equal.cong(String, Bool, x => String.eq(x, ".bend"),
+        String.drop(p ++ ".bend", String.length(p)), ".bend",
+        drop_prefix(p, ".bend")),
+      Eq.string_eq_self(".bend")))
 
 def Laws.unbend_ext(p):
   Equal.trans(String,

@@ -104,16 +104,6 @@ def string_order_self(s):
               U32.cmp(x, x), EQ{}, u32_cmp_self(x)),
             string_order_self(t))
 
-# LAW: a string equals itself. Every lookup in this project turns on it.
-law string_eq_self:
-  for +s: String
-  {String.eq(s, s) == True{} : Bool}
-
-# equality is the walk's answer read as a bit, so the walk's law answers
-def string_eq_self(s):
-  Equal.cong(Cmp, Bool, r => Cmp.is_eq(r),
-    String.order.go(s, s, EQ{}), EQ{}, string_order_self(s))
-
 # LAW: a char equals itself
 law char_eq_self:
   for +c: Char
@@ -125,6 +115,89 @@ def char_eq_self(c):
     case Chr{+x}:
       Equal.cong(Cmp, Bool, r => Cmp.is_eq(r), U32.cmp(x, x), EQ{},
         u32_cmp_self(x))
+
+# LAW: a string equals itself. Every lookup in this project turns on it.
+law string_eq_self:
+  for +s: String
+  {String.eq(s, s) == True{} : Bool}
+
+# by induction on the string: each character equals itself, so the walk goes on
+# to the tail
+def string_eq_self(s):
+  match s:
+    case SNil{}:
+      {==}
+    case SCon{+h, +t}:
+      Equal.trans(Bool,
+        String.eq.go(t, t, Char.is_eq(h, h)),
+        String.eq.go(t, t, True{}),
+        True{},
+        Equal.cong(Bool, Bool, x => String.eq.go(t, t, x),
+          Char.is_eq(h, h), True{}, char_eq_self(h)),
+        string_eq_self(t))
+
+# LAW: a walk in order that goes on from a start reads as equal as the walk
+# of the strings from the same start, given the tails' own answer
+law string_eq_order.go:
+  for +t1: String
+  for +t2: String
+  for c: Cmp
+  for ih: {String.eq(t1, t2) == Cmp.is_eq(String.order.go(t1, t2, EQ{})) : Bool}
+  {String.eq.go(t1, t2, Cmp.is_eq(c)) == Cmp.is_eq(String.order.go(t1, t2, c)) : Bool}
+
+# a start of LT or GT is the walk's answer, and a start of EQ is the tails'
+def string_eq_order.go(t1, t2, c, ih):
+  match t1 t2:
+    case SNil{} SNil{}:
+      match c:
+        case LT{}:
+          {==}
+        case EQ{}:
+          ih
+        case GT{}:
+          {==}
+    case SNil{} SCon{Chr{_x}, _t}:
+      match c:
+        case LT{}:
+          {==}
+        case EQ{}:
+          ih
+        case GT{}:
+          {==}
+    case SCon{Chr{_x}, _t} SNil{}:
+      match c:
+        case LT{}:
+          {==}
+        case EQ{}:
+          ih
+        case GT{}:
+          {==}
+    case SCon{Chr{_x}, _r1} SCon{Chr{_y}, _r2}:
+      match c:
+        case LT{}:
+          {==}
+        case EQ{}:
+          ih
+        case GT{}:
+          {==}
+
+# LAW: two strings are equal when the walk in order over them ends equal
+law string_eq_order:
+  for +a: String
+  for +b: String
+  {String.eq(a, b) == Cmp.is_eq(String.order.go(a, b, EQ{})) : Bool}
+
+# by induction on both strings, each pair of chars compared once
+def string_eq_order(a, b):
+  match a b:
+    case SNil{} SNil{}:
+      {==}
+    case SNil{} SCon{Chr{_x}, _t}:
+      {==}
+    case SCon{Chr{_x}, _t} SNil{}:
+      {==}
+    case SCon{Chr{+x}, +t1} SCon{Chr{+y}, +t2}:
+      string_eq_order.go(t1, t2, U32.cmp(x, y), string_eq_order(t1, t2))
 
 # A bit is one thing or the other, never both, so an equation between the two
 # holds anything at all. Every proof that lifts a computed condition into a

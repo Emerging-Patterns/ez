@@ -9,8 +9,8 @@ law contains_slash.arm:
   for t: String
   for +rest: String
   for b: Bool
-  for eb: {b == String.starts_with(SCon{h, String.append(t, SCon{'/', rest})},
-    "/") : Bool}
+  for eb: {b == String.contains.at("/", h, String.append(t, SCon{'/', rest}))
+    : Bool}
   for ih: {String.contains(String.append(t, SCon{'/', rest}), "/") == True{}
     : Bool}
   {String.contains(SCon{h, String.append(t, SCon{'/', rest})}, "/") == True{}
@@ -36,24 +36,24 @@ def contains_slash(s, rest):
   match s:
     case SNil{}:
       Equal.trans(Bool,
-        String.contains.if(rest, "/", String.starts_with(SCon{'/', rest}, "/")),
+        String.contains.if(rest, "/", String.contains.at("/", '/', rest)),
         String.contains.if(rest, "/", True{}),
         True{},
         Equal.cong(Bool, Bool,
           x => String.contains.if(rest, "/", x),
-          String.starts_with(SCon{'/', rest}, "/"), True{},
+          String.contains.at("/", '/', rest), True{},
           Equal.trans(Bool,
-            String.starts_with.go.if("", rest, Char.is_eq('/', '/')),
-            String.starts_with.go.if("", rest, True{}),
+            String.contains.pre("", rest, Char.is_eq('/', '/')),
+            String.contains.pre("", rest, True{}),
             True{},
             Equal.cong(Bool, Bool,
-              x => String.starts_with.go.if("", rest, x),
+              x => String.contains.pre("", rest, x),
               Char.is_eq('/', '/'), True{}, Eq.char_eq_self('/')),
-            Eq.starts_nil(rest))),
+            {==})),
         {==})
     case SCon{+h, +t}:
       contains_slash.arm(h, t, rest,
-        String.starts_with(SCon{h, String.append(t, SCon{'/', rest})}, "/"),
+        String.contains.at("/", h, String.append(t, SCon{'/', rest})),
         {==}, contains_slash(t, rest))
 
 def L1.hub_named(h, rest):

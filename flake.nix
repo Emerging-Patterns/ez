@@ -5,10 +5,10 @@
   description = "ez: dependency tracking, lockfile and vendoring tool for Bend 2, written in Bend";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-  # the commit that packages bend 2.0.40 ("The flake names 2.0.40"; the
-  # v2.0.40 tag may package the release before it)
+  # the commit that packages bend 2.0.41 ("The flake names 2.0.41"; the
+  # v2.0.41 tag may package the release before it)
   inputs.bend = {
-    url = "github:bendlang/bend/222de9901d4e3551c2b347da02e02a10098a28b2";
+    url = "github:bendlang/bend/24cb8940881f80e3123d868f57f18c60592c7a8b";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
