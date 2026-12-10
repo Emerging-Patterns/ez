@@ -360,44 +360,21 @@ def eq_tail.cmp(x, y, t1, t2, c, ec, e):
       Equal.sym(String, t1, t2, cmp_true(t1, t2, cmp_tail.cmp(x, y, t1, t2, c, ec, e)))),
     Eq.string_eq_self(t1))
 
-# LAW: a walk in order that ends equal began equal: from LT or GT it never
-# moves
-law order_start:
-  for a: String
-  for b: String
-  for c: Cmp
-  for e: {Cmp.is_eq(String.order.go(a, b, c)) == True{} : Bool}
-  {c == EQ{} : Cmp}
+# LAW: a walk of two tails that ends True began with a True bit
+law eq_go_head:
+  for t1: String
+  for t2: String
+  for b: Bool
+  for e: {String.eq.go(t1, t2, b) == True{} : Bool}
+  {b == True{} : Bool}
 
-# every arm the walk takes on a start other than EQ answers that start
-def order_start(a, b, c, e):
-  match a b:
-    case SNil{} SNil{}:
-      cmp_is_eq(c, e)
-    case SNil{} SCon{h, t}:
-      match c:
-        case LT{}:
-          Eq.bit.absurd(&2, {LT{} == EQ{} : Cmp}, e)
-        case EQ{}:
-          {==}
-        case GT{}:
-          Eq.bit.absurd(&2, {GT{} == EQ{} : Cmp}, e)
-    case SCon{Chr{x}, t} SNil{}:
-      match c:
-        case LT{}:
-          Eq.bit.absurd(&2, {LT{} == EQ{} : Cmp}, e)
-        case EQ{}:
-          {==}
-        case GT{}:
-          Eq.bit.absurd(&2, {GT{} == EQ{} : Cmp}, e)
-    case SCon{Chr{x}, t1} SCon{Chr{y}, t2}:
-          match c:
-            case LT{}:
-              Eq.bit.absurd(&2, {LT{} == EQ{} : Cmp}, e)
-            case EQ{}:
-              {==}
-            case GT{}:
-              Eq.bit.absurd(&2, {GT{} == EQ{} : Cmp}, e)
+# a False bit ends the walk at False
+def eq_go_head(_t1, _t2, b, e):
+  match b:
+    case False{}:
+      Eq.bit.absurd(&2, {False{} == True{} : Bool}, e)
+    case True{}:
+      {==}
 
 # LAW: two strings with a first char each, which read as equal, have one
 # first char
@@ -410,12 +387,11 @@ law eq_head:
   {h1 == h2 : Char}
 
 # the walk goes on to the tails from the heads' comparison, which must have
-# been EQ for the walk to end equal
+# been True for the walk to end True
 def eq_head(h1, h2, t1, t2, e):
   match h1 h2:
     case Chr{+x} Chr{+y}:
-      u32_eq(x, y, Equal.cong(Cmp, Bool, k => Cmp.is_eq(k), U32.cmp(x, y), EQ{},
-        order_start(t1, t2, U32.cmp(x, y), e)))
+      u32_eq(x, y, eq_go_head(t1, t2, Cmp.is_eq(U32.cmp(x, y)), e))
 
 # LAW: and the rest of each reads as equal
 law eq_tail:
@@ -426,14 +402,16 @@ law eq_tail:
   for +e: {String.eq(SCon{h1, t1}, SCon{h2, t2}) == True{} : Bool}
   {String.eq(t1, t2) == True{} : Bool}
 
-# and the walk over the tails started from that EQ
+# and the walk over the tails started from that True
 def eq_tail(h1, h2, t1, t2, e):
   match h1 h2:
     case Chr{+x} Chr{+y}:
       Equal.trans(Bool, String.eq(t1, t2),
-        Cmp.is_eq(String.order.go(t1, t2, U32.cmp(x, y))), True{},
-        Equal.cong(Cmp, Bool, k => Cmp.is_eq(String.order.go(t1, t2, k)), EQ{}, U32.cmp(x, y),
-          Equal.sym(Cmp, U32.cmp(x, y), EQ{}, order_start(t1, t2, U32.cmp(x, y), e))),
+        String.eq.go(t1, t2, Cmp.is_eq(U32.cmp(x, y))), True{},
+        Equal.cong(Bool, Bool, k => String.eq.go(t1, t2, k), True{},
+          Cmp.is_eq(U32.cmp(x, y)),
+          Equal.sym(Bool, Cmp.is_eq(U32.cmp(x, y)), True{},
+            eq_go_head(t1, t2, Cmp.is_eq(U32.cmp(x, y)), e))),
         e)
 
 # LAW: two strings that compare equal are one string
@@ -1003,6 +981,25 @@ def rev_last(a, c, acc):
     case SCon{+h, +t}:
       rev_last(t, c, SCon{h, acc})
 
+# LAW: a pattern that already failed at a char fails at the next, whatever the
+# strings
+law contains_pre_false:
+  for p: String
+  for +s: String
+  {String.contains.pre(p, s, False{}) == False{} : Bool}
+
+# the walk answers False before it reads either string
+def contains_pre_false(p, s):
+  match p s:
+    case SNil{} SNil{}:
+      {==}
+    case SNil{} SCon{_h, _t}:
+      {==}
+    case SCon{_h, _t} SNil{}:
+      {==}
+    case SCon{_h1, _t1} SCon{_h2, _t2}:
+      {==}
+
 # LAW: a string holds what the text after it holds
 law contains_after:
   for +a: String
@@ -1033,7 +1030,7 @@ def contains_after(a, b, p, e):
     case SNil{}:
       e
     case SCon{+h, +t}:
-      contains_after.go(t, b, p, String.starts_with(SCon{h, String.append(t, b)}, p),
+      contains_after.go(t, b, p, String.contains.at(p, h, String.append(t, b)),
         contains_after(t, b, p, e))
 
 # ---------------------------------------------------------------------------

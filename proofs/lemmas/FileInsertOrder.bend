@@ -95,9 +95,9 @@ law eq.is.order:
   for +b: String
   {String.eq(a, b) == Cmp.is_eq(String.order(a, b)) : Bool}
 
-# Base's String.eq is that comparison read as a bit
-def eq.is.order(_a, _b):
-  {==}
+# Base's String.eq is that comparison read as a bit, by induction on the strings
+def eq.is.order(a, b):
+  Eq.string_eq_order(a, b)
 
 # LAW: of two comparisons that are not a tie, exactly one is at most EQ
 law le.excl.go:

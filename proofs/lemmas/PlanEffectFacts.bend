@@ -992,7 +992,7 @@ def contains_url(a, b):
       {==}
     case SCon{+h, +t}:
       contains_url.arm(t ++ ("://" ++ b),
-        String.starts_with(SCon{h, t ++ ("://" ++ b)}, "://"),
+        String.contains.at("://", h, t ++ ("://" ++ b)),
         contains_url(t, b))
 
 # LAW: the ledger's name for a git source it holds first is that name
