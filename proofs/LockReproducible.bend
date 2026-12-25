@@ -6,11 +6,13 @@ import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
 import ../laws/HashPathIsHubImport.bend as L1
+import ../laws/HeaderReadAsScanned.bend as L3
 import ../laws/LockReproducible.bend as Laws
 import ../laws/ImportHashIsFirstComponent.bend as L2
 import ../laws/defs/Slashless.bend as D1
 import ./lemmas/ContainsSlash.bend as M1
 import ./lemmas/PlanEffectFacts.bend as M2
+import ./lemmas/HeaderScan.bend as M3
 
 # LAW: how the bytes arrived, as a fresh clone would have it, is judged as it
 # was, for a source of either kind
@@ -777,8 +779,11 @@ def Laws.root_reads_as_bend(
   np
 ):
   %Equal.sym(Bool, String.starts_with(at, ".ez/"), False{}, ez)
-    : {L.seen.holds(Bool.pick(List<&2, String>, _, [], L.specs(K.scan.mods(K.scan(text)))),
+    : {L.seen.holds(Bool.pick(List<&2, String>, _, [], L.specs(K.header(text))),
       "0x" ++ hash) == True{} : Bool}
+  %Equal.sym(List<&2, String>, K.header(text), K.scan.mods(K.scan(text)),
+      L3.header_as_scanned(text))
+    : {L.seen.holds(L.specs(_), "0x" ++ hash) == True{} : Bool}
   %Equal.sym(List<&2, String>, String.lines(text), List.append(&2, String, pre,
     Laws.hub.line(lead, o <> os, hash, path, w <> ws, r <> rs, SCon{n, ns}, tail) <> post), ls)
     : {L.seen.holds(L.specs(K.scan.mods(K.scan.fin(K.scan.walk(_, K.Head{True{}, [], []})))),

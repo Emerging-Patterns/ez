@@ -86,7 +86,7 @@ def kids(srcs: List<&2, String>) -> List<&2, String>:
     case []:
       []
     case h <> t:
-      List.append(&2, String, specs(K.scan.mods(K.scan(h))), kids(t))
+      List.append(&2, String, specs(K.header(h)), kids(t))
 
 # an import's `<name>@<version>`, or nothing when it names no package by
 # name. A named import is a dependency, never a module of this project
@@ -110,7 +110,7 @@ def kids.named(srcs: List<&2, String>) -> List<&2, String>:
     case []:
       []
     case h <> t:
-      List.append(&2, String, named(K.scan.mods(K.scan(h))), kids.named(t))
+      List.append(&2, String, named(K.header(h)), kids.named(t))
 
 # the hash this name names when it is the one looked for, otherwise the
 # rest's. The rest arrives as a thunk, so the first hit ends the scan.

@@ -199,7 +199,7 @@ def walk.packs(wk: Walk) -> List<&2, L.Pack>:
 def roots.one(+src: W.Source) -> List<&2, String>:
   W.Source{at, text} = src
   Bool.pick(List<&2, String>, String.starts_with(at, ".ez/"), [],
-    L.specs(K.scan.mods(K.scan(text))))
+    L.specs(K.header(text)))
 
 # every hub package the committed sources import. Every committed `.bend`
 # file is a root, so no local import has to be followed, and a file that is
@@ -215,7 +215,7 @@ def roots(fs: List<&2, W.Source>) -> List<&2, String>:
 def roots.named.one(+src: W.Source) -> List<&2, String>:
   W.Source{at, text} = src
   Bool.pick(List<&2, String>, String.starts_with(at, ".ez/"), [],
-    L.named(K.scan.mods(K.scan(text))))
+    L.named(K.header(text)))
 
 # every name the committed sources import. Each must be one ez.toml records
 # a dependency by.
@@ -268,9 +268,8 @@ def walk.of(+led: M.Read, listing: W.Listing, +ns: List<&2, L.Name>, +js: List<&
     case W.Unlisted{why}:
       Walk{[], [], [], why}
     case W.Listed{+fs}:
-      walk(walk.fuel(List.append(&2, String, roots(fs), L.name.hashes(ns, roots.named(fs))), ns, js),
-        L.ledger.read(led), ns, js,
-        Walk{List.append(&2, String, roots(fs), L.name.hashes(ns, roots.named(fs))), [], [], ""})
+      +queue = List.append(&2, String, roots(fs), L.name.hashes(ns, roots.named(fs)))
+      walk(walk.fuel(queue, ns, js), L.ledger.read(led), ns, js, Walk{queue, [], [], ""})
 
 # the committed sources a listing holds, none when git could not list them
 def listing.files(listing: W.Listing) -> List<&2, W.Source>:
