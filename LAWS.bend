@@ -130,6 +130,7 @@ import ./laws/LockPinsReadBack.bend as LockPinsReadBack
 import ./laws/LockRecordsItsPins.bend as LockRecordsItsPins
 import ./laws/LockReproducible.bend as LockReproducible
 import ./laws/LookupFindsFirstDependency.bend as LookupFindsFirstDependency
+import ./laws/LostNameReadFromImports.bend as LostNameReadFromImports
 import ./laws/ManifestIgnoresFileOrder.bend as ManifestIgnoresFileOrder
 import ./laws/MatchingNarHashPasses.bend as MatchingNarHashPasses
 import ./laws/MishashedBodyRefused.bend as MishashedBodyRefused

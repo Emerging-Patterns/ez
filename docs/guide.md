@@ -216,11 +216,14 @@ nor its `LICENSE` files. ez keeps that recorded name, as cargo and uv keep a
 checksum they recorded: when the full manifest does not match the name,
 `ez lock` and `ez lock --upgrade` judge such a checkout without its README,
 and, when that does not match either, without its README and its `LICENSE`
-files. Only a new `ez add` takes the new rule. A package published to the
-hub by a bend before 2.0.40 is named without its README, so to depend on it
-by the name the hub serves, run `ez add`, copy the section `ez.lock.toml` has
-for it over the one in ez.toml with that hash in place of its own, and run
-`ez lock`, which judges the checkout by the older rule.
+files. Only a new `ez add` takes the new rule. When the lock that recorded the
+name is gone, or never had it, `ez lock` takes the one your sources import
+(`laws/LostNameReadFromImports.bend`): if a committed `.bend` file imports the
+checkout by one of those older names, the lock keeps it, and otherwise the
+dependency gets today's name. So to depend on a package that a bend before
+2.0.40 published, by the name the hub serves, write its section in ez.toml
+with its repo and tag or commit, import it by that name, commit the file, and
+run `ez lock`.
 
 ### Naming
 

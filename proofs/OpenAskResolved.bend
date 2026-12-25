@@ -152,31 +152,42 @@ def Laws.git_ask_resolved(
   troot,
   files,
   sums,
+  used,
+  as,
   given,
   tip,
   tree,
   there,
   walk,
+  srcs,
+  named,
   fits
 ):
   +asked : M.Dep = M.Dep{name, "", entry, M.Git{url, rev, tag, root, nar, vend}}
   +from = Path.anchor(dir, url)
   +own = Laws.entry.of(entry, fs)
-  +rec : M.Dep = M.Dep{name, hash, own, M.Git{from, to, tag, troot, tnar, False{}}}
-  +says = Open.dep.says(asked, hash, to)
-  +laid : List<&2, Up.Laid> = [Up.Laid{hash, tnar, K.manifest_of(sums), K.texts(K.files_of(sums), files)}]
+  +rec : M.Dep = M.Dep{name, as, own, M.Git{from, to, tag, troot, tnar, False{}}}
+  +says = Open.dep.says(asked, as, to)
+  +laid : List<&2, Up.Laid> = [Up.Laid{as, tnar, K.manifest_of(sums), K.texts(K.files_of(sums), files)}]
   +want : Open.Res = Open.Got{rec, says, laid}
   +ask : Up.Ask = Up.Clone{from, to}
+  +at_tree : Open.Tree = Open.Tree{from, to, own, tnar}
   %Equal.sym(Bool, String.is_empty(Laws.ref(rev, tag)), False{}, given)
     : {Open.git.one(_, rs, dir, asked, from, Laws.ref(rev, tag)) == want : Open.Res}
   %Equal.sym(Up.Tip, Up.follow(rs, from, Laws.ref(rev, tag)), Up.At{to, tt, br}, tip)
     : {Open.git.tip(_, rs, dir, asked, from) == want : Open.Res}
   %Equal.sym(Up.Heard, Up.heard(rs, ask), Up.Heard{Up.Cloned{tnar, fs}}, tree)
-    : {Open.git.tree(_, ask, dir, asked, from, to) == want : Open.Res}
+    : {Open.git.tree(_, ask, rs, dir, asked, from, to) == want : Open.Res}
   %Equal.sym(Maybe<&2, String>, K.look(fs, Path.norm(own)), Some{at}, there)
-    : {Open.git.entry(_, dir, asked, from, to, own, tnar, fs) == want : Open.Res}
+    : {Open.git.entry(_, rs, dir, asked, at_tree, fs) == want : Open.Res}
   %Equal.sym(K.Walked, K.of.fuel(K.walk.fuel(fs), Path.norm(own), fs), K.Walked{hash, troot, files, sums}, walk)
-    : {Open.git.walked(_, dir, asked, from, to, own, tnar) == want : Open.Res}
+    : {Open.git.walked(_, rs, dir, asked, at_tree) == want : Open.Res}
+  %Equal.sym(Up.Srcs, Up.sources(rs, Up.Committed{}), Up.Srcs{used}, srcs)
+    : {Open.git.known(_, dir, asked, at_tree, hash, troot, files, sums) == want : Open.Res}
+  %Equal.sym(String, Open.git.name(hash, K.files_of(sums), Open.imported(used)), as, named)
+    : {Open.dep.fit(Book.dep.answers(dir, asked, M.Dep{name, _, own, M.Git{from, to, tag, troot, tnar, False{}}}), name,
+        M.Dep{name, _, own, M.Git{from, to, tag, troot, tnar, False{}}}, Open.dep.says(asked, _, to),
+        [Up.Laid{_, tnar, K.manifest_of(sums), K.texts(K.files_of(sums), files)}]) == want : Open.Res}
   %Equal.sym(Bool, Book.dep.answers(dir, asked, rec), True{}, fits)
     : {Open.dep.fit(_, name, rec, says, laid) == want : Open.Res}
   {==}
@@ -400,24 +411,45 @@ def ans_hub(none, rs, dir, hub, dep, nv):
       ans_one(K.name.ok(nv), rs, dir, hub, dep, nv)
 
 # LAW: so at this step
-law ans_walked:
-  for got: K.Walked
+law ans_known:
+  for srcs: Up.Srcs
   for +dir: String
   for +dep: M.Dep
-  for +url: String
-  for +rev: String
-  for +entry: String
-  for +nar: String
-  {ans(dir, dep, Open.git.walked(got, dir, dep, url, rev, entry, nar)) == True{} : Bool}
+  for +tree: Open.Tree
+  for +hash: String
+  for +root: String
+  for fs: List<&2, K.Source>
+  for +sums: List<&2, K.Item>
+  {ans(dir, dep, Open.git.known(srcs, dir, dep, tree, hash, root, fs, sums)) == True{} : Bool}
 
-def ans_walked(got, dir, dep, url, rev, entry, nar):
+def ans_known(srcs, dir, dep, tree, hash, root, fs, sums):
+  match srcs:
+    case Up.Srcs{found}:
+      Open.Tree{+url, +rev, +entry, +nar} = tree
+      +name = Open.git.name(hash, K.files_of(sums), Open.imported(found))
+      +src = M.source.dep(dep)
+      +rec : M.Dep = M.Dep{M.dep.name(dep), name, entry, M.Git{url, rev, M.source.tag(src), root, nar, False{}}}
+      ans_fit(Book.dep.answers(dir, dep, rec), dir, dep, M.dep.name(dep), rec,
+        Open.dep.says(dep, name, rev),
+        [Up.Laid{name, nar, K.manifest_of(sums), K.texts(K.files_of(sums), fs)}], {==})
+    case Up.SrcsWait{_ask}:
+      {==}
+    case Up.SrcsNo{_why}:
+      {==}
+
+# LAW: so at this step
+law ans_walked:
+  for got: K.Walked
+  for +rs: List<&2, Up.Reply>
+  for +dir: String
+  for +dep: M.Dep
+  for +tree: Open.Tree
+  {ans(dir, dep, Open.git.walked(got, rs, dir, dep, tree)) == True{} : Bool}
+
+def ans_walked(got, rs, dir, dep, tree):
   match got:
     case K.Walked{+hash, +root, fs, +sums}:
-      +src = M.source.dep(dep)
-      +rec : M.Dep = M.Dep{M.dep.name(dep), hash, entry, M.Git{url, rev, M.source.tag(src), root, nar, False{}}}
-      ans_fit(Book.dep.answers(dir, dep, rec), dir, dep, M.dep.name(dep), rec,
-        Open.dep.says(dep, hash, rev),
-        [Up.Laid{hash, nar, K.manifest_of(sums), K.texts(K.files_of(sums), fs)}], {==})
+      ans_known(Up.sources(rs, Up.Committed{}), dir, dep, tree, hash, root, fs, sums)
     case K.Asks{_at}:
       {==}
     case K.Refused{_why}:
@@ -426,33 +458,33 @@ def ans_walked(got, dir, dep, url, rev, entry, nar):
 # LAW: so at this step
 law ans_entry:
   for got: Maybe<&2, String>
+  for +rs: List<&2, Up.Reply>
   for +dir: String
   for +dep: M.Dep
-  for +url: String
-  for +rev: String
-  for +entry: String
-  for +nar: String
+  for +tree: Open.Tree
   for +fs: List<&2, K.Source>
-  {ans(dir, dep, Open.git.entry(got, dir, dep, url, rev, entry, nar, fs)) == True{} : Bool}
+  {ans(dir, dep, Open.git.entry(got, rs, dir, dep, tree, fs)) == True{} : Bool}
 
-def ans_entry(got, dir, dep, url, rev, entry, nar, fs):
+def ans_entry(got, rs, dir, dep, tree, fs):
   match got:
     case Some{_text}:
-      ans_walked(K.of.fuel(K.walk.fuel(fs), Path.norm(entry), fs), dir, dep, url, rev, entry, nar)
+      ans_walked(K.of.fuel(K.walk.fuel(fs), Path.norm(Open.tree.entry(tree)), fs), rs, dir, dep, tree)
     case None{}:
+      Open.Tree{_url, _rev, _entry, _nar} = tree
       {==}
 
 # LAW: so at this step
 law ans_tree:
   for got: Up.Heard
   for ask: Up.Ask
+  for +rs: List<&2, Up.Reply>
   for +dir: String
   for +dep: M.Dep
   for +url: String
   for +rev: String
-  {ans(dir, dep, Open.git.tree(got, ask, dir, dep, url, rev)) == True{} : Bool}
+  {ans(dir, dep, Open.git.tree(got, ask, rs, dir, dep, url, rev)) == True{} : Bool}
 
-def ans_tree(got, _ask, dir, dep, url, rev):
+def ans_tree(got, _ask, rs, dir, dep, url, rev):
   match got:
     case Up.Open{}:
       {==}
@@ -460,7 +492,7 @@ def ans_tree(got, _ask, dir, dep, url, rev):
       match answer:
         case Up.Cloned{+nar, +fs}:
           +entry = Laws.entry.of(M.dep.entry(dep), fs)
-          ans_entry(K.look(fs, Path.norm(entry)), dir, dep, url, rev, entry, nar, fs)
+          ans_entry(K.look(fs, Path.norm(entry)), rs, dir, dep, Open.Tree{url, rev, entry, nar}, fs)
         case Up.Miss{_why}:
           {==}
         case Up.Printed{_ok, _text}:
@@ -491,7 +523,7 @@ def ans_tip(tip, rs, dir, dep, url):
   match tip:
     case Up.At{+rev, _tag, _branch}:
       +ask : Up.Ask = Up.Clone{url, rev}
-      ans_tree(Up.heard(rs, ask), ask, dir, dep, url, rev)
+      ans_tree(Up.heard(rs, ask), ask, rs, dir, dep, url, rev)
     case Up.TipWait{_ask}:
       {==}
     case Up.TipNo{_why}:

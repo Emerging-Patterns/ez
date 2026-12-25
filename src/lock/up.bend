@@ -53,6 +53,7 @@ type Ask is Data:
   HubName{hub: String, nv: String}               # the hub's hash for a name and version, for `ez lock`
   Ignore{}                                       # `.gitignore`, "" when missing
   Sources{}                                      # every `.bend` file outside `.ez` and `.git`
+  Committed{}                                    # every `.bend` file git tracks, for a git ask's name (lock/open.bend)
   Clone{url: String, rev: String}                # a checkout at rev: narHash and every file's text, for `ez add`
 
 # the source a question names, "" for one that names none
@@ -77,6 +78,8 @@ def ask.url(ask: Ask) -> String:
     case Ignore{}:
       ""
     case Sources{}:
+      ""
+    case Committed{}:
       ""
     case Clone{url, _rev}:
       url
@@ -108,6 +111,8 @@ def anchor(+here: String, ask: Ask) -> Ask:
       Ignore{}
     case Sources{}:
       Sources{}
+    case Committed{}:
+      Committed{}
     case Clone{url, rev}:
       Clone{Path.anchor(here, url), rev}
 
@@ -124,7 +129,7 @@ type Answer is Data:
   Weighed{nar: String}                                                         # Weigh
   HubSaid{got: Web.Got}                                                        # HubHas
   Plain{text: String}                                                          # Ignore, HubName
-  Files{files: List<&2, Found>}                                                # Sources
+  Files{files: List<&2, Found>}                                                # Sources, Committed
   Cloned{nar: String, files: List<&2, K.Source>}                               # Clone
   Miss{why: String}                                                            # any question IO could not answer
 
@@ -247,6 +252,8 @@ def key(ask: Ask) -> String:
       "ignore"
     case Sources{}:
       "sources"
+    case Committed{}:
+      "committed"
     case Clone{url, rev}:
       "clone\n" ++ url ++ "\n" ++ rev
 

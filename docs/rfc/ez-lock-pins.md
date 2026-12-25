@@ -6,7 +6,7 @@ State: Accepted, and all four stages have landed. The maintainer chose the split
 
 ### Decided questions
 
-- [x] `hash`, `narHash`, `root` and the commit a tag resolved to move to the lock, as uv and cargo keep them. We recommended leaving `rev` in ez.toml, so that ez.toml alone names exact bytes. The maintainer preferred the shorter ledger, knowing that a deleted lock then resolves its tags again.
+- [x] `hash`, `narHash`, `root` and the commit a tag resolved to move to the lock, as uv and cargo keep them. We recommended leaving `rev` in ez.toml, so that ez.toml alone names exact bytes. The maintainer preferred the shorter ledger, knowing that a deleted lock then resolves its tags again. The name a git dependency is imported by survives that: `ez lock` takes it from the committed import lines (`laws/LostNameReadFromImports.bend`).
 - [x] An `entry` is written only when a person chose one. Otherwise the package's own is used.
 - [x] The laws change with the model. We considered trimming ez.toml only as it is written and planning over the full ledger as before, which would have left most proofs alone, and decided against it: the model would then say a dependency always has a hash, and the file would say it does not.
 

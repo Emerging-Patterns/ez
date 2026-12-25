@@ -110,6 +110,7 @@ type Ask is Data:
   HubHas{hash: String}                             # the hub's manifest for a moved hash
   Ignore{}                                         # `.gitignore`, "" when missing
   Sources{}                                        # every `.bend` file outside `.ez` and `.git`, with its text
+  Committed{}                                      # every `.bend` file git tracks, with its text
 
 # the answer to one question. Git's output is kept as it was printed, so
 # reading it is the planner's decision and not the interpreter's.
@@ -121,7 +122,7 @@ type Answer is Data:
   Weighed{nar: String}                                             # Weigh
   HubSaid{got: Web.Got}                                            # HubHas
   Plain{text: String}                                              # Ignore
-  Files{files: List<&2, Source>}                                   # Sources
+  Files{files: List<&2, Source>}                                   # Sources, Committed
   Miss{why: String}                                                # any question IO could not answer
 
 type Reply is Data:
@@ -150,6 +151,7 @@ Every field is something the code reads today or reads under a decided change, a
 | `HubHas` | `Web.fetch` of the moved hash's manifest | `--upgrade`, after a hash moved |
 | `Ignore` | `F.read(".gitignore")` | `--upgrade` |
 | `Sources` | `find . -name '*.bend' -not -path '*/.ez/*' -not -path '*/.git/*'`, then `F.read` of each | `--upgrade`, only after a hash moved |
+| `Committed` | the `listing` read, as an answer | a git ask no lock answers, once its checkout is walked |
 
 The interpreter reads a package's files in the order its manifest names them. That reading of the manifest is a parse in IO, but it only decides what to fetch: the planner parses the same manifest again and checks every text against its sum, so a wrong parse is a refusal, never a wrong lock. The same holds for `K.pkg_of` on a plain lock's clone, since the planner checks the result against the ledger's hash. It does not hold for `Tree` under `--upgrade`, where the walk's result is the new hash; see the decision on the package walk under "Open questions".
 
