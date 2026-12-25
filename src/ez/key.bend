@@ -48,7 +48,7 @@ def read.lines(ls: List<&2, String>) -> Stamp:
 
 # a record's text, as `show` wrote it and a file read trimmed it
 def read(+text: String) -> Stamp:
-  read.lines(String.split(text, '\n'))
+  read.lines(String.lines(text))
 
 # the checkout is this commit, and there is a commit at all. The checkout's
 # record is the commit alone: the file and the bend are the binary's business.
@@ -58,10 +58,8 @@ def checkout(+was: String, +now: String) -> Bool:
 # the three fields the same, and a commit at all. An empty commit is a dirty
 # tree or a directory that is not a checkout, and those are built every time.
 def reuse(was: Stamp, now: Stamp) -> Bool:
-  match was:
-    case Stamp{+r0, +f0, +b0}:
-      match now:
-        case Stamp{+r1, +f1, +b1}:
-          Bool.and(Bool.not(String.is_empty(r1)),
-            Bool.and(String.eq(r0, r1),
-              Bool.and(String.eq(f0, f1), String.eq(b0, b1))))
+  Stamp{+r0, +f0, +b0} = was
+  Stamp{+r1, +f1, +b1} = now
+  Bool.and(Bool.not(String.is_empty(r1)),
+    Bool.and(String.eq(r0, r1),
+      Bool.and(String.eq(f0, f1), String.eq(b0, b1))))
