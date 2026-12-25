@@ -75,8 +75,12 @@ def join.edit(refused: Bool, +edit: P.Plan, lock: P.Plan, notes: List<&2, P.Effe
 def join(+edit: P.Plan, lock: P.Plan, notes: List<&2, P.Effect>, +tail: String) -> P.Plan:
   join.edit(refuses(edit), edit, lock, notes, tail)
 
-# what the lock still asks, as one list: the packages, then the names. A
-# plain lock asks the upgrade nothing.
+# what the lock still asks that these commands answer, as one list: the
+# packages, then the names. A question for a git remote is not among them. It
+# is about a section of ez.toml the lock holds no pin for, which `ez lock`
+# resolves, and the lock's plan refuses while it is open
+# (laws/OpenAskResolved.bend), so with nothing else to ask the command ends
+# on that plan.
 def asks(st: P.Step) -> List<&2, W.Ask>:
   match st:
     case P.Asking{as, _ups, ns}:

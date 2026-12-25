@@ -344,6 +344,14 @@ law add_ws_refuses_with_lock:
   for r: {R.refuses(Rel.lock.plan(Rel.add.lock(root, w))) == True{} : Bool}
   {R.refuses(Rel.add.plan(root, w)) == True{} : Bool}
 
+# LAW: and a round of questions for that lock is never empty, so `ez add` ends
+law add_ws_asks_something:
+  for +root: Rel.Rooted
+  for +w: AR.World
+  for +asks: List<&2, W.Ask>
+  for round: {Rel.add.next(Rel.Inside{root}, w) == AR.AskLock{asks} : AR.Next}
+  {List.is_empty(&2, W.Ask, asks) == False{} : Bool}
+
 # LAW: the note says whether the root's lock holds the package added
 law add_ws_notes:
   for back: UUp.Back
@@ -396,6 +404,15 @@ law remove_ws_refuses_with_lock:
   for +w: RR.World
   for r: {R.refuses(Rel.lock.plan(Rel.remove.lock(root, w))) == True{} : Bool}
   {R.refuses(Rel.remove.plan(root, w)) == True{} : Bool}
+
+# LAW: and a round of questions for that lock is never empty, so `ez remove`
+# ends
+law remove_ws_asks_something:
+  for +root: Rel.Rooted
+  for +w: RR.World
+  for +asks: List<&2, W.Ask>
+  for round: {Rel.remove.next(Rel.Inside{root}, w) == RR.AskLock{asks} : RR.Next}
+  {List.is_empty(&2, W.Ask, asks) == False{} : Bool}
 
 # LAW: in a project of its own `ez remove` runs the plan
 # laws/AddRemoveRelock.bend says

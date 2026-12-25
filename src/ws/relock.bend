@@ -456,11 +456,7 @@ def add.plan(+root: Rooted, world: AR.World) -> LP.Plan:
 
 # the lock's step, once the add is planned and succeeds
 def add.next.lock(st: LP.Step, +root: Rooted, +world: AR.World) -> AR.Next:
-  match st:
-    case LP.Asking{as, ups, ns}:
-      AR.AskLock{R.asks(LP.Asking{as, ups, ns})}
-    case LP.Run{_pl}:
-      AR.Planned{add.plan(root, world)}
+  AR.next.asks(R.asks(st), _u => add.plan(root, world))
 
 # the add's plan made: refused, it is the plan; otherwise the lock is next
 def add.next.made(refused: Bool, +root: Rooted, +world: AR.World) -> AR.Next:
@@ -518,11 +514,7 @@ def remove.plan(+root: Rooted, world: RR.World) -> LP.Plan:
 
 # the lock's step, once the remove succeeds
 def remove.next.lock(st: LP.Step, +root: Rooted, +world: RR.World) -> RR.Next:
-  match st:
-    case LP.Asking{as, ups, ns}:
-      RR.AskLock{R.asks(LP.Asking{as, ups, ns})}
-    case LP.Run{_pl}:
-      RR.Planned{remove.plan(root, world)}
+  RR.next.asks(R.asks(st), _u => remove.plan(root, world))
 
 # the remove refused is the plan; otherwise the lock is next
 def remove.next.made(refused: Bool, +root: Rooted, +world: RR.World) -> RR.Next:
