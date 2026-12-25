@@ -14,6 +14,7 @@ import ../doctor/plan.bend as DP
 import ../doctor/world.bend as DW
 import ../lock/plan.bend as P
 import ../lock/world.bend as LW
+import ../lock/book.bend as Book
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../pkg/pkg.bend as K
@@ -23,27 +24,27 @@ import ./joint.bend as J
 import ./moved.bend as Mv
 
 # what the doctor needs beyond its World: nothing, for a project of its own;
-# or the root's ledger text, every other ez.toml git lists, and why the joint
+# or the root's ledger, every other ez.toml git lists, and why the joint
 # ledger could not be made, "" when it was
 type Back is Data:
   Alone{}
-  Back{text: String, found: List<&2, J.Found>, why: String}
+  Back{book: Book.Book, found: List<&2, J.Found>, why: String}
 
 # the ledger the doctor judges, and what else it needs
 type Doctored is Data:
-  Doctored{ledger: Maybe<&2, String>, back: Back}
+  Doctored{ledger: Maybe<&2, Book.Book>, back: Back}
 
 # what the doctor judges at a workspace root: the joint ledger, the same text
 # `ez lock` plans the root lock from, or, when it cannot be made, the root's
 # own ledger with why
-def joint(jj: J.Joint, +text: String, +fs: List<&2, J.Found>) -> Doctored:
+def joint(jj: J.Joint, +book: Book.Book, +fs: List<&2, J.Found>) -> Doctored:
   match jj:
     case J.Lone{}:
-      Doctored{Some{text}, Alone{}}
+      Doctored{Some{book}, Alone{}}
     case J.Clash{why}:
-      Doctored{Some{text}, Back{text, fs, why}}
+      Doctored{Some{book}, Back{book, fs, why}}
     case J.Joint{mm}:
-      Doctored{Some{Rend.show(mm)}, Back{text, fs, ""}}
+      Doctored{Some{Book.alone(Rend.show(mm))}, Back{book, fs, ""}}
 
 # ---------------------------------------------------------------------------
 # each member's own files
@@ -220,23 +221,23 @@ def resolved.notes(rd: J.Read, +fs: List<&2, LW.Source>, +locked: List<&2, Mv.He
 # the members' reports over the sources as git listed them
 def listing.notes(
   listing: LW.Listing,
-  +text: String,
+  +book: Book.Book,
   +found: List<&2, J.Found>,
   +lock: String
 ) -> List<&2, DP.Note>:
   match listing:
     case LW.Listed{+fs}:
-      resolved.notes(J.resolved(text, found, J.files.of(fs)), fs, Mv.locked(lock))
+      resolved.notes(J.resolved(book, found, J.files.of(fs)), fs, Mv.locked(lock))
     case LW.Unlisted{_why}:
       [DP.Note{True{}, "imports: git could not list the .bend files it tracks here"}]
 
 # the members' reports, once the sources were asked for
-def sources.notes(got: DW.Heard, +text: String, +found: List<&2, J.Found>, +lock: String) -> List<&2, DP.Note>:
+def sources.notes(got: DW.Heard, +book: Book.Book, +found: List<&2, J.Found>, +lock: String) -> List<&2, DP.Note>:
   match got:
     case DW.Heard{a}:
       match a:
         case DW.Listed{l}:
-          listing.notes(l, text, found, lock)
+          listing.notes(l, book, found, lock)
         case _:
           [DP.Note{True{}, "imports: the sources were not read"}]
     case DW.Open{}:
@@ -251,26 +252,26 @@ def sources.notes(got: DW.Heard, +text: String, +found: List<&2, J.Found>, +lock
 def tail.pick(
   fine: Bool,
   +why: String,
-  +text: String,
+  +book: Book.Book,
   +found: List<&2, J.Found>,
   +world: DW.World
 ) -> List<&2, DP.Note>:
   match fine:
     case True{}:
-      sources.notes(DW.heard(DW.replies(world), DW.Sources{}), text, found, DP.lock.text(DW.lock(world)))
+      sources.notes(DW.heard(DW.replies(world), DW.Sources{}), book, found, DP.lock.text(DW.lock(world)))
     case False{}:
       [DP.Note{True{}, why}]
 
 # and so, once it is known whether the joint ledger was made
-def tail(+why: String, +text: String, +found: List<&2, J.Found>, +world: DW.World) -> List<&2, DP.Note>:
-  tail.pick(String.is_empty(why), why, text, found, world)
+def tail(+why: String, +book: Book.Book, +found: List<&2, J.Found>, +world: DW.World) -> List<&2, DP.Note>:
+  tail.pick(String.is_empty(why), why, book, found, world)
 
 # every line the doctor says at a workspace root
-def notes(+why: String, +text: String, +found: List<&2, J.Found>, +world: DW.World) -> List<&2, DP.Note>:
+def notes(+why: String, +book: Book.Book, +found: List<&2, J.Found>, +world: DW.World) -> List<&2, DP.Note>:
   List.append(&2, DP.Note,
     DP.head.notes(DP.ledger.seen(DW.read(world)), DW.cc(world), DW.lib(world), DW.lock(world),
       DW.replies(world), DP.checked(world)),
-    tail(why, text, found, world))
+    tail(why, book, found, world))
 
 # `ez doctor`: for a project of its own, the doctor's plan; at a workspace
 # root, the same lines over the joint ledger, with each member's report in
@@ -279,8 +280,8 @@ def plan(back: Back, +world: DW.World) -> P.Plan:
   match back:
     case Alone{}:
       DP.plan(world)
-    case Back{+text, +found, +why}:
-      DP.plan.notes(notes(why, text, found, world))
+    case Back{+book, +found, +why}:
+      DP.plan.notes(notes(why, book, found, world))
 
 # the step, once the doctor's own is known: its questions, or this plan
 def step.of(st: DP.Step, back: Back, +world: DW.World) -> DP.Step:

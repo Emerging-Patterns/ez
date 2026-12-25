@@ -382,6 +382,13 @@ in `ez.lock.toml` under the same name, imported or not. A lock written before
 ez did this is out of date once, and `ez lock` brings it up to date without
 moving a pin.
 
+A `[deps.*]` or `[tools.*]` section may leave out what the lock holds for it:
+the hash, the commit a tag names, the root, the NAR hash and a dependency's
+entry. Every command reads the two files together. If you edit the version, tag or repo of
+such a section, the lock no longer answers it, and the command stops and names
+it; move a dependency with `ez add` instead. `ez add` and
+`ez lock --upgrade` still write every key.
+
 Tool pins: `ez lock` records each `[tools.*]` pin in `ez.lock.toml`
 (`[tools.bolt]`, say), copying `rev` and `narHash` from the ledger. A pin
 missing either stops `ez lock` with exit 1 and names the command that fills

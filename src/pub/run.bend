@@ -1,5 +1,5 @@
 # pub/run: the interpreter for `ez publish`. It reads the directory the
-# project is in and the ledger's text into a World, then loops: it asks the
+# project is in, and ez.toml beside its lock, into a World, then loops: it asks the
 # planner (pub/plan.bend) what is still open, answers each question, and adds
 # the answers to the World, until nothing is left to ask. Then it runs the
 # planner's plan with the lock's effect runner (`Run.exec.plan`), which prints
@@ -23,6 +23,7 @@ import Base
 import snap@1.6.0.0/main.bend as R
 import ../io/file.bend as F
 import ../lock/run.bend as Run
+import ../lock/book.bend as Book
 import ../tool/run.bend as ToolRun
 import ../tool/world.bend as TW
 import ../hub/get.bend as Net
@@ -108,5 +109,5 @@ def run() -> IO(Unit):  # noqa: L001 IO entry of the command
   do IO<Unit>:
     lib : String <- Env.lib()
     +pwd : String <- R.exec(["pwd"])
-    led : Maybe<&2, String> <- F.read(PW.toml())
+    led : Maybe<&2, Book.Book> <- WsRun.book.here()
     loop(rounds(), lib, PW.World{String.trim(R.text(pwd)), led, []})

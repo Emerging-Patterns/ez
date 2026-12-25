@@ -1,5 +1,5 @@
 # remove/plan: `ez remove` as a pure planner. It asks nothing: its World is
-# the name asked for, the ledger's text (None when there is no ez.toml) and
+# the name asked for, ez.toml beside its lock (None when there is no ez.toml) and
 # `.gitignore`'s text ("" when there is none), and its planner is one function
 # from that World to a Plan. The interpreter (remove/run.bend) reads the two
 # files, calls it, and runs what it returns.
@@ -17,14 +17,15 @@
 # A4)" in docs/rfc/ez-add-planner.md.
 import Base
 import ../lock/plan.bend as P
+import ../lock/book.bend as Book
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../ledger/ignore.bend as I
 
-# what `ez remove` reads: the name it was given, the ledger's text or None,
+# what `ez remove` reads: the name it was given, ez.toml beside its lock or None,
 # and the ignore file's text, "" when there is none
 type World is Data:
-  World{name: String, ledger: Maybe<&2, String>, ignore: String}
+  World{name: String, ledger: Maybe<&2, Book.Book>, ignore: String}
 
 # the ledger's path, which is fixed
 def toml() -> String:
@@ -36,13 +37,13 @@ def ignore.file() -> String:
 
 # the ledger as read: what the file says, or, with no file, a read that did
 # not parse and says why. A missing ledger is not an empty one to write back.
-def read.of(got: Maybe<&2, String>) -> M.Read:
+def read.of(got: Maybe<&2, Book.Book>) -> M.Read:
   match got:
     case None{}:
       M.Bad{"no " ++ toml() ++ " here; ez remove works on a project's " ++
         "ledger, and ez init makes one"}
-    case Some{text}:
-      M.parse(text)
+    case Some{book}:
+      Book.read(book)
 
 # the dependencies of a ledger that was read
 def deps.of(manifest: M.Manifest) -> List<&2, M.Dep>:

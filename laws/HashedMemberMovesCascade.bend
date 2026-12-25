@@ -14,6 +14,7 @@ import ../src/pkg/pkg.bend as K
 import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
@@ -27,7 +28,7 @@ import ../src/ws/moved.bend as Mv
 # the lock being rewritten records for a member that has moved since refuses
 # with why, writing nothing
 law stale_plain_refuses:
-  for +text: String
+  for +book: Book.Book
   for +spec: WWorkspace.Spec
   for +fs: List<&2, J.Found>
   for +lock: String
@@ -36,11 +37,11 @@ law stale_plain_refuses:
   for ev: {W.args.upgrade(world) == False{} : Bool}
   for ew: {Mv.stale.world(lock, world) == why : String}
   for en: {String.is_empty(why) == False{} : Bool}
-  {UUp.plan(UUp.Back{text, spec, fs, lock}, world) == P.Plan{[], P.Refused{why}} : P.Plan}
+  {UUp.plan(UUp.Back{book, spec, fs, lock}, world) == P.Plan{[], P.Refused{why}} : P.Plan}
 
 # LAW: and it asks nothing first
 law stale_plain_asks_nothing:
-  for +text: String
+  for +book: Book.Book
   for +spec: WWorkspace.Spec
   for +fs: List<&2, J.Found>
   for +lock: String
@@ -49,7 +50,7 @@ law stale_plain_asks_nothing:
   for ev: {W.args.upgrade(world) == False{} : Bool}
   for ew: {Mv.stale.world(lock, world) == why : String}
   for en: {String.is_empty(why) == False{} : Bool}
-  {UUp.step(UUp.Back{text, spec, fs, lock}, world) == P.Run{P.Plan{[], P.Refused{why}}} : P.Step}
+  {UUp.step(UUp.Back{book, spec, fs, lock}, world) == P.Run{P.Plan{[], P.Refused{why}}} : P.Step}
 
 # LAW: a file whose line names a moved member's recorded hash is the one the
 # refusal names, with the member and the upgrade that rewrites the line
@@ -170,15 +171,15 @@ law rewrite_reimports:
 # LAW: and walks every member again over them, for the moves the next round
 # makes
 law round_walks_again:
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +files: List<&2, K.Source>
   for +old: List<&2, Mv.Held>
   for +base: List<&2, Mv.Held>
   for +only: String
   for +ms: List<&2, Mv.Shift>
-  {Mv.round(Mv.Ctx{text, fs, files, old, base, only}, ms)
-    == Mv.moves(old, Mv.now(J.joint(text, fs, Mv.rewrite(Mv.swaps(ms), files))), base, only)
+  {Mv.round(Mv.Ctx{book, fs, files, old, base, only}, ms)
+    == Mv.moves(old, Mv.now(J.joint(book, fs, Mv.rewrite(Mv.swaps(ms), files))), base, only)
     : List<&2, Mv.Shift>}
 
 # LAW: the rounds stop at the first that moves no member further
@@ -201,17 +202,17 @@ law cascade_goes_on:
 # with every move, the joint ledger and its members' answers made again over
 # them
 law up_plans_moved:
-  for +text: String
+  for +book: Book.Book
   for spec: WWorkspace.Spec
   for +fs: List<&2, J.Found>
   for +lock: String
   for +world: W.World
   for ev: {W.args.upgrade(world) == True{} : Bool}
-  {UUp.plans.on(UUp.Back{text, spec, fs, lock}, world)
+  {UUp.plans.on(UUp.Back{book, spec, fs, lock}, world)
     == Mv.world.moved(
-      J.joint(text, fs, Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(text, fs, UUp.files.of(world), lock,
+      J.joint(book, fs, Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(book, fs, UUp.files.of(world), lock,
         W.args.only(world)))), UUp.files.of(world))),
-      Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(text, fs, UUp.files.of(world), lock, W.args.only(world)))),
+      Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(book, fs, UUp.files.of(world), lock, W.args.only(world)))),
         UUp.files.of(world)),
       world) : W.World}
 

@@ -25,6 +25,7 @@
 # whatever the others say.
 import Base
 import ../lock/plan.bend as P
+import ../lock/book.bend as Book
 import ../tool/world.bend as TW
 import ../ledger/manifest.bend as M
 import ../pkg/pkg.bend as K
@@ -279,13 +280,13 @@ def led.read(ledger: M.Read) -> Led:
 # the ledger read. With no ez.toml there is no package, and nothing is
 # guessed in its place (`cargo publish` refuses a directory with no
 # Cargo.toml the same way).
-def led.of(got: Maybe<&2, String>) -> Led:
+def led.of(got: Maybe<&2, Book.Book>) -> Led:
   match got:
     case None{}:
       LedNo{"ez: no " ++ PW.toml() ++ " here; ez publish sends the package " ++
         "a project's ledger names, and ez init makes one"}
-    case Some{text}:
-      led.read(M.parse(text))
+    case Some{book}:
+      led.read(Book.read(book))
 
 # what the World's ledger says
 def led(world: PW.World) -> Led:
@@ -739,12 +740,12 @@ def any(xs: List<&2, String>) -> Bool:
 
 # the ledger read, a bad one when there is none; the planner reaches this
 # stage only past a ledger that parsed
-def parsed.of(got: Maybe<&2, String>) -> M.Read:
+def parsed.of(got: Maybe<&2, Book.Book>) -> M.Read:
   match got:
     case None{}:
       M.Bad{"no " ++ PW.toml()}
-    case Some{text}:
-      M.parse(text)
+    case Some{book}:
+      Book.read(book)
 
 # the World's ledger, read
 def parsed(world: PW.World) -> M.Read:

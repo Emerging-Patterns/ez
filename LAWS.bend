@@ -37,6 +37,7 @@ import ./laws/AddMovesImports.bend as AddMovesImports
 import ./laws/AddNotesUnlockedPackage.bend as AddNotesUnlockedPackage
 import ./laws/AddPinsChosenRef.bend as AddPinsChosenRef
 import ./laws/AddRemoveRelock.bend as AddRemoveRelock
+import ./laws/AskReadsWithItsPin.bend as AskReadsWithItsPin
 import ./laws/BenchScanAnswersMode.bend as BenchScanAnswersMode
 import ./laws/BodyLineEndsHeader.bend as BodyLineEndsHeader
 import ./laws/BuildMakesBin.bend as BuildMakesBin
@@ -123,6 +124,7 @@ import ./laws/LockIdempotent.bend as LockIdempotent
 import ./laws/LockIgnoresWalkOrder.bend as LockIgnoresWalkOrder
 import ./laws/LockLaysItsNames.bend as LockLaysItsNames
 import ./laws/LockNamesHub.bend as LockNamesHub
+import ./laws/LockPinsReadBack.bend as LockPinsReadBack
 import ./laws/LockRecordsItsPins.bend as LockRecordsItsPins
 import ./laws/LockReproducible.bend as LockReproducible
 import ./laws/LookupFindsFirstDependency.bend as LookupFindsFirstDependency
@@ -146,8 +148,10 @@ import ./laws/NoLicenseDirPasses.bend as NoLicenseDirPasses
 import ./laws/NoReadmeAsBefore.bend as NoReadmeAsBefore
 import ./laws/NonTrailerLineSkipped.bend as NonTrailerLineSkipped
 import ./laws/NormDropsLeadingDot.bend as NormDropsLeadingDot
+import ./laws/NormIsIdempotent.bend as NormIsIdempotent
 import ./laws/NormKeepsAbsolute.bend as NormKeepsAbsolute
 import ./laws/NormKeepsRootFlag.bend as NormKeepsRootFlag
+import ./laws/OldLedgerReadsAlone.bend as OldLedgerReadsAlone
 import ./laws/OldNameKeepsOtherFiles.bend as OldNameKeepsOtherFiles
 import ./laws/OldNameLeavesLicenseOut.bend as OldNameLeavesLicenseOut
 import ./laws/OldNameLeavesReadmeOut.bend as OldNameLeavesReadmeOut
@@ -203,6 +207,7 @@ import ./laws/RevlessToolPinRefused.bend as RevlessToolPinRefused
 import ./laws/RewriteGoesLineByLine.bend as RewriteGoesLineByLine
 import ./laws/RewriteKeepsOtherLines.bend as RewriteKeepsOtherLines
 import ./laws/RootAtEntryDepth.bend as RootAtEntryDepth
+import ./laws/RootLockAnswersMembers.bend as RootLockAnswersMembers
 import ./laws/RootOneAboveEntry.bend as RootOneAboveEntry
 import ./laws/RunDeadlineIsAbsolute.bend as RunDeadlineIsAbsolute
 import ./laws/RunOutputFiltered.bend as RunOutputFiltered

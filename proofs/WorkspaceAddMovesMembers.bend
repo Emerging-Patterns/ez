@@ -8,6 +8,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
+import ../src/lock/book.bend as Book
 import ../src/add/moves.bend as Mvs
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
@@ -264,42 +265,43 @@ def Laws.ledger_repins_each(dir, ds, dep, key):
 def Laws.ledger_keeps_rest(_dir, _name, _entry, _bin, _hub, _pubas, _pubver, _ds, _ts, _dep):
   {==}
 
-def Laws.member_same_keeps_bytes(dir, text, dep, mm, rd, same):
-  %Equal.sym(M.Read, M.parse(text), M.Good{mm}, rd)
-    : {Sp.text.read(_, dir, text, dep, m => Rend.show(m)) == text : String}
+def Laws.member_same_keeps_bytes(dir, book, dep, mm, rd, same):
+  %Equal.sym(M.Read, Book.read(book), M.Good{mm}, rd)
+    : {Sp.book.read(_, dir, book, dep, m => Rend.show(m)) == book : Book.Book}
   %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)), True{}, same)
-    : {Sp.text.put(_, text, Rend.show(Sp.repin.ledger(dir, mm, dep))) == text : String}
+    : {Sp.book.put(_, book, Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep)))) == book : Book.Book}
   {==}
 
-def Laws.member_moved_rendered(dir, text, dep, mm, rd, moved):
-  %Equal.sym(M.Read, M.parse(text), M.Good{mm}, rd)
-    : {Sp.text.read(_, dir, text, dep, m => Rend.show(m)) == Rend.show(Sp.repin.ledger(dir, mm, dep)) : String}
+def Laws.member_moved_rendered(dir, book, dep, mm, rd, moved):
+  %Equal.sym(M.Read, Book.read(book), M.Good{mm}, rd)
+    : {Sp.book.read(_, dir, book, dep, m => Rend.show(m))
+      == Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep))) : Book.Book}
   %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)), False{}, moved)
-    : {Sp.text.put(_, text, Rend.show(Sp.repin.ledger(dir, mm, dep))) == Rend.show(Sp.repin.ledger(dir, mm, dep))
-      : String}
+    : {Sp.book.put(_, book, Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep))))
+      == Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep))) : Book.Book}
   {==}
 
 # ---------------------------------------------------------------------------
 # every ledger under the root
 
-def Laws.found_member(dirs, at, text, tl, dep, ledger, own, yes):
-  %Equal.sym(Maybe<&2, WWorkspace.Ledger>, WWorkspace.ledger.of(at, text), Some{ledger}, own)
-    : {Sp.found.at(_, dirs, at, text, dep) <> Sp.founds(tl, dirs, dep)
-      == J.Found{at, Sp.member.text(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), text, dep)}
+def Laws.found_member(dirs, at, book, tl, dep, ledger, own, yes):
+  %Equal.sym(Maybe<&2, WWorkspace.Ledger>, WWorkspace.ledger.of(at, Book.text(book)), Some{ledger}, own)
+    : {Sp.found.at(_, dirs, at, book, dep) <> Sp.founds(tl, dirs, dep)
+      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, dep)}
         <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
   %Equal.sym(Bool, WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)), True{}, yes)
-    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, text, dep) <> Sp.founds(tl, dirs, dep)
-      == J.Found{at, Sp.member.text(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), text, dep)}
+    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, dep) <> Sp.founds(tl, dirs, dep)
+      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, dep)}
         <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
   {==}
 
-def Laws.found_other(dirs, at, text, tl, dep, ledger, own, no):
-  %Equal.sym(Maybe<&2, WWorkspace.Ledger>, WWorkspace.ledger.of(at, text), Some{ledger}, own)
-    : {Sp.found.at(_, dirs, at, text, dep) <> Sp.founds(tl, dirs, dep)
-      == J.Found{at, text} <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
+def Laws.found_other(dirs, at, book, tl, dep, ledger, own, no):
+  %Equal.sym(Maybe<&2, WWorkspace.Ledger>, WWorkspace.ledger.of(at, Book.text(book)), Some{ledger}, own)
+    : {Sp.found.at(_, dirs, at, book, dep) <> Sp.founds(tl, dirs, dep)
+      == J.Found{at, book} <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
   %Equal.sym(Bool, WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)), False{}, no)
-    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, text, dep) <> Sp.founds(tl, dirs, dep)
-      == J.Found{at, text} <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
+    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, dep) <> Sp.founds(tl, dirs, dep)
+      == J.Found{at, book} <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
   {==}
 
 def Laws.ledger_written(name, at, old, new, rest, ne):

@@ -27,13 +27,27 @@ import ../pkg/path.bend as P
 import ../pkg/pkg.bend as K
 import ../lock/lock.bend as L
 import ../lock/world.bend as LW
+import ../lock/book.bend as Book
 import ../pub/plan.bend as PP
 import ./workspace.bend as W
 
 # one ez.toml git lists under the root, other than the root's own: its path
-# from the root, and its text
+# from the root, and what it is read from: its text, its directory and the
+# root lock's pins
 type Found is Data:
-  Found{path: String, text: String}
+  Found{path: String, book: Book.Book}
+
+# the directory an ez.toml is in, once its path is cut
+def found.dir(at: Maybe<&2, List<&2, String>>) -> String:
+  match at:
+    case None{}:
+      ""
+    case Some{ds}:
+      W.segs.text(ds)
+
+# an ez.toml git lists, in its directory, with the pins of the root's lock
+def found(+path: String, text: String, pn: L.Pins) -> Found:
+  Found{path, Book.Book{text, found.dir(W.cut(W.segs.of(path), "ez.toml")), pn}}
 
 # a member's ledger, read: its directory and what it holds
 type Member is Data:
@@ -785,8 +799,8 @@ def ledgers(fs: List<&2, Found>) -> List<&2, W.Ledger>:
   match fs:
     case []:
       []
-    case Found{+pp, +tt} <> tl:
-      ledgers.put(W.ledger.of(pp, tt), ledgers(tl))
+    case Found{+pp, +book} <> tl:
+      ledgers.put(W.ledger.of(pp, Book.text(book)), ledgers(tl))
 
 # a member read in front of the rest, unless the rest could not be read
 def read.cons(+dir: List<&2, String>, rd: M.Read, rest: Read) -> Read:
@@ -801,30 +815,30 @@ def read.cons(+dir: List<&2, String>, rd: M.Read, rest: Read) -> Read:
           Read{Member{dir, mm} <> ms}
 
 # a ledger git listed, kept when it is a member's
-def read.pick(hit: Bool, +dir: List<&2, String>, +text: String, rest: Read) -> Read:
+def read.pick(hit: Bool, +dir: List<&2, String>, +book: Book.Book, rest: Read) -> Read:
   match hit:
     case True{}:
-      read.cons(dir, M.parse(text), rest)
+      read.cons(dir, Book.read(book), rest)
     case False{}:
       rest
 
 # a ledger git listed, when it is one under a directory
-def read.one(lg: Maybe<&2, W.Ledger>, +dirs: List<&2, List<&2, String>>, +text: String, rest: Read) -> Read:
+def read.one(lg: Maybe<&2, W.Ledger>, +dirs: List<&2, List<&2, String>>, +book: Book.Book, rest: Read) -> Read:
   match lg:
     case None{}:
       rest
     case Some{ll}:
       +dir = W.ledger.dir(ll)
-      read.pick(W.has(dirs, dir), dir, text, rest)
+      read.pick(W.has(dirs, dir), dir, book, rest)
 
 # every member's ledger, read in the order git listed them
 def read.all(fs: List<&2, Found>, +dirs: List<&2, List<&2, String>>) -> Read:
   match fs:
     case []:
       Read{[]}
-    case Found{+pp, +tt} <> tl:
+    case Found{+pp, +book} <> tl:
       rest = read.all(tl, dirs)
-      read.one(W.ledger.of(pp, tt), dirs, tt, rest)
+      read.one(W.ledger.of(pp, Book.text(book)), dirs, book, rest)
 
 # the members joined with the root, once each was read and every member's
 # section resolved
@@ -851,7 +865,7 @@ def joint.root(
 # the members joined, once the member set is known
 def joint.members(
   ms: W.Members,
-  +text: String,
+  +book: Book.Book,
   +fs: List<&2, Found>,
   +files: List<&2, K.Source>
 ) -> Joint:
@@ -859,17 +873,17 @@ def joint.members(
     case W.Refused{why}:
       Clash{why}
     case W.Members{_root, dirs}:
-      joint.root(M.parse(text), fs, dirs, files)
+      joint.root(Book.read(book), fs, dirs, files)
 
 # what the root's `[workspace]` table says, against the ledgers git lists
-def joint.spec(rd: W.Read, +text: String, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Joint:
+def joint.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Joint:
   match rd:
     case W.Lone{}:
       Lone{}
     case W.Bad{why}:
       Clash{why}
     case W.Root{+spec}:
-      joint.members(W.members(spec, W.root.of(text), ledgers(fs)), text, fs, files)
+      joint.members(W.members(spec, W.root.of(Book.text(book)), ledgers(fs)), book, fs, files)
 
 # ---------------------------------------------------------------------------
 # the members, resolved, for `ez doctor` (laws/WorkspaceDoctorPerMember.bend)
@@ -898,43 +912,44 @@ def resolved.root(
       resolved.read(read.all(fs, dirs), root, files)
 
 # the members resolved, once the member set is known
-def resolved.members(ms: W.Members, +text: String, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
+def resolved.members(ms: W.Members, +book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
   match ms:
     case W.Refused{why}:
       Unread{why}
     case W.Members{_root, dirs}:
-      resolved.root(M.parse(text), fs, dirs, files)
+      resolved.root(Book.read(book), fs, dirs, files)
 
 # the members resolved, by what the root's `[workspace]` table says
-def resolved.spec(rd: W.Read, +text: String, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
+def resolved.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
   match rd:
     case W.Lone{}:
       Read{[]}
     case W.Bad{why}:
       Unread{why}
     case W.Root{+spec}:
-      resolved.members(W.members(spec, W.root.of(text), ledgers(fs)), text, fs, files)
+      resolved.members(W.members(spec, W.root.of(Book.text(book)), ledgers(fs)), book, fs, files)
 
 # every member's ledger, the root's first, with each section resolved
 # against every member, as the joint ledger resolves them before it joins
 # them; none for a project of its own
-def resolved(+text: String, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
-  resolved.spec(W.spec.of(text), text, fs, files)
+def resolved(+book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
+  resolved.spec(W.spec.of(Book.text(book)), book, fs, files)
 
 # what a project is locked from: its own ledger when it is no workspace root,
 # the joint ledger of the root and every member when it is one, or why there
-# is none. `text` is the root's ez.toml, `fs` every other ez.toml git lists
+# is none. `book` is the root's ez.toml, `fs` every other ez.toml git lists
 # under it, and `files` the committed `.bend` files a member's package is
 # walked over.
-def joint(+text: String, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Joint:
-  joint.spec(W.spec.of(text), text, fs, files)
+def joint(+book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Joint:
+  joint.spec(W.spec.of(Book.text(book)), book, fs, files)
 
-# the ledger text the lock planner reads: the joint ledger, rendered
-def joint.text(+jj: Joint, +own: Maybe<&2, String>) -> Maybe<&2, String>:
+# the ledger the lock planner reads: the joint ledger, rendered, which holds
+# every pin
+def joint.book(+jj: Joint, +own: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
   match jj:
     case Lone{}:
       own
     case Clash{_why}:
       own
     case Joint{mm}:
-      Some{Rend.show(mm)}
+      Some{Book.alone(Rend.show(mm))}

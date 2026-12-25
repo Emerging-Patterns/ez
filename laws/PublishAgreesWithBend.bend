@@ -8,6 +8,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/pub/world.bend as PW
 import ../src/pub/plan.bend as PP
 import ../src/lock/plan.bend as P
+import ../src/lock/book.bend as Book
 import ../src/git/git.bend as Git
 import ../src/add/world.bend as A
 
@@ -140,7 +141,7 @@ law pub_reports_ours:
 # `ez publish` said before a package could have a name
 law pub_reports_hash:
   for +here: String
-  for +text: String
+  for +text: Book.Book
   for +rs: List<&2, PW.Reply>
   for +n: String
   for +e: String
@@ -150,7 +151,7 @@ law pub_reports_hash:
   for +pv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for g: {M.parse(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
+  for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
   for u: {PP.naming(pa, pv) == PP.ByHash{} : PP.Named}
   for ok: {PP.succeeds(PW.World{here, Some{text}, rs}) == True{} : Bool}
   {P.said(PP.plan(PW.World{here, Some{text}, rs})) == [PP.hash(PW.World{here, Some{text}, rs}),

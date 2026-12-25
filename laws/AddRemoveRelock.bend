@@ -39,6 +39,7 @@
 import Base
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/moves.bend as Mvs
@@ -69,7 +70,7 @@ law add_locks_what_it_writes:
   for +w: AR.World
   for +text: String
   for put: {P.put.plan(AP.command(AR.add(w)), "ez.toml") == P.Put{text} : P.Wrote}
-  {W.ledger.of(AR.lock.world(w)) == Some{text} : Maybe<&2, String>}
+  {W.ledger.of(AR.lock.world(w)) == Some{Book.alone(text)} : Maybe<&2, Book.Book>}
 
 # LAW: and the files git lists, as the add's moves leave them, with the
 # answers it has for the lock ahead of the lock's own
@@ -112,7 +113,7 @@ law remove_locks_what_it_writes:
   for +w: RR.World
   for +text: String
   for put: {P.put.plan(RP.plan(RR.remove(w)), "ez.toml") == P.Put{text} : P.Wrote}
-  {W.ledger.of(RR.lock.world(w)) == Some{text} : Maybe<&2, String>}
+  {W.ledger.of(RR.lock.world(w)) == Some{Book.alone(text)} : Maybe<&2, Book.Book>}
 
 # LAW: and is a plain lock's, which moves no pin
 # (laws/PlainLockKeepsLedger.bend)

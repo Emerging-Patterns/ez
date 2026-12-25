@@ -17,6 +17,7 @@ import ../src/pub/plan.bend as PP
 import ../src/lock/plan.bend as P
 import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
@@ -345,4 +346,4 @@ law member_not_missing:
   for n: String
   for +ps: List<&2, T.Kv>
   for ew: {M.flag(M.value(ps, "workspace")) == True{} : Bool}
-  {M.missing.is(T.Sect{n, ps}) == False{} : Bool}
+  {Book.dep.whole(M.dep_of(n, ps)) == True{} : Bool}

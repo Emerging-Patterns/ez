@@ -2,7 +2,7 @@
 
 ## Draft Status
 
-State: Accepted. P1 has landed; the rest is not implemented. The maintainer chose the split below over keeping `rev` in ez.toml.
+State: Accepted. P1 and P2 have landed; the rest is not implemented. The maintainer chose the split below over keeping `rev` in ez.toml.
 
 ### Decided questions
 
@@ -66,7 +66,9 @@ Every command that needs a pin reads ez.toml together with the lock. A dependenc
 
 A record that answers another ask is never used. So editing `tag` in ez.toml opens that one ask and leaves every other pin alone.
 
-In a workspace the lock is the root's, and a member's relative git url is compared as the root reads it, as the joint ledger already anchors it.
+In a workspace the lock is the root's. A member's relative git url is compared as the member's own directory reads it, seen from the root, which is how the joint ledger already anchors it. So `../dep` and `../../libs/dep` in `libs/a` are the same ask.
+
+Two sections of one name are answered by one record, so reading back what a lock wrote is only guaranteed for a ledger that gives each name once.
 
 ## Open asks
 
@@ -97,6 +99,8 @@ New:
 
 - `AskReadsWithItsPin`: a section reads as the lock's record of the same ask, and never as a record of another.
 - `OldLedgerReadsAlone`: a ledger whose sections are all full reads as it did, whatever the lock holds.
+- `LockPinsReadBack`: the lock made from a ledger reads back, beside the same ez.toml, as that ledger.
+- `RootLockAnswersMembers`: a member's ask is answered by the pin the root's lock holds for it, from the member's own directory.
 - `WrittenLedgerIsAsks`: ez.toml as a command writes it holds no pin, and with the lock written beside it reads back to the ledger the command planned.
 - `OpenAskResolvedByLock`: a plain lock resolves the open asks and no other.
 - `LockRecordsItsPins`: the lock holds one `[deps.<name>]` for every dependency the ledger names, imported or not, and a workspace member none.

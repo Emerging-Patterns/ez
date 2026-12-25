@@ -16,6 +16,7 @@ import ../ledger/manifest.bend as M
 import ../ledger/upgrade.bend as U
 import ../lock/lock.bend as L
 import ../lock/world.bend as LW
+import ../lock/book.bend as Book
 import ../lock/plan.bend as LP
 import ../pkg/pkg.bend as K
 import ../toml/toml.bend as T
@@ -204,7 +205,7 @@ def stale(+ms: List<&2, Shift>, fs: List<&2, K.Source>) -> String:
       rest = stale(ms, tl)
       Bool.pick(String, String.is_empty(here), rest, here)
 
-# the members of a ledger's text, as the joint ledger renders them
+# the members of a ledger, as the joint ledger renders them
 def now.read(rd: M.Read) -> List<&2, Held>:
   match rd:
     case M.Bad{_why}:
@@ -213,16 +214,16 @@ def now.read(rd: M.Read) -> List<&2, Held>:
       now.all(J.deps.of(mm))
 
 # and of the World's ledger
-def now.ledger(ledger: Maybe<&2, String>) -> List<&2, Held>:
+def now.ledger(ledger: Maybe<&2, Book.Book>) -> List<&2, Held>:
   match ledger:
     case None{}:
       []
-    case Some{text}:
-      now.read(M.parse(text))
+    case Some{book}:
+      now.read(Book.read(book))
 
 # every member that moved since the lock being rewritten, against the
 # joint ledger the lock is planned from
-def moved(+lock: String, ledger: Maybe<&2, String>) -> List<&2, Shift>:
+def moved(+lock: String, ledger: Maybe<&2, Book.Book>) -> List<&2, Shift>:
   +now = now.ledger(ledger)
   moves(locked(lock), now, now, "")
 
@@ -258,14 +259,14 @@ def moves.eq(aa: List<&2, Shift>, bb: List<&2, Shift>) -> Bool:
 # ez.toml git lists, the committed files as they are, the members the lock
 # records, the members before any line was rewritten, and `--package`
 type Ctx is Data:
-  Ctx{text: String, found: List<&2, J.Found>, files: List<&2, K.Source>, old: List<&2, Held>,
+  Ctx{book: Book.Book, found: List<&2, J.Found>, files: List<&2, K.Source>, old: List<&2, Held>,
     base: List<&2, Held>, only: String}
 
 # the moves the next round makes: the files rewritten with this round's
 # moves, the members walked again over them, and the moves against those
 def round(ctx: Ctx, ms: List<&2, Shift>) -> List<&2, Shift>:
-  Ctx{+text, +fs, +files, old, base, +only} = ctx
-  moves(old, now(J.joint(text, fs, rewrite(swaps(ms), files))), base, only)
+  Ctx{+book, +fs, +files, old, base, +only} = ctx
+  moves(old, now(J.joint(book, fs, rewrite(swaps(ms), files))), base, only)
 
 # the moves once a round is known to change them or not; the rounds after it
 # arrive as a thunk, so the rounds stop where the moves do
@@ -286,15 +287,15 @@ def cascade.go(fuel: Nat, +ctx: Ctx, +ms: List<&2, Shift>) -> List<&2, Shift>:
       cascade.pick(moves.eq(ms, next), ms, _u => cascade.go(f, ctx, next))
 
 # the context of an upgrade's rounds
-def ctx(+text: String, +fs: List<&2, J.Found>, +files: List<&2, K.Source>, +lock: String, +only: String) -> Ctx:
-  Ctx{text, fs, files, locked(lock), now(J.joint(text, fs, files)), only}
+def ctx(+book: Book.Book, +fs: List<&2, J.Found>, +files: List<&2, K.Source>, +lock: String, +only: String) -> Ctx:
+  Ctx{book, fs, files, locked(lock), now(J.joint(book, fs, files)), only}
 
 # the members the upgrade moves, from the ones it is asked to. Each round
 # moves at least one more member or ends, and a member moves once, so a
 # round per member the lock records and one more is fuel enough.
 def cascade(+cx: Ctx) -> List<&2, Shift>:
-  Ctx{text, fs, files, +old, +base, only} = cx
-  cascade.go((List.length(&2, Held, old) + 1n : Nat), Ctx{text, fs, files, old, base, only},
+  Ctx{book, fs, files, +old, +base, only} = cx
+  cascade.go((List.length(&2, Held, old) + 1n : Nat), Ctx{book, fs, files, old, base, only},
     moves(old, base, base, only))
 
 # a rewritten file written, when the rewrite changed it and it is not the lock
@@ -331,5 +332,5 @@ def world.moved(
   world: LW.World
 ) -> LW.World:
   LW.World{args, +ledger, _listing, replies, ups} = world
-  LW.World{args, J.joint.text(jj, ledger), LW.Listed{sources(files)},
+  LW.World{args, J.joint.book(jj, ledger), LW.Listed{sources(files)},
     List.append(&2, LW.Reply, replies, J.seeds(jj, files)), ups}

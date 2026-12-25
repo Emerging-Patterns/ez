@@ -6,6 +6,7 @@ import ../src/lock/plan.bend as P
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/add/relock.bend as AR
 import ../src/remove/relock.bend as RR
 import ../src/ws/workspace.bend as WWorkspace
@@ -54,7 +55,7 @@ def Laws.at_plan_refuses(_at, pl):
 def Laws.keep_root(old, text, spec, mm, ws, rd):
   %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(old), WWorkspace.Root{spec}, ws)
     : {Rel.keep.read(_, old, text) == UUp.root.text(mm, spec, WWorkspace.root.of(old)) : String}
-  %Equal.sym(M.Read, M.parse(text), M.Good{mm}, rd)
+  %Equal.sym(M.Read, Book.read(Book.alone(text)), M.Good{mm}, rd)
     : {Rel.keep.parsed(_, spec, WWorkspace.root.of(old), text) == UUp.root.text(mm, spec,
         WWorkspace.root.of(old)) : String}
   {==}
@@ -84,46 +85,48 @@ def Laws.ledgers_root(_new, _text, _fs):
 def Laws.ledgers_member(_hd, _tl, _new, _text, _fs):
   {==}
 
-def Laws.put_found_hit(path, was, tl, text):
+def Laws.put_found_hit(path, was, tl, book):
   %Equal.sym(Bool, String.eq(path, path), True{}, Eq.string_eq_self(path))
-    : {Rel.put.pick(_, path, was, text, Rel.put.found(tl, path, text))
-      == J.Found{path, text} <> Rel.put.found(tl, path, text) : List<&2, J.Found>}
+    : {Rel.put.pick(_, path, was, book, Rel.put.found(tl, path, book))
+      == J.Found{path, book} <> Rel.put.found(tl, path, book) : List<&2, J.Found>}
   {==}
 
-def Laws.put_found_miss(fp, was, tl, path, text, other):
+def Laws.put_found_miss(fp, was, tl, path, book, other):
   %Equal.sym(Bool, String.eq(fp, path), False{}, other)
-    : {Rel.put.pick(_, fp, was, text, Rel.put.found(tl, path, text))
-      == J.Found{fp, was} <> Rel.put.found(tl, path, text) : List<&2, J.Found>}
+    : {Rel.put.pick(_, fp, was, book, Rel.put.found(tl, path, book))
+      == J.Found{fp, was} <> Rel.put.found(tl, path, book) : List<&2, J.Found>}
   {==}
 
-def Laws.ledgers_write(_at, rel, text, fs, _listing, _lock, pl, was, new, put):
+def Laws.ledgers_write(_at, rel, book, fs, _listing, _lock, pl, was, new, put):
   %Equal.sym(P.Wrote, P.put.plan(pl, "ez.toml"), P.Put{new}, put)
-    : {Rel.ledgers.at(rel, Rel.new.of(R.ledger.of(_, was)), text, fs) == Rel.ledgers.at(rel, new, text, fs)
+    : {Rel.ledgers.at(rel, Rel.new.of(R.ledger.of(_, was)), book, fs) == Rel.ledgers.at(rel, Book.alone(new), book, fs)
       : Rel.Ledgers}
   {==}
 
-def Laws.lock_root_plain(at, _rel, _was, _found, listing, lock, text, fs, rs, spec, mm, ws, jj):
-  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(text), WWorkspace.Root{spec}, ws)
-    : {Rel.lock.plan(Rel.lock.read(_, at, text, fs, listing, lock, rs))
-      == UUp.plan(UUp.Back{text, spec, fs, lock}, W.World{W.Args{False{}, "", at}, Some{Rend.show(mm)}, listing,
-      List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs), []}) : P.Plan}
-  %Equal.sym(J.Joint, J.joint(text, fs, J.files(listing)), J.Joint{mm}, jj)
-    : {Rel.lock.plan(Rel.lock.joint(_, at, text, spec, fs, listing, lock, rs))
-      == UUp.plan(UUp.Back{text, spec, fs, lock}, W.World{W.Args{False{}, "", at}, Some{Rend.show(mm)}, listing,
-      List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs), []}) : P.Plan}
+def Laws.lock_root_plain(at, _rel, _was, _found, listing, lock, book, fs, rs, spec, mm, ws, jj):
+  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(Book.text(book)), WWorkspace.Root{spec}, ws)
+    : {Rel.lock.plan(Rel.lock.read(_, at, book, fs, listing, lock, rs))
+      == UUp.plan(UUp.Back{book, spec, fs, lock}, W.World{W.Args{False{}, "", at},
+        Some{Book.alone(Rend.show(mm))}, listing,
+        List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs), []}) : P.Plan}
+  %Equal.sym(J.Joint, J.joint(book, fs, J.files(listing)), J.Joint{mm}, jj)
+    : {Rel.lock.plan(Rel.lock.joint(_, at, book, spec, fs, listing, lock, rs))
+      == UUp.plan(UUp.Back{book, spec, fs, lock}, W.World{W.Args{False{}, "", at},
+        Some{Book.alone(Rend.show(mm))}, listing,
+        List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs), []}) : P.Plan}
   {==}
 
-def Laws.lock_root_clash(at, _rel, _was, _found, listing, lock, text, fs, rs, spec, why, ws, jj):
-  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(text), WWorkspace.Root{spec}, ws)
-    : {Rel.lock.plan(Rel.lock.read(_, at, text, fs, listing, lock, rs)) == P.Plan{[], P.Refused{why}} : P.Plan}
-  %Equal.sym(J.Joint, J.joint(text, fs, J.files(listing)), J.Clash{why}, jj)
-    : {Rel.lock.plan(Rel.lock.joint(_, at, text, spec, fs, listing, lock, rs)) == P.Plan{[], P.Refused{why}}
+def Laws.lock_root_clash(at, _rel, _was, _found, listing, lock, book, fs, rs, spec, why, ws, jj):
+  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(Book.text(book)), WWorkspace.Root{spec}, ws)
+    : {Rel.lock.plan(Rel.lock.read(_, at, book, fs, listing, lock, rs)) == P.Plan{[], P.Refused{why}} : P.Plan}
+  %Equal.sym(J.Joint, J.joint(book, fs, J.files(listing)), J.Clash{why}, jj)
+    : {Rel.lock.plan(Rel.lock.joint(_, at, book, spec, fs, listing, lock, rs)) == P.Plan{[], P.Refused{why}}
       : P.Plan}
   {==}
 
-def Laws.lock_root_bad(at, _rel, _was, _found, listing, lock, text, fs, rs, why, ws):
-  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(text), WWorkspace.Bad{why}, ws)
-    : {Rel.lock.plan(Rel.lock.read(_, at, text, fs, listing, lock, rs)) == P.Plan{[], P.Refused{why}} : P.Plan}
+def Laws.lock_root_bad(at, _rel, _was, _found, listing, lock, book, fs, rs, why, ws):
+  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(Book.text(book)), WWorkspace.Bad{why}, ws)
+    : {Rel.lock.plan(Rel.lock.read(_, at, book, fs, listing, lock, rs)) == P.Plan{[], P.Refused{why}} : P.Plan}
   {==}
 
 def Laws.add_ws_locks_what_it_writes(_root, _aw, _listing, _locks):
@@ -132,10 +135,10 @@ def Laws.add_ws_locks_what_it_writes(_root, _aw, _listing, _locks):
 def Laws.rooted_moved_files(_at, _rel, _text, _found, _listing, _lock, _ss):
   {==}
 
-def Laws.add_ws_leaves_moved_ledgers(text, fs, dep, spec, ws):
-  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(text), WWorkspace.Root{spec}, ws)
-    : {Rel.spread.read(_, text, fs, dep) == Rel.Ledgers{Sp.root.text(spec, text, dep),
-        Sp.founds(fs, Sp.dirs(spec, text, fs), dep)} : Rel.Ledgers}
+def Laws.add_ws_leaves_moved_ledgers(book, fs, dep, spec, ws):
+  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(Book.text(book)), WWorkspace.Root{spec}, ws)
+    : {Rel.spread.read(_, book, fs, dep) == Rel.Ledgers{Sp.root.book(spec, book, dep),
+        Sp.founds(fs, Sp.dirs(spec, book, fs), dep)} : Rel.Ledgers}
   {==}
 
 def Laws.add_ws_writes_moves(_root, _aw):

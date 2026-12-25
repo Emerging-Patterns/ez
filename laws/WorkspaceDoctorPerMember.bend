@@ -11,6 +11,7 @@ import ../src/lock/plan.bend as P
 import ../src/doctor/world.bend as DW
 import ../src/doctor/plan.bend as DP
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/moved.bend as Mv
@@ -24,28 +25,28 @@ law doc_alone:
   for +world: DW.World
   {Doc.plan(Doc.Alone{}, world) == DP.plan(world) : P.Plan}
 
-# LAW: at a workspace root it judges the joint ledger, the text `ez lock`
+# LAW: at a workspace root it judges the joint ledger, the one `ez lock`
 # plans the root lock from, so the ledger, the lock, the library and the lock
 # check (laws/DoctorJudgesLock.bend) are judged over every member's ledger
 law doc_judges_joint:
   for +mm: M.Manifest
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
-  {Doc.joint(J.Joint{mm}, text, fs) == Doc.Doctored{J.joint.text(J.Joint{mm}, None{}), Doc.Back{text, fs, ""}}
+  {Doc.joint(J.Joint{mm}, book, fs) == Doc.Doctored{J.joint.book(J.Joint{mm}, None{}), Doc.Back{book, fs, ""}}
     : Doc.Doctored}
 
 # LAW: and says the doctor's own lines on it, with every member's report in
 # place of the one drift report
 law doc_lines:
   for +why: String
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +world: DW.World
-  {Doc.plan(Doc.Back{text, fs, why}, world)
+  {Doc.plan(Doc.Back{book, fs, why}, world)
     == DP.plan.notes(List.append(&2, DP.Note,
       DP.head.notes(DP.ledger.seen(DW.read(world)), DW.cc(world), DW.lib(world), DW.lock(world),
         DW.replies(world), DP.checked(world)),
-      Doc.tail(why, text, fs, world))) : P.Plan}
+      Doc.tail(why, book, fs, world))) : P.Plan}
 
 # LAW: a member's report is over its own files, the ones under its directory
 law doc_member_file:
@@ -151,20 +152,20 @@ law doc_member_walks:
 # says is a problem
 law doc_fails_on_problem:
   for +why: String
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +world: DW.World
-  for ew: {DP.wrong(Doc.notes(why, text, fs, world)) == True{} : Bool}
-  {DP.refuses.plan(Doc.plan(Doc.Back{text, fs, why}, world)) == True{} : Bool}
+  for ew: {DP.wrong(Doc.notes(why, book, fs, world)) == True{} : Bool}
+  {DP.refuses.plan(Doc.plan(Doc.Back{book, fs, why}, world)) == True{} : Bool}
 
 # LAW: and passes when none is
 law doc_passes_when_fine:
   for +why: String
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +world: DW.World
-  for ew: {DP.wrong(Doc.notes(why, text, fs, world)) == False{} : Bool}
-  {DP.refuses.plan(Doc.plan(Doc.Back{text, fs, why}, world)) == False{} : Bool}
+  for ew: {DP.wrong(Doc.notes(why, book, fs, world)) == False{} : Bool}
+  {DP.refuses.plan(Doc.plan(Doc.Back{book, fs, why}, world)) == False{} : Bool}
 
 # LAW: and it writes nothing
 law doc_writes_nothing:

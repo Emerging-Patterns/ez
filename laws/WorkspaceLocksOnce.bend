@@ -18,6 +18,7 @@ import ../src/pkg/pkg.bend as K
 import ../src/ledger/manifest.bend as M
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 
@@ -35,38 +36,38 @@ law plain_lock_keeps_members:
 # LAW: a ledger with no `[workspace]` table is no workspace root, and is
 # locked as it always was
 law joint_lone:
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +files: List<&2, K.Source>
-  for ev: {WWorkspace.spec.of(text) == WWorkspace.Lone{} : WWorkspace.Read}
-  {J.joint(text, fs, files) == J.Lone{} : J.Joint}
+  for ev: {WWorkspace.spec.of(Book.text(book)) == WWorkspace.Lone{} : WWorkspace.Read}
+  {J.joint(book, fs, files) == J.Lone{} : J.Joint}
 
-# LAW: and the lock planner reads that ledger's own text
+# LAW: and the lock planner reads that ledger as it is
 law lone_locks_own:
-  for own: Maybe<&2, String>
-  {J.joint.text(J.Lone{}, own) == own : Maybe<&2, String>}
+  for own: Maybe<&2, Book.Book>
+  {J.joint.book(J.Lone{}, own) == own : Maybe<&2, Book.Book>}
 
 # LAW: a `[workspace]` table that cannot be read leaves nothing to lock from
 law joint_bad_table:
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +files: List<&2, K.Source>
   for +why: String
-  for ev: {WWorkspace.spec.of(text) == WWorkspace.Bad{why} : WWorkspace.Read}
-  {J.joint(text, fs, files) == J.Clash{why} : J.Joint}
+  for ev: {WWorkspace.spec.of(Book.text(book)) == WWorkspace.Bad{why} : WWorkspace.Read}
+  {J.joint(book, fs, files) == J.Clash{why} : J.Joint}
 
 # LAW: and so does a workspace with no member set
 # (laws/WorkspaceMembersChosen.bend)
 law joint_refused_members:
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +files: List<&2, K.Source>
   for +spec: WWorkspace.Spec
   for +why: String
-  for ev: {WWorkspace.spec.of(text) == WWorkspace.Root{spec} : WWorkspace.Read}
-  for em: {WWorkspace.members(spec, WWorkspace.root.of(text),
+  for ev: {WWorkspace.spec.of(Book.text(book)) == WWorkspace.Root{spec} : WWorkspace.Read}
+  for em: {WWorkspace.members(spec, WWorkspace.root.of(Book.text(book)),
       J.ledgers(fs)) == WWorkspace.Refused{why} : WWorkspace.Members}
-  {J.joint(text, fs, files) == J.Clash{why} : J.Joint}
+  {J.joint(book, fs, files) == J.Clash{why} : J.Joint}
 
 # LAW: members that can be joined are: the root's package, with every
 # dependency and tool of the root and the members at its first declaration

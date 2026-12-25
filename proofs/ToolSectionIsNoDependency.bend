@@ -6,6 +6,7 @@ import ../src/toml/toml.bend as T
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/lock/lock.bend as L
+import ../src/lock/book.bend as Book
 import ../src/doctor/plan.bend as DP
 import ../laws/AddDependencyIdempotent.bend as L1
 import ../laws/RemoveDependencyIdempotent.bend as L2
@@ -75,15 +76,9 @@ def Laws.tool_section_is_tool(ss1, n, ps, ss2):
           M.tool_of("tools." ++ n, ps) <> M.tools(ss2)))
 
 def Laws.tool_needs_no_hash(ss1, n, ps, ss2):
-  match ss1:
-    case []:
-      {==}
-    case +h <> +t:
-      Equal.cong(String, String,
-        x => M.missing.at(M.missing.is(h), M.name_of(h), x),
-        M.missing(List.append(&2, T.Sect, t, T.Sect{"tools." ++ n, ps} <> ss2)),
-        M.missing(List.append(&2, T.Sect, t, ss2)),
-        Laws.tool_needs_no_hash(t, n, ps, ss2))
+  +with = M.deps(List.append(&2, T.Sect, ss1, T.Sect{"tools." ++ n, ps} <> ss2))
+  Equal.cong(List<&2, M.Dep>, String, ds => Book.open(ds), with, M.deps(List.append(&2, T.Sect, ss1, ss2)),
+    Laws.tool_section_not_dep(ss1, n, ps, ss2))
 
 # ---------------------------------------------------------------------------
 # laws/ToolSectionIsNoDependency.bend
@@ -91,7 +86,7 @@ def Laws.tool_needs_no_hash(ss1, n, ps, ss2):
 # Both ledgers are seen without their tools, which is the same ledger.
 def Laws.doctor_ignores_tools(cc, lib, lock, rs, cs, _t1, t2, n, e, b, hub, hubpa, hubpv, ds, ts1, _ts2, g1, g2):
   %g1 : {DP.plan.of(DP.ledger.seen(_), cc, lib, lock, rs, cs)
-    == DP.plan.of(DP.ledger.seen(M.parse(t2)), cc, lib, lock, rs, cs) : P.Plan}
+    == DP.plan.of(DP.ledger.seen(Book.read(t2)), cc, lib, lock, rs, cs) : P.Plan}
   %g2 : {DP.plan.of(DP.ledger.seen(M.Good{M.Manifest{n, e, b, hub, hubpa, hubpv, ds, ts1}}), cc, lib, lock,
     rs, cs) == DP.plan.of(DP.ledger.seen(_), cc, lib, lock, rs, cs) : P.Plan}
   {==}

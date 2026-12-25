@@ -1,17 +1,33 @@
 import Base
-import ../src/toml/toml.bend as T
 import ../src/ledger/manifest.bend as M
-import ../src/add/world.bend as A
+import ../src/lock/book.bend as Book
 
-# LAW: a dependency section with no hash is reported, by its own name, before
-# any section after it, unless it names a workspace member, which records
-# none. A hash is the `0x` name the import line carries, so any other section
-# without one names a package ez cannot resolve.
+# A dependency with no hash, in ez.toml or in the lock's record of what it
+# asks for (laws/AskReadsWithItsPin.bend), is reported by its section's name,
+# before any after it, unless it is a workspace member's, which records none.
+# A hash is the `0x` name the import line carries, so any other dependency
+# without one names a package ez cannot resolve. The ledger does not read, so
+# no command goes on with it.
+
+# LAW: a dependency with no pin is the one reported, ahead of those after it
 law missing_finds_first:
-  for +n: String
-  for +ps: List<&2, T.Kv>
-  for ss: List<&2, T.Sect>
-  for e0: {True{} == String.starts_with(n, "deps.") : Bool}
-  for e1: {True{} == String.is_empty(M.value(ps, "hash")) : Bool}
-  for e2: {False{} == M.flag(M.value(ps, "workspace")) : Bool}
-  {M.missing(T.Sect{n, ps} <> ss) == n : String}
+  for +name: String
+  for +entry: String
+  for +src: M.Source
+  for +tl: List<&2, M.Dep>
+  for nm: {Book.is.member(src) == False{} : Bool}
+  {Book.open(M.Dep{name, "", entry, src} <> tl) == "deps." ++ name : String}
+
+# LAW: and a ledger with one does not read
+law open_refused:
+  for +name: String
+  for +entry: String
+  for +bin: String
+  for +hub: String
+  for +pubas: String
+  for +pubver: String
+  for +ds: List<&2, M.Dep>
+  for +ts: List<&2, M.Cli>
+  for gap: {String.is_empty(Book.open(ds)) == False{} : Bool}
+  {Book.settle(M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts})
+    == M.Bad{Book.open(ds) ++ " has no hash, and ez.lock.toml holds none for what it asks"} : M.Read}

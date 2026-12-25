@@ -2,6 +2,7 @@
 import Base
 import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
+import ../src/lock/book.bend as Book
 import ../src/pkg/pkg.bend as K
 import ../src/ledger/manifest.bend as M
 import ../src/pub/world.bend as PW
@@ -350,7 +351,7 @@ def Laws.pub_needs_agreement(w, e):
 # LAW: and one whose ledger names none calls it by its hash
 law called_hash:
   for +here: String
-  for +text: String
+  for +text: Book.Book
   for +rs: List<&2, PW.Reply>
   for +n: String
   for +e: String
@@ -360,12 +361,12 @@ law called_hash:
   for +pv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for g: {M.parse(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
+  for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
   for u: {PP.naming(pa, pv) == PP.ByHash{} : PP.Named}
   {PP.called(PW.World{here, Some{text}, rs}) == PP.hash(PW.World{here, Some{text}, rs}) : String}
 
 def called_hash(here, text, rs, n, e, b, h, pa, pv, ds, ts, g, u):
-  %Equal.sym(M.Read, M.parse(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
+  %Equal.sym(M.Read, Book.read(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
     : {PP.called.of(PP.named.of(PP.led.read(_)), PP.hash(PW.World{here, Some{text}, rs})) == PP.hash(PW.World{here,
       Some{text}, rs}) : String}
   %Equal.sym(PP.Named, PP.naming(pa, pv), PP.ByHash{}, u)

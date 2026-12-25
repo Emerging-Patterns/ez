@@ -4,6 +4,7 @@ import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
 import ../src/ledger/manifest.bend as M
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/ez/target.bend as Tgt
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
@@ -29,17 +30,17 @@ def Laws.up_alone(_world):
 # stale
 def up_plain_at(
   up: Bool,
-  +text: String,
+  +book: Book.Book,
   +spec: WWorkspace.Spec,
   +fs: List<&2, J.Found>,
   +lock: String,
   +world: W.World,
   ev: {up == False{} : Bool},
   es: {UUp.stale.at(up, lock, world) == "" : String}
-) -> {UUp.plan.at(up, UUp.Back{text, spec, fs, lock}, world) == P.plan(world) : P.Plan}:
+) -> {UUp.plan.at(up, UUp.Back{book, spec, fs, lock}, world) == P.plan(world) : P.Plan}:
   match up:
     case True{}:
-      Eq.bit.absurd2(&2, {UUp.plan.at(True{}, UUp.Back{text, spec, fs, lock}, world) == P.plan(world) : P.Plan}, ev)
+      Eq.bit.absurd2(&2, {UUp.plan.at(True{}, UUp.Back{book, spec, fs, lock}, world) == P.plan(world) : P.Plan}, ev)
     case False{}:
       %Equal.sym(String, Mv.stale.world(lock, world), "", es)
         : {UUp.plan.plain(String.is_empty(_), _, world) == P.plan(world) : P.Plan}
@@ -49,8 +50,8 @@ def Laws.up_plain(back, world, ev, es):
   match back:
     case UUp.Alone{}:
       {==}
-    case UUp.Back{+text, +spec, +fs, +lock}:
-      up_plain_at(W.args.upgrade(world), text, spec, fs, lock, world, ev, es)
+    case UUp.Back{+book, +spec, +fs, +lock}:
+      up_plain_at(W.args.upgrade(world), book, spec, fs, lock, world, ev, es)
 
 def Laws.pin_back(nn, _hh, _ee, url, _rev, _tag, _root, _nar, vend, js, jn, jh, je, ju, jr, jt, jo, jnar, jv, ev):
   Equal.cong(M.Dep, M.Dep, dd => UUp.dep.back.at(M.Dep{nn, _hh, _ee, M.Git{url, _rev, _tag, _root, _nar, vend}}, dd),

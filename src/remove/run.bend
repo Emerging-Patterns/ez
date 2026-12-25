@@ -12,6 +12,7 @@ import snap@1.6.0.0/main.bend as R
 import ../io/file.bend as F
 import ../lock/run.bend as Run
 import ../lock/world.bend as W
+import ../lock/book.bend as Book
 import ./plan.bend as RP
 import ./relock.bend as RR
 import ../ws/relock.bend as Rel
@@ -47,7 +48,7 @@ def run(+name: String) -> IO(Unit):  # noqa: L001 IO entry of the command
   do IO<Unit>:
     lib : String <- Run.bend.lib()
     +pwd : String <- R.exec(["pwd"])
-    led : Maybe<&2, String> <- F.read(RP.toml())
+    led : Maybe<&2, Book.Book> <- WsRun.book.here()
     ig : Maybe<&2, String> <- F.read(RP.ignore.file())
     ls : W.Listing <- Run.read.listing()
     ws : Rel.Ws <- WsRun.relock.ws()

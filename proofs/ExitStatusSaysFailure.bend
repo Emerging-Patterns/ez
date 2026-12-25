@@ -14,6 +14,7 @@ import ../src/pub/plan.bend as PP
 import ../src/doctor/plan.bend as DP
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/relock.bend as AR
@@ -276,7 +277,7 @@ def Laws.package_needs_upgrade(name, ne):
 
 # ---------------------------------------------------------------------------
 # start: `S.start` of a ledger that is there reads it, so each law about a
-# parsed ledger is its hypothesis put in place of `M.parse(t)`, and the rest
+# parsed ledger is its hypothesis put in place of `Book.read(t)`, and the rest
 # is computation. A named entry needs its emptiness too, for `S.entry.or`.
 
 def Laws.start_needs_ledger(_ask):

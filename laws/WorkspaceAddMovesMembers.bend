@@ -30,6 +30,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
+import ../src/lock/book.bend as Book
 import ../src/add/moves.bend as Mvs
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
@@ -172,22 +173,22 @@ law ledger_keeps_rest:
 # LAW: a member's ledger the add moves nothing in keeps its bytes
 law member_same_keeps_bytes:
   for +dir: String
-  for +text: String
+  for +book: Book.Book
   for +dep: M.Dep
   for +mm: M.Manifest
-  for rd: {M.parse(text) == M.Good{mm} : M.Read}
+  for rd: {Book.read(book) == M.Good{mm} : M.Read}
   for same: {String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)) == True{} : Bool}
-  {Sp.member.text(dir, text, dep) == text : String}
+  {Sp.member.book(dir, book, dep) == book : Book.Book}
 
 # LAW: and one it moves is the ledger with its entries moved, rendered
 law member_moved_rendered:
   for +dir: String
-  for +text: String
+  for +book: Book.Book
   for +dep: M.Dep
   for +mm: M.Manifest
-  for rd: {M.parse(text) == M.Good{mm} : M.Read}
+  for rd: {Book.read(book) == M.Good{mm} : M.Read}
   for moved: {String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)) == False{} : Bool}
-  {Sp.member.text(dir, text, dep) == Rend.show(Sp.repin.ledger(dir, mm, dep)) : String}
+  {Sp.member.book(dir, book, dep) == Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep))) : Book.Book}
 
 # ---------------------------------------------------------------------------
 # every ledger under the root
@@ -197,27 +198,27 @@ law member_moved_rendered:
 law found_member:
   for +dirs: List<&2, List<&2, String>>
   for +at: String
-  for +text: String
+  for +book: Book.Book
   for tl: List<&2, J.Found>
   for +dep: M.Dep
   for +ledger: WWorkspace.Ledger
-  for own: {WWorkspace.ledger.of(at, text) == Some{ledger} : Maybe<&2, WWorkspace.Ledger>}
+  for own: {WWorkspace.ledger.of(at, Book.text(book)) == Some{ledger} : Maybe<&2, WWorkspace.Ledger>}
   for yes: {WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)) == True{} : Bool}
-  {Sp.founds(J.Found{at, text} <> tl, dirs, dep)
-    == J.Found{at, Sp.member.text(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), text, dep)}
+  {Sp.founds(J.Found{at, book} <> tl, dirs, dep)
+    == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, dep)}
       <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
 
 # LAW: and one that is not holds what it held
 law found_other:
   for +dirs: List<&2, List<&2, String>>
   for +at: String
-  for +text: String
+  for +book: Book.Book
   for tl: List<&2, J.Found>
   for +dep: M.Dep
   for +ledger: WWorkspace.Ledger
-  for own: {WWorkspace.ledger.of(at, text) == Some{ledger} : Maybe<&2, WWorkspace.Ledger>}
+  for own: {WWorkspace.ledger.of(at, Book.text(book)) == Some{ledger} : Maybe<&2, WWorkspace.Ledger>}
   for no: {WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)) == False{} : Bool}
-  {Sp.founds(J.Found{at, text} <> tl, dirs, dep) == J.Found{at, text} <> Sp.founds(tl, dirs, dep)
+  {Sp.founds(J.Found{at, book} <> tl, dirs, dep) == J.Found{at, book} <> Sp.founds(tl, dirs, dep)
     : List<&2, J.Found>}
 
 # LAW: a ledger whose text moves is written as the lock reads it, with a line
@@ -244,12 +245,12 @@ law ledger_not_written:
 law founds_written:
   for +name: String
   for +at: String
-  for +old: String
-  for +new: String
+  for +old: Book.Book
+  for +new: Book.Book
   for os: List<&2, J.Found>
   for ns: List<&2, J.Found>
   {Sp.writes(name, J.Found{at, old} <> os, J.Found{at, new} <> ns)
-    == Sp.write(name, at, old, new, Sp.writes(name, os, ns)) : List<&2, P.Effect>}
+    == Sp.write(name, at, Book.text(old), Book.text(new), Sp.writes(name, os, ns)) : List<&2, P.Effect>}
 
 # ---------------------------------------------------------------------------
 # the imports

@@ -9,6 +9,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/pub/plan.bend as PP
 import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
@@ -347,8 +348,9 @@ def Laws.member_laid(hash, vs, fs, ss, rest, ev):
 def Laws.member_back_kept(_nn, _hash, _entry, _path, _nv, _joint):
   {==}
 
-def Laws.member_not_missing(n, ps, ew):
+def Laws.member_not_missing(_n, ps, ew):
   %Equal.sym(Bool, M.flag(M.value(ps, "workspace")), True{}, ew)
-    : {Bool.and(String.starts_with(n, "deps."), Bool.and(Bool.not(_), String.is_empty(M.value(ps, "hash"))))
-      == False{} : Bool}
-  Str.and_false(String.starts_with(n, "deps."))
+    : {Bool.or(Book.is.member(M.source.ws(_, M.value(ps, "path"), M.value(ps, "hub"),
+        M.source.named(M.value(ps, "hub"), M.source_of(ps)))), Bool.not(String.is_empty(M.value(ps, "hash"))))
+      == True{} : Bool}
+  {==}

@@ -2,6 +2,7 @@
 import Base
 import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
+import ../src/lock/book.bend as Book
 import ../src/pkg/path.bend as Path
 import ../src/ledger/manifest.bend as M
 import ../src/ez/target.bend as Tgt
@@ -92,15 +93,17 @@ def Laws.tool_plain_named(w, p):
 # LAW: a checkout with no ez.toml reads as a ledger that names nothing
 law none_man:
   for m: Maybe<&2, String>
+  for lock: Maybe<&2, String>
   for h: {TP.none(m) == True{} : Bool}
-  {TP.man.of(TP.led.of(m)) == M.Manifest{"", "", "", "", "", "", [], []} : M.Manifest}
+  {TP.man.of(TP.led.of(Book.of.files(m, "", lock))) == M.Manifest{"", "", "", "", "", "", [], []} : M.Manifest}
 
-def none_man(m, h):
+def none_man(m, lock, h):
   match m:
     case None{}:
       {==}
     case Some{t}:
-      Eq.bit.absurd(&2, {TP.man.of(TP.led.of(Some{t})) == M.Manifest{"", "", "", "", "", "", [], []}
+      Eq.bit.absurd(&2,
+          {TP.man.of(TP.led.of(Book.of.files(Some{t}, "", lock))) == M.Manifest{"", "", "", "", "", "", [], []}
         : M.Manifest}, h)
 
 # LAW: so a plain repository's ledger names no `bin` and no `entry`
@@ -110,7 +113,7 @@ law plain_man:
   {TP.man(w) == M.Manifest{"", "", "", "", "", "", [], []} : M.Manifest}
 
 def plain_man(w, p):
-  none_man(TP.co.toml(TP.co(w)), p)
+  none_man(TP.co.toml(TP.co(w)), TP.co.lock(TP.co(w)), p)
 
 # LAW: what a plain repository that no pin names a file for builds, before
 # `--entry` is read

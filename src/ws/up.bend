@@ -14,19 +14,20 @@ import ../ledger/render.bend as Rend
 import ../toml/toml.bend as T
 import ../lock/world.bend as LW
 import ../lock/plan.bend as LP
+import ../lock/book.bend as Book
 import ../pkg/pkg.bend as K
 import ./workspace.bend as W
 import ./joint.bend as J
 import ./moved.bend as Mv
 
 # what the write-back needs: nothing, for a project of its own, or the
-# root's ledger text, what its `[workspace]` table says, every other ez.toml
+# root's ledger, what its `[workspace]` table says, every other ez.toml
 # git lists under the root, and the text of the lock being rewritten, "" for
 # none, which records each member's hash before it moved
 # (laws/HashedMemberMovesCascade.bend)
 type Back is Data:
   Alone{}
-  Back{text: String, spec: W.Spec, found: List<&2, J.Found>, lock: String}
+  Back{book: Book.Book, spec: W.Spec, found: List<&2, J.Found>, lock: String}
 
 # ---------------------------------------------------------------------------
 # a pin moved back into a ledger
@@ -162,17 +163,17 @@ def member.write(rd: M.Read, +ds: List<&2, String>, +joint: M.Manifest) -> List<
       write.if(mm, joint, W.segs.text(ds) ++ "/ez.toml", Rend.show(ledger.back(mm, joint)))
 
 # a member's ledger written back, or, for another's, nothing
-def found.pick(hit: Bool, +text: String, +ds: List<&2, String>, +joint: M.Manifest) -> List<&2, LP.Effect>:
+def found.pick(hit: Bool, +book: Book.Book, +ds: List<&2, String>, +joint: M.Manifest) -> List<&2, LP.Effect>:
   match hit:
     case True{}:
-      member.write(M.parse(text), ds, joint)
+      member.write(Book.read(book), ds, joint)
     case False{}:
       []
 
 # one ez.toml git listed, written back when it is a member's
 def found.write(
   lg: Maybe<&2, W.Ledger>,
-  +text: String,
+  +book: Book.Book,
   +dirs: List<&2, List<&2, String>>,
   +joint: M.Manifest
 ) -> List<&2, LP.Effect>:
@@ -181,7 +182,7 @@ def found.write(
       []
     case Some{ll}:
       +ds = W.ledger.dir(ll)
-      found.pick(W.has(dirs, ds), text, ds, joint)
+      found.pick(W.has(dirs, ds), book, ds, joint)
 
 # every member's ledger the upgrade changed, written back
 def members.write(
@@ -192,8 +193,8 @@ def members.write(
   match fs:
     case []:
       []
-    case J.Found{+pp, +tt} <> tl:
-      List.append(&2, LP.Effect, found.write(W.ledger.of(pp, tt), tt, dirs, joint),
+    case J.Found{+pp, +book} <> tl:
+      List.append(&2, LP.Effect, found.write(W.ledger.of(pp, Book.text(book)), book, dirs, joint),
         members.write(tl, dirs, joint))
 
 # the root's ledger, written back when the upgrade changed it
@@ -208,7 +209,7 @@ def root.write(rd: M.Read, +spec: W.Spec, +root: W.Root, +joint: M.Manifest) -> 
 # known
 def writes.members(
   ms: W.Members,
-  +text: String,
+  +book: Book.Book,
   +spec: W.Spec,
   +fs: List<&2, J.Found>,
   +joint: M.Manifest
@@ -217,24 +218,24 @@ def writes.members(
     case W.Refused{_why}:
       []
     case W.Members{_root, +dirs}:
-      List.append(&2, LP.Effect, root.write(M.parse(text), spec, W.root.of(text), joint),
+      List.append(&2, LP.Effect, root.write(Book.read(book), spec, W.root.of(Book.text(book)), joint),
         members.write(fs, dirs, joint))
 
 # every ledger the upgrade changed, once the joint ledger it leaves was read
-def writes.joint(joint: M.Read, +text: String, +spec: W.Spec, +fs: List<&2, J.Found>) -> List<&2, LP.Effect>:
+def writes.joint(joint: M.Read, +book: Book.Book, +spec: W.Spec, +fs: List<&2, J.Found>) -> List<&2, LP.Effect>:
   match joint:
     case M.Bad{_why}:
       []
     case M.Good{+jm}:
-      writes.members(W.members(spec, W.root.of(text), J.ledgers(fs)), text, spec, fs, jm)
+      writes.members(W.members(spec, W.root.of(Book.text(book)), J.ledgers(fs)), book, spec, fs, jm)
 
 # every ledger the upgrade changed, from the joint ledger it leaves
 def writes(back: Back, joint: M.Read) -> List<&2, LP.Effect>:
   match back:
     case Alone{}:
       []
-    case Back{+text, +spec, +fs, _lock}:
-      writes.joint(joint, text, spec, fs)
+    case Back{+book, +spec, +fs, _lock}:
+      writes.joint(joint, book, spec, fs)
 
 # a write kept, or, when it is of ez.toml, the ledgers' in its place
 def effect.write(
@@ -293,15 +294,15 @@ def files.of(world: LW.World) -> List<&2, K.Source>:
 # an upgrade at a workspace root, once its moves are known: the World with
 # every committed file rewritten by them, and the writes of the files they
 # change
-def up.moves(+ms: List<&2, Mv.Shift>, +text: String, +fs: List<&2, J.Found>, +world: LW.World) -> Up:
+def up.moves(+ms: List<&2, Mv.Shift>, +book: Book.Book, +fs: List<&2, J.Found>, +world: LW.World) -> Up:
   +files = files.of(world)
   +moved = Mv.rewrite(Mv.swaps(ms), files)
-  Up{Mv.world.moved(J.joint(text, fs, moved), moved, world), Mv.edits(Mv.swaps(ms), files)}
+  Up{Mv.world.moved(J.joint(book, fs, moved), moved, world), Mv.edits(Mv.swaps(ms), files)}
 
 # an upgrade at a workspace root: every member it moves (ws/moved.bend), its
 # import lines rewritten, until none moves further
-def up.of(+text: String, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Up:
-  up.moves(Mv.cascade(Mv.ctx(text, fs, files.of(world), lock, LW.args.only(world))), text, fs, world)
+def up.of(+book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Up:
+  up.moves(Mv.cascade(Mv.ctx(book, fs, files.of(world), lock, LW.args.only(world))), book, fs, world)
 
 # the World an upgrade plans on
 def up.world(got: Up) -> LW.World:
@@ -310,10 +311,10 @@ def up.world(got: Up) -> LW.World:
 
 # the World `ez lock` plans on at a workspace root: a plain lock's as it is,
 # and an upgrade's with every moved member's import lines rewritten
-def world.at(up: Bool, +text: String, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> LW.World:
+def world.at(up: Bool, +book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> LW.World:
   match up:
     case True{}:
-      up.world(up.of(text, fs, lock, world))
+      up.world(up.of(book, fs, lock, world))
     case False{}:
       world
 
@@ -322,8 +323,8 @@ def plans.on(back: Back, +world: LW.World) -> LW.World:
   match back:
     case Alone{}:
       world
-    case Back{+text, _spec, +fs, +lock}:
-      world.at(LW.args.upgrade(world), text, fs, lock, world)
+    case Back{+book, _spec, +fs, +lock}:
+      world.at(LW.args.upgrade(world), book, fs, lock, world)
 
 # why a plain lock at a workspace root refuses before it asks anything: a
 # committed line names the hash the lock being rewritten records for a member
@@ -341,7 +342,7 @@ def stale(back: Back, +world: LW.World) -> String:
   match back:
     case Alone{}:
       ""
-    case Back{_text, _spec, _fs, +lock}:
+    case Back{_book, _spec, _fs, +lock}:
       stale.at(LW.args.upgrade(world), lock, world)
 
 # the plan that refuses, writing nothing
@@ -379,13 +380,13 @@ def plan.at(up: Bool, +back: Back, +world: LW.World) -> LP.Plan:
       match back:
         case Alone{}:
           LP.plan(world)
-        case Back{+text, +spec, +fs, +lock}:
-          plan.up(up.of(text, fs, lock, world), Back{text, spec, fs, lock})
+        case Back{+book, +spec, +fs, +lock}:
+          plan.up(up.of(book, fs, lock, world), Back{book, spec, fs, lock})
     case False{}:
       match back:
         case Alone{}:
           LP.plan(world)
-        case Back{_text, _spec, _fs, +lock}:
+        case Back{_book, _spec, _fs, +lock}:
           +why = Mv.stale.world(lock, world)
           plan.plain(String.is_empty(why), why, world)
 
@@ -399,8 +400,8 @@ def plan(back: Back, +world: LW.World) -> LP.Plan:
   match back:
     case Alone{}:
       LP.plan(world)
-    case Back{+text, +spec, +fs, +lock}:
-      plan.at(LW.args.upgrade(world), Back{text, spec, fs, lock}, world)
+    case Back{+book, +spec, +fs, +lock}:
+      plan.at(LW.args.upgrade(world), Back{book, spec, fs, lock}, world)
 
 # the step a plain lock takes, once it is known whether a line is stale
 def step.plain(fine: Bool, +why: String, +world: LW.World) -> LP.Step:

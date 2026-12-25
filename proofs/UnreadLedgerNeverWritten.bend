@@ -4,6 +4,7 @@ import ../src/lock/plan.bend as P
 import ../src/ledger/manifest.bend as M
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/hub.bend as H
@@ -11,8 +12,7 @@ import ../src/remove/plan.bend as RP
 import ../laws/UnreadLedgerNeverWritten.bend as Laws
 
 def Laws.read_refuses_a_problem(bad, ss, e):
-  %e : {M.read.go(_, M.problem(bad, M.missing(ss)), ss)
-    == M.Bad{M.problem(bad, M.missing(ss))} : M.Read}
+  %e : {M.read.go(_, bad, ss) == M.Bad{bad} : M.Read}
   {==}
 
 def Laws.render_of_unread_is_blank(_why):
@@ -36,12 +36,12 @@ law command_unread:
   for +a: A.Args
   for +here: String
   for +home: String
-  for +s: String
+  for +s: Book.Book
   for +ignore: String
   for +rs: List<&2, Up.Reply>
   for +hs: List<&2, W.Reply>
   for why: String
-  for bad: {M.Bad{why} == M.parse(s) : M.Read}
+  for bad: {M.Bad{why} == Book.read(s) : M.Read}
   {AP.refuses.plan(AP.command.of(b, A.World{a, here, home, Some{s}, ignore, rs, hs}))
     == True{} : Bool}
 
