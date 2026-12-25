@@ -9,6 +9,7 @@ import ../src/lock/world.bend as W
 import ../src/lock/book.bend as Book
 import ../src/lock/asks.bend as Asks
 import ../src/add/plan.bend as AP
+import ../src/add/world.bend as A
 import ../src/add/relock.bend as AR
 import ../src/remove/plan.bend as RP
 import ../src/remove/relock.bend as RR
@@ -139,10 +140,22 @@ def Laws.add_ws_locks_what_it_writes(_root, _aw, _listing, _locks):
 def Laws.rooted_moved_files(_at, _rel, _text, _found, _listing, _lock, _ss):
   {==}
 
-def Laws.add_ws_leaves_moved_ledgers(book, fs, dep, spec, ws):
+def Laws.add_ws_leaves_moved_ledgers(book, fs, mv, spec, ws):
   %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(Book.text(book)), WWorkspace.Root{spec}, ws)
-    : {Rel.spread.read(_, book, fs, dep) == Rel.Ledgers{Sp.root.book(spec, book, dep),
-        Sp.founds(fs, Sp.dirs(spec, book, fs), dep)} : Rel.Ledgers}
+    : {Rel.spread.read(_, book, fs, mv) == Rel.Ledgers{Sp.root.book(spec, book, mv),
+        Sp.founds(fs, Sp.dirs(spec, book, fs), mv)} : Rel.Ledgers}
+  {==}
+
+def Laws.add_ws_moves_by_pin(root, aw, _dep, rec):
+  %rec : {Rel.add.ledgers(root, aw) == Rel.spread(Rel.add.own(root, aw), Sp.Moving{Sp.olds(A.rename(aw),
+    M.dep.name(_), Sp.several(M.source.dep(_), Rel.entries(Rel.rooted.ledgers(root))),
+    Rel.entries(Rel.rooted.ledgers(root))), _}) : Rel.Ledgers}
+  {==}
+
+def Laws.add_ws_reads_every_ledger(book, fs, spec, ws):
+  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(Book.text(book)), WWorkspace.Root{spec}, ws)
+    : {Rel.entries.read(_, book, fs) == List.append(&2, M.Dep, Sp.entries.read(Book.read(book)),
+        Sp.entries.founds(fs, Sp.dirs(spec, book, fs))) : List<&2, M.Dep>}
   {==}
 
 def Laws.add_ws_writes_moves(_root, _aw):

@@ -6,6 +6,11 @@
 # because most packages call theirs `main.bend`, and two of them would share
 # one `[deps.main]`. A name the ledger gives to another source is refused
 # rather than written over.
+#
+# A ledger may record a package more than once, each version under a name of
+# its own, as cargo's `package` key allows: `--rename` adds one, or says which
+# one an add replaces. An add that leaves that open is refused, and so is the
+# same version under a second name (laws/DependencyNameChosen.bend).
 import Base
 import ../ledger/manifest.bend as M
 import ../ez/target.bend as Tgt
@@ -165,27 +170,92 @@ def as(ds: List<&2, M.Dep>, +url: String, +rename: String, +pkg: String, +fresh:
 def renamed.ok(+rename: String) -> Bool:
   Bool.or(String.is_empty(rename), bare(rename))
 
-# whether a `--rename` gives a second name to a source the ledger already
-# records as `old`, "" when it records none
-def moved.of(+old: String, +rename: String) -> Bool:
-  Bool.and(Bool.not(String.is_empty(rename)),
-    Bool.and(Bool.not(String.is_empty(old)), Bool.not(String.eq(old, rename))))
+# a name in front of the rest, once it is known whether it is one of them
+def names.put(hit: Bool, name: String, rest: List<&2, String>) -> List<&2, String>:
+  match hit:
+    case True{}:
+      name <> rest
+    case False{}:
+      rest
 
-# whether a `--rename` would record a source the ledger already names under a
-# second name. That is refused rather than duplicated or silently renamed.
-def moved(ds: List<&2, M.Dep>, +url: String, +rename: String) -> Bool:
-  moved.of(had(ds, url, ""), rename)
+# every name the ledger gives this url, in document order
+def names(ds: List<&2, M.Dep>, +url: String) -> List<&2, String>:
+  match ds:
+    case []:
+      []
+    case h <> t:
+      M.Dep{n, _h, _e, s} = h
+      names.put(from(s, url), n, names(t, url))
+
+# whether there is more than one name
+def many(ns: List<&2, String>) -> Bool:
+  match ns:
+    case []:
+      False{}
+    case _h <> t:
+      match t:
+        case []:
+          False{}
+        case _k <> _r:
+          True{}
+
+# whether an add leaves open which dependency it replaces: the ledger records
+# the package under more than one name, and no `--rename` says which
+def open(ns: List<&2, String>, +rename: String) -> Bool:
+  Bool.and(String.is_empty(rename), many(ns))
+
+# names as they are said: `deps.a, deps.b`
+def listed(ns: List<&2, String>) -> String:
+  "deps." ++ String.join(ns, ", deps.")
+
+# why an add that leaves it open is refused
+def open.why(+what: String, ns: List<&2, String>) -> String:
+  "ez: ez.toml records " ++ what ++ " more than once, as " ++ listed(ns) ++
+    "; say which to replace with --rename, or give --rename a new name to keep them all"
+
+# why the same version under a second name is refused
+def held.why(+what: String, +old: String, +name: String) -> String:
+  "ez: " ++ what ++ " is already recorded as deps." ++ old ++
+    "; remove it first to record it as " ++ name
+
+# whether a source is this url at this commit. No commit is none, before the
+# ref is resolved.
+def from.at(src: M.Source, +url: String, +rev: String) -> Bool:
+  match src:
+    case M.Hub{_named}:
+      False{}
+    case M.Git{u, r, _tag, _root, _nar, _vend}:
+      Bool.and(Bool.not(String.is_empty(rev)), Bool.and(String.eq(u, url), String.eq(r, rev)))
+    case M.Member{_path, _named}:
+      False{}
+
+# another name the ledger records this package under, at this commit and from
+# this entry file, first in document order, "" for none
+def held(ds: List<&2, M.Dep>, +name: String, +url: String, +rev: String, +entry: String) -> String:
+  match ds:
+    case []:
+      ""
+    case h <> t:
+      M.Dep{+n, _h, e, s} = h
+      had.at(Bool.and(Bool.not(String.eq(n, name)), Bool.and(String.eq(e, entry), from.at(s, url, rev))),
+        n, held(t, name, url, rev, entry))
 
 # why a name cannot be recorded when `--rename` may have been given, or
-# nothing when it can
-def why.as(+ds: List<&2, M.Dep>, +name: String, +url: String, +rename: String) -> String:
-  +old = had(ds, url, "")
+# nothing when it can. `rev` and `entry` are "" until they are known.
+def why.as(
+  +ds: List<&2, M.Dep>,
+  +name: String,
+  +url: String,
+  +rev: String,
+  +entry: String,
+  +rename: String
+) -> String:
+  +all = names(ds, url)
+  +old = held(ds, name, url, rev, entry)
   +other = why(ds, name, url)
   Bool.pick(String, renamed.ok(rename),
-    Bool.pick(String, moved(ds, url, rename),
-      "ez: " ++ url ++ " is already recorded as deps." ++ old ++
-        "; remove it first to record it as " ++ rename,
-      other),
+    Bool.pick(String, open(all, rename), open.why(url, all),
+      Bool.pick(String, String.is_empty(old), other, held.why(url ++ " at " ++ rev, old, name))),
     "ez: --rename " ++ rename ++ " is not a TOML bare key " ++
       "(letters, digits, `-` and `_`)")
 
@@ -244,18 +314,51 @@ def hub.clash(ds: List<&2, M.Dep>, +name: String, +part: String) -> Bool:
       M.Dep{n, _h, _e, s} = h
       hub.clash.at(String.eq(n, name), s, part, hub.clash(t, name, part))
 
+# every name the ledger gives a hub package of this name part, in document
+# order
+def hub.names(ds: List<&2, M.Dep>, +part: String) -> List<&2, String>:
+  match ds:
+    case []:
+      []
+    case h <> t:
+      M.Dep{n, _h, _e, s} = h
+      names.put(hub.from(s, part), n, hub.names(t, part))
+
+# whether a source is a hub package added by this `<name>@<version>`
+def hub.from.at(src: M.Source, +nv: String) -> Bool:
+  match src:
+    case M.Hub{named}:
+      String.eq(named, nv)
+    case M.Git{_u, _rev, _tag, _root, _nar, _vend}:
+      False{}
+    case M.Member{_path, _named}:
+      False{}
+
+# another name the ledger records this very version under, first in document
+# order, "" for none
+def hub.held(ds: List<&2, M.Dep>, +name: String, +nv: String) -> String:
+  match ds:
+    case []:
+      ""
+    case h <> t:
+      M.Dep{+n, _h, _e, s} = h
+      had.at(Bool.and(Bool.not(String.eq(n, name)), hub.from.at(s, nv)), n, hub.held(t, name, nv))
+
 # why a hub package cannot be recorded under a name, or nothing when it can:
-# a `--rename` that is no key, a `--rename` of a name part the ledger records
-# under another name, or a name the ledger gives another source
-def hub.why(+ds: List<&2, M.Dep>, +name: String, +part: String, +rename: String) -> String:
-  +old = hub.had(ds, part)
+# a `--rename` that is no key, an add that leaves open which version it
+# replaces, a version the ledger records under another name, or a name the
+# ledger gives another source
+def hub.why(+ds: List<&2, M.Dep>, +name: String, +nv: String, +rename: String) -> String:
+  +part = hub.part(nv)
+  +all = hub.names(ds, part)
+  +old = hub.held(ds, name, nv)
   Bool.pick(String, renamed.ok(rename),
-    Bool.pick(String, moved.of(old, rename),
-      "ez: " ++ part ++ " is already recorded as deps." ++ old ++
-        "; remove it first to record it as " ++ rename,
-      Bool.pick(String, hub.clash(ds, name, part),
-        "ez: ez.toml already has a deps." ++ name ++ " from another source; " ++
-          "remove it first, or add this one with --rename",
-        "")),
+    Bool.pick(String, open(all, rename), open.why(part, all),
+      Bool.pick(String, String.is_empty(old),
+        Bool.pick(String, hub.clash(ds, name, part),
+          "ez: ez.toml already has a deps." ++ name ++ " from another source; " ++
+            "remove it first, or add this one with --rename",
+          ""),
+        held.why(nv, old, name))),
     "ez: --rename " ++ rename ++ " is not a TOML bare key " ++
       "(letters, digits, `-` and `_`)")

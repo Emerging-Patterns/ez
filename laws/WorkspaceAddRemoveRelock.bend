@@ -281,11 +281,32 @@ law rooted_moved_files:
 law add_ws_leaves_moved_ledgers:
   for +book: Book.Book
   for +fs: List<&2, J.Found>
-  for +dep: M.Dep
+  for +mv: Sp.Moving
   for +spec: WWorkspace.Spec
   for ws: {WWorkspace.spec.of(Book.text(book)) == WWorkspace.Root{spec} : WWorkspace.Read}
-  {Rel.spread(Rel.Ledgers{book, fs}, dep) == Rel.Ledgers{Sp.root.book(spec, book, dep),
-    Sp.founds(fs, Sp.dirs(spec, book, fs), dep)} : Rel.Ledgers}
+  {Rel.spread(Rel.Ledgers{book, fs}, mv) == Rel.Ledgers{Sp.root.book(spec, book, mv),
+    Sp.founds(fs, Sp.dirs(spec, book, fs), mv)} : Rel.Ledgers}
+
+# LAW: which entries those are is told by `--rename`, the key the add records
+# and the versions the workspace recorded before it
+# (laws/WorkspaceAddMovesMembers.bend)
+law add_ws_moves_by_pin:
+  for +root: Rel.Rooted
+  for +aw: A.World
+  for +dep: M.Dep
+  for rec: {Rel.add.dep(root, aw) == dep : M.Dep}
+  {Rel.add.ledgers(root, aw) == Rel.spread(Rel.add.own(root, aw), Sp.Moving{Sp.olds(A.rename(aw), M.dep.name(dep),
+    Sp.several(M.source.dep(dep), Rel.entries(Rel.rooted.ledgers(root))), Rel.entries(Rel.rooted.ledgers(root))), dep})
+    : Rel.Ledgers}
+
+# LAW: what it recorded is read from the root's ledger and every member's
+law add_ws_reads_every_ledger:
+  for +book: Book.Book
+  for +fs: List<&2, J.Found>
+  for +spec: WWorkspace.Spec
+  for ws: {WWorkspace.spec.of(Book.text(book)) == WWorkspace.Root{spec} : WWorkspace.Read}
+  {Rel.entries(Rel.Ledgers{book, fs}) == List.append(&2, M.Dep, Sp.entries.read(Book.read(book)),
+    Sp.entries.founds(fs, Sp.dirs(spec, book, fs))) : List<&2, M.Dep>}
 
 # LAW: what it writes besides its own effects is each ledger that is not what
 # its own plan left it, and each file its moves change, every path taken from

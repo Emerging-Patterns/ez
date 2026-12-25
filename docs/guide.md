@@ -230,9 +230,8 @@ run `ez lock`.
 The dependency is named the way cargo names one, never after its entry
 (EZ-LED-7). The first rule that applies wins:
 
-1. `--rename NAME`, like `cargo add --rename`, records it under `NAME`.
-   `NAME` must be a TOML bare key, and a source the ledger already records
-   under another name is refused rather than recorded twice.
+1. `--rename NAME`, like `cargo add --rename`, records it under `NAME`,
+   which must be a TOML bare key. See "Two versions of one package" below.
 2. A source the ledger already records keeps the name it has there, so adding
    it again replaces that entry.
 3. A target that is an ez project is named by the `[package] name` of its
@@ -246,6 +245,29 @@ The dependency is named the way cargo names one, never after its entry
 A name the ledger gives to another source stops `ez add` with exit 1 and
 leaves the ledger as it was, `--rename` included. Remove that entry, or add
 this one with `--rename` under another name.
+
+### Two versions of one package
+
+A project can import two versions of a package. They are two packages to
+bend, so their types do not mix. Each has a name of its own in ez.toml:
+
+```
+ez add snap@1.6.0.0
+ez add snap@1.3.0.0 --rename snap-old
+```
+
+- `--rename` with a name ez.toml does not have adds the version. The one it
+  had stays, and so do the lines that import it.
+- `--rename` with a name ez.toml has replaces that one, and moves the lines
+  that import it.
+- With no `--rename`, an add replaces the version ez.toml has. When it has
+  more than one, `ez add` refuses and lists their names.
+- The same version, or the same commit and entry file of a git repo, is
+  refused under a second name.
+
+In a workspace, an add replaces one version in every member that has it,
+whatever name each gives it, and leaves the others. A git repo still has one
+commit across a workspace, so a second commit of it is refused there.
 
 ### The lock
 
@@ -695,8 +717,9 @@ hub = "bend-tensors@0.0.0.2"
 Then it prints the hash and the line to import it by, `import
 bend-tensors@0.0.0.2/tensors.bend as Tensors`. The key is `--rename NAME` when
 given, else the key ez.toml already gives that name at any version, so adding
-another version replaces it, else the name before the `@`. A key ez.toml gives
-any other dependency is refused. The word after the name is the entry, since
+another version replaces it, else the name before the `@`. To keep both, see
+"Two versions of one package". A key ez.toml gives any other dependency is
+refused. The word after the name is the entry, since
 the version is already pinned. With none, the entry is the package's
 `main.bend`, else its first top-level `.bend` file, else none is recorded and
 no import line is printed. The entry only picks the import line ez prints,
