@@ -9,5 +9,5 @@ import ../laws/EzTreesAreNoLockRoots.bend as Laws
 # and that picks the arm that keeps nothing.
 def Laws.root_skips_ez(p, text):
   Equal.cong(Bool, List<&2, String>,
-    k => Bool.pick(List<&2, String>, k, [], L.specs(K.scan.mods(K.scan(text)))),
+    k => Bool.pick(List<&2, String>, k, [], L.specs(K.header(text))),
     String.starts_with(".ez/" ++ p, ".ez/"), True{}, Eq.starts_append(".ez/", p))

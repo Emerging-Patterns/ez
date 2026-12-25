@@ -70,6 +70,7 @@ import ./proofs/HashPathIsHubImport.bend as PHashPathIsHubImport
 import ./proofs/HashedBodyIsHave.bend as PHashedBodyIsHave
 import ./proofs/HashedMemberMovesCascade.bend as PHashedMemberMovesCascade
 import ./proofs/HeaderModuleKept.bend as PHeaderModuleKept
+import ./proofs/HeaderReadAsScanned.bend as PHeaderReadAsScanned
 import ./proofs/HubEntryLendsNoName.bend as PHubEntryLendsNoName
 import ./proofs/HubImportNeeds0x.bend as PHubImportNeeds0x
 import ./proofs/HubImportNeedsSlash.bend as PHubImportNeedsSlash

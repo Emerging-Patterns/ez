@@ -360,6 +360,53 @@ def scan.mods(scanned: Scan) -> List<&2, String>:
   Scan{mods, _foreign} = scanned
   mods
 
+# a header read on past one line, already classified, or ended by it
+def header.line(
+  stmt: Stmt,
+  mods: List<&2, String>,
+  go: List<&2, String> -> List<&2, String>
+) -> List<&2, String>:
+  match stmt:
+    case SNone{}:
+      go(mods)
+    case SForeign{_at}:
+      go(mods)
+    case SMod{spec}:
+      go(spec <> mods)
+    case SBody{}:
+      mods
+
+# a character that ends its line, or one more of the line. Both ways on
+# arrive as thunks, so a header that has ended reads nothing after it.
+def header.char(
+  ends: Bool,
+  line: Unit -> List<&2, String>,
+  more: Unit -> List<&2, String>
+) -> List<&2, String>:
+  match ends:
+    case True{}:
+      line(Unit{})
+    case False{}:
+      more(Unit{})
+
+# the modules a text imports before its header ends, last first, behind the
+# ones already found. `line` is the line being read, back to front.
+def header.go(text: String, +line: String, +mods: List<&2, String>) -> List<&2, String>:
+  match text:
+    case SNil{}:
+      header.line(stmt_of(trim(String.reverse(line))), mods, ms => ms)
+    case SCon{+h, +t}:
+      header.char(Char.is_eq(h, '\n'),
+        _u => header.line(stmt_of(trim(String.reverse(line))), mods, ms => header.go(t, "", ms)),
+        _v => header.go(t, SCon{h, line}, mods))
+
+# the modules a source file's header imports: what a scan of the whole file
+# finds (laws/HeaderReadAsScanned.bend), read no further than the line that
+# ends the header. `ez lock` reads every committed source and every package's
+# this way, more than once, and most of a source is past its header.
+def header(text: String) -> List<&2, String>:
+  List.reverse(&2, String, header.go(text, "", []))
+
 # the foreign bodies a scan found
 def scan.foreign(scanned: Scan) -> List<&2, String>:
   Scan{_mods, foreign} = scanned
