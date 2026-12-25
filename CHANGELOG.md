@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.29.0](https://github.com/Emerging-Patterns/ez/compare/v1.28.0...v1.29.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **hub:** ask once more when the hub does not answer in time ([#203](https://github.com/Emerging-Patterns/ez/issues/203)) ([f46bcc8](https://github.com/Emerging-Patterns/ez/commit/f46bcc8a4156a3387ad160292eab2fbe005436b1))
+
+
+### Performance Improvements
+
+* **fetch:** ask the hub for a package's files side by side ([#202](https://github.com/Emerging-Patterns/ez/issues/202)) ([8beb775](https://github.com/Emerging-Patterns/ez/commit/8beb7751c3c41a1ddccdb01e03579fe729650edc))
+
 ## [1.28.0](https://github.com/Emerging-Patterns/ez/compare/v1.27.0...v1.28.0) (2026-12-25)
 
 
