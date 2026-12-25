@@ -21,9 +21,9 @@ def and_false_lock(a):
     case True{}:
       {==}
 
-def Laws.path_eq_unlockable(hash, src, at, sum, fs, rest, ts, hub, e):
+def Laws.path_eq_unlockable(hash, src, at, sum, fs, rest, pn, hub, e):
   %e : {Bool.and(P.clean(hub), Bool.and(Bool.and(Bool.and(Bool.and(_,
     P.paths.ok(fs)), Bool.and(P.clean.all(P.pack.values(L.Pack{hash, src,
     K.Item{at, sum} <> fs})), Bool.not(L.has(rest, hash)))), P.packs.ok(rest)),
-    P.tools.ok(ts))) == False{} : Bool}
+    P.pins.ok(pn))) == False{} : Bool}
   and_false_lock(P.clean(hub))

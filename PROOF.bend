@@ -99,6 +99,7 @@ import ./proofs/LockIdempotent.bend as PLockIdempotent
 import ./proofs/LockIgnoresWalkOrder.bend as PLockIgnoresWalkOrder
 import ./proofs/LockLaysItsNames.bend as PLockLaysItsNames
 import ./proofs/LockNamesHub.bend as PLockNamesHub
+import ./proofs/LockRecordsItsPins.bend as PLockRecordsItsPins
 import ./proofs/LockReproducible.bend as PLockReproducible
 import ./proofs/LookupFindsFirstDependency.bend as PLookupFindsFirstDependency
 import ./proofs/ManifestIgnoresFileOrder.bend as PManifestIgnoresFileOrder

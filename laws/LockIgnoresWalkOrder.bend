@@ -40,15 +40,15 @@ def packs.perm(ns: List<&2, Nat>, ps: List<&2, L.Pack>) -> List<&2, L.Pack>:
 
 # LAW: the lock's text does not depend on the order the packages were found
 # in. Packages are written in hash order, so any rearrangement of a list that
-# names each hash once writes the same bytes, tools and hub alike.
+# names each hash once writes the same bytes, pins and hub alike.
 law lock_order_free:
   for +ns: List<&2, Nat>
   for +nms: List<&2, L.Name>
   for +ps: List<&2, L.Pack>
-  for +ts: List<&2, M.Cli>
+  for +pn: L.Pins
   for +hub: String
   for dis: {D1.packs.distinct(ps) == True{} : Bool}
-  {L.render.names(nms, ts, hub, packs.perm(ns, ps)) == L.render.names(nms, ts, hub, ps) : String}
+  {L.render.names(nms, pn, hub, packs.perm(ns, ps)) == L.render.names(nms, pn, hub, ps) : String}
 
 # LAW: and a package's block, the text the lock holds for it, does not depend
 # on the order its files were found in. Files are written in path order, so

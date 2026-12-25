@@ -377,6 +377,11 @@ Checks:
 A fetch or a check that fails stops the lock with exit 1, and a lock that
 stops writes nothing: not the lock, and no tree.
 
+Dependency pins: `ez lock` records what every `[deps.*]` section resolved to
+in `ez.lock.toml` under the same name, imported or not. A lock written before
+ez did this is out of date once, and `ez lock` brings it up to date without
+moving a pin.
+
 Tool pins: `ez lock` records each `[tools.*]` pin in `ez.lock.toml`
 (`[tools.bolt]`, say), copying `rev` and `narHash` from the ledger. A pin
 missing either stops `ez lock` with exit 1 and names the command that fills

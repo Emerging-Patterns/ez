@@ -19,8 +19,8 @@ law path_eq_unlockable:
   for +sum: String
   for +fs: List<&2, K.Item>
   for +rest: List<&2, L.Pack>
-  for +ts: List<&2, M.Cli>
+  for +pn: L.Pins
   for +hub: String
   for e: {False{} == P.path.eqless(at) : Bool}
-  {P.lockable(L.Pack{hash, src, K.Item{at, sum} <> fs} <> rest, ts, hub) == False{}
+  {P.lockable(L.Pack{hash, src, K.Item{at, sum} <> fs} <> rest, pn, hub) == False{}
     : Bool}
