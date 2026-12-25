@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.0](https://github.com/Emerging-Patterns/ez/compare/v1.22.0...v1.23.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **add:** stop when a tool in ez.toml is not locked yet ([#188](https://github.com/Emerging-Patterns/ez/issues/188)) ([c90aead](https://github.com/Emerging-Patterns/ez/commit/c90aead7ed42440f2a662ff1e197b80c2edea1bb))
+
 ## [1.22.0](https://github.com/Emerging-Patterns/ez/compare/v1.21.0...v1.22.0) (2026-12-25)
 
 
