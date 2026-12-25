@@ -9,6 +9,7 @@ import ../src/ledger/render.bend as Rend
 import ../src/ledger/upgrade.bend as U
 import ../src/lock/world.bend as W
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
@@ -182,15 +183,16 @@ def member_not_lock(
 # a member's ledger written back misses the lock
 def member_write_miss(
   rd: M.Read,
+  +was: List<&2, M.Dep>,
   +ds: List<&2, String>,
   +joint: M.Manifest
-) -> {misses(UUp.member.write(rd, ds, joint), P.lockfile()) == True{} : Bool}:
+) -> {misses(UUp.member.write(rd, was, ds, joint), P.lockfile()) == True{} : Bool}:
   match rd:
     case M.Bad{_why}:
       {==}
     case M.Good{+mm}:
       pick_miss(String.eq(Rend.show(mm), Rend.show(UUp.ledger.back(mm, joint))),
-        WWorkspace.segs.text(ds) ++ "/ez.toml", Rend.show(UUp.ledger.back(mm, joint)),
+        WWorkspace.segs.text(ds) ++ "/ez.toml", Asks.show(was, UUp.ledger.back(mm, joint)),
         member_not_lock(String.eq(WWorkspace.segs.text(ds) ++ "/ez.toml", P.lockfile()), WWorkspace.segs.text(ds),
             {==}))
 
@@ -203,7 +205,7 @@ def found_pick_miss(
 ) -> {misses(UUp.found.pick(bb, book, ds, joint), P.lockfile()) == True{} : Bool}:
   match bb:
     case True{}:
-      member_write_miss(Book.read(book), ds, joint)
+      member_write_miss(Book.read(book), Asks.written(Some{book}), ds, joint)
     case False{}:
       {==}
 
@@ -238,16 +240,17 @@ def members_write_miss(
 # the root's ledger written back misses the lock: it is ez.toml
 def root_write_miss(
   rd: M.Read,
+  +was: List<&2, M.Dep>,
   +spec: WWorkspace.Spec,
   +root: WWorkspace.Root,
   +joint: M.Manifest
-) -> {misses(UUp.root.write(rd, spec, root, joint), P.lockfile()) == True{} : Bool}:
+) -> {misses(UUp.root.write(rd, was, spec, root, joint), P.lockfile()) == True{} : Bool}:
   match rd:
     case M.Bad{_why}:
       {==}
     case M.Good{+mm}:
       pick_miss(String.eq(Rend.show(mm), Rend.show(UUp.ledger.back(mm, joint))), "ez.toml",
-        UUp.root.text(UUp.ledger.back(mm, joint), spec, root), {==})
+        UUp.root.text(Asks.ledger(was, UUp.ledger.back(mm, joint)), spec, root), {==})
 
 # every ledger written back misses the lock, once the member set is known
 def members_miss(
@@ -261,9 +264,10 @@ def members_miss(
     case WWorkspace.Refused{_why}:
       {==}
     case WWorkspace.Members{_root, +dirs}:
-      misses_app(UUp.root.write(Book.read(book), spec, WWorkspace.root.of(Book.text(book)), joint),
+      misses_app(UUp.root.write(Book.read(book), Asks.written(Some{book}), spec, WWorkspace.root.of(Book.text(book)),
+          joint),
         UUp.members.write(fs, dirs, joint), P.lockfile(),
-        root_write_miss(Book.read(book), spec, WWorkspace.root.of(Book.text(book)), joint),
+        root_write_miss(Book.read(book), Asks.written(Some{book}), spec, WWorkspace.root.of(Book.text(book)), joint),
         members_write_miss(fs, dirs, joint))
 
 # and once the joint ledger was read

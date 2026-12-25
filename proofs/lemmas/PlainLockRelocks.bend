@@ -99,7 +99,7 @@ def shut_relocks(dir, text, pn, mm, rs, good, shut, on):
 
 # whether a decision is a ledger to lock: it does not refuse, and was read
 def fine(+nx: Up.Next) -> Bool:
-  Bool.and(String.is_empty(Up.next.stop(nx)), D1.ledger.good(Up.next.read(nx)))
+  Bool.and(String.is_empty(Up.next.stop(nx)), D1.ledger.good(Up.next.model(nx)))
 
 # LAW: the same for what the ledger read as, whatever that is
 law read_relocks:
@@ -134,9 +134,9 @@ law ready_relocks:
   for shut: {Open.closed(Book.asked(Book.Book{text, dir, pn})) == bit : Bool}
   for on: D2.GivenOnce()
   for ok: {fine(Open.ready(bit, Book.read(Book.Book{text, dir, pn}), says, trees)) == True{} : Bool}
-  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.read(Open.ready(bit,
+  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.model(Open.ready(bit,
       Book.read(Book.Book{text, dir, pn}), says, trees)))}, rs)
-    == Up.plain(Up.next.read(Open.ready(bit, Book.read(Book.Book{text, dir, pn}), says, trees))) : Up.Next}
+    == Up.plain(Up.next.model(Open.ready(bit, Book.read(Book.Book{text, dir, pn}), says, trees))) : Up.Next}
 
 def ready_relocks(dir, text, pn, rs, _says, _trees, bit, shut, on, ok):
   match bit:
@@ -159,9 +159,9 @@ law waits_relocks:
   for +rs: List<&2, Up.Reply>
   for on: D2.GivenOnce()
   for ok: {fine(Open.waits(asks, Book.Book{text, dir, pn}, ds, ts, says, trees)) == True{} : Bool}
-  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.read(
+  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.model(
       Open.waits(asks, Book.Book{text, dir, pn}, ds, ts, says, trees)))}, rs)
-    == Up.plain(Up.next.read(Open.waits(asks, Book.Book{text, dir, pn}, ds, ts, says, trees))) : Up.Next}
+    == Up.plain(Up.next.model(Open.waits(asks, Book.Book{text, dir, pn}, ds, ts, says, trees))) : Up.Next}
 
 def waits_relocks(asks, dir, text, pn, ds, ts, says, trees, rs, on, ok):
   match asks:
@@ -172,9 +172,9 @@ def waits_relocks(asks, dir, text, pn, ds, ts, says, trees, rs, on, ok):
           ready_relocks(dir, text, more, rs, says, trees, Open.closed(Book.asked(Book.Book{text, dir, more})), {==},
               on, ok)
     case +hd <> +tl:
-      Eq.bit.absurd(&2, {Open.next(Book.Book{text, "", D3.pins.back(Up.next.read(
+      Eq.bit.absurd(&2, {Open.next(Book.Book{text, "", D3.pins.back(Up.next.model(
           Open.waits(hd <> tl, Book.Book{text, dir, pn}, ds, ts, says, trees)))}, rs)
-        == Up.plain(Up.next.read(Open.waits(hd <> tl, Book.Book{text, dir, pn}, ds, ts, says, trees))) : Up.Next}, ok)
+        == Up.plain(Up.next.model(Open.waits(hd <> tl, Book.Book{text, dir, pn}, ds, ts, says, trees))) : Up.Next}, ok)
 
 # LAW: so one that was refused is none to lock either
 law settled_relocks:
@@ -187,9 +187,9 @@ law settled_relocks:
   for +rs: List<&2, Up.Reply>
   for on: D2.GivenOnce()
   for ok: {fine(Open.settled(none, bad, found, Book.Book{text, dir, pn})) == True{} : Bool}
-  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.read(
+  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.model(
       Open.settled(none, bad, found, Book.Book{text, dir, pn})))}, rs)
-    == Up.plain(Up.next.read(Open.settled(none, bad, found, Book.Book{text, dir, pn}))) : Up.Next}
+    == Up.plain(Up.next.model(Open.settled(none, bad, found, Book.Book{text, dir, pn}))) : Up.Next}
 
 def settled_relocks(none, bad, found, dir, text, pn, rs, on, ok):
   match none:
@@ -215,8 +215,8 @@ law resolve_relocks:
   for ea: {asks == Book.asked(Book.Book{text, dir, pn}) : M.Read}
   for on: D2.GivenOnce()
   for ok: {fine(Open.resolve(asks, Book.Book{text, dir, pn}, rs)) == True{} : Bool}
-  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.read(Open.resolve(asks, Book.Book{text, dir, pn}, rs)))}, rs2)
-    == Up.plain(Up.next.read(Open.resolve(asks, Book.Book{text, dir, pn}, rs))) : Up.Next}
+  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.model(Open.resolve(asks, Book.Book{text, dir, pn}, rs)))}, rs2)
+    == Up.plain(Up.next.model(Open.resolve(asks, Book.Book{text, dir, pn}, rs))) : Up.Next}
 
 def resolve_relocks(asks, dir, text, pn, rs, rs2, ea, on, ok):
   match asks:
@@ -240,9 +240,9 @@ law next_relocks.at:
   for on: D2.GivenOnce()
   for ok: {fine(Open.next.at(shut, Book.asked(Book.Book{text, dir, pn}), Book.Book{text, dir, pn}, rs)) == True{}
     : Bool}
-  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.read(Open.next.at(shut, Book.asked(Book.Book{text, dir, pn}),
+  {Open.next(Book.Book{text, "", D3.pins.back(Up.next.model(Open.next.at(shut, Book.asked(Book.Book{text, dir, pn}),
       Book.Book{text, dir, pn}, rs)))}, rs2)
-    == Up.plain(Up.next.read(Open.next.at(shut, Book.asked(Book.Book{text, dir, pn}), Book.Book{text, dir, pn}, rs)))
+    == Up.plain(Up.next.model(Open.next.at(shut, Book.asked(Book.Book{text, dir, pn}), Book.Book{text, dir, pn}, rs)))
     : Up.Next}
 
 def next_relocks.at(shut, dir, text, pn, rs, rs2, es, on, ok):
@@ -262,11 +262,11 @@ law fine_when_made:
 
 def fine_when_made(nx, _listing, _replies, ok):
   match nx:
-    case Up.Next{_model, M.Good{_mm}, SNil{}, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps}:
+    case Up.Next{M.Good{_mm}, _moved, SNil{}, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps}:
       {==}
-    case Up.Next{_model, M.Bad{_why}, SNil{}, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps}:
+    case Up.Next{M.Bad{_why}, _moved, SNil{}, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps}:
       Eq.bit.absurd2(&2, {False{} == True{} : Bool}, ok)
-    case Up.Next{_model, _read, SCon{_c, _cs}, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps}:
+    case Up.Next{_model, _moved, SCon{_c, _cs}, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps}:
       Eq.bit.absurd2(&2, {False{} == True{} : Bool}, ok)
 
 # LAW: the ledger a plain lock leaves, ez.toml as it was beside the lock it
@@ -277,8 +277,8 @@ law plain_relocks:
   for +ups: List<&2, Up.Reply>
   for on: D2.GivenOnce()
   for ok: {fine(W.next.plain(ledger, ups)) == True{} : Bool}
-  {W.next.plain(D3.relocked(ledger, Up.next.read(W.next.plain(ledger, ups))), ups)
-    == Up.plain(Up.next.read(W.next.plain(ledger, ups))) : Up.Next}
+  {W.next.plain(D3.relocked(ledger, Up.next.model(W.next.plain(ledger, ups))), ups)
+    == Up.plain(Up.next.model(W.next.plain(ledger, ups))) : Up.Next}
 
 def plain_relocks(ledger, ups, on, ok):
   match ledger:

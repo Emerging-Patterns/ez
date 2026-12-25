@@ -414,7 +414,7 @@ def with(book: Book.Book, ds: List<&2, M.Dep>, ts: List<&2, M.Cli>) -> Book.Book
 def ready(shut: Bool, +read: M.Read, says: List<&2, String>, trees: List<&2, Up.Laid>) -> Up.Next:
   match shut:
     case True{}:
-      Up.Next{read, read, "", [], trees, [], says, [], [], [], []}
+      Up.Next{read, False{}, "", [], trees, [], says, [], [], [], []}
     case False{}:
       Up.stopped(read, "ez: a section of ez.toml does not read with what it resolved to", [])
 

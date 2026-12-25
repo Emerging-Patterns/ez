@@ -20,7 +20,7 @@
 # A named import, `import <name>@<version>/...`, is a hub package too
 # (laws/NamedImportIsHubDependency.bend). One the project's own sources
 # import must be a dependency ez.toml records by that name, and resolves to
-# the hash ez.toml records beside it; one a package imports resolves the
+# the hash that dependency is pinned to; one a package imports resolves the
 # same way when ez.toml names it, then by the lock being rewritten, and only
 # then by asking the hub, once (laws/ResolvedNotAsked.bend). The package it
 # resolves to is walked and checked like any hub package, and the lock
@@ -227,7 +227,7 @@ def roots.named(fs: List<&2, W.Source>) -> List<&2, String>:
       List.append(&2, String, roots.named.one(h), roots.named(t))
 
 # the table of names a lock resolves names by: those ez.toml records, each
-# with the hash beside it, first, then those the answers resolve, the lock
+# with the hash it is pinned to, first, then those the answers resolve, the lock
 # being rewritten's before the hub's
 def table(+led: M.Read, js: List<&2, W.Judged>) -> List<&2, L.Name>:
   List.append(&2, L.Name, L.ledger.names(led), W.names.of(js))
@@ -515,7 +515,7 @@ def lockable.why.pick(ok: Bool, ps: List<&2, L.Pack>) -> String:
     case True{}:
       lockable.why(ps)
     case False{}:
-      "ez: ez.lock.toml cannot be written: a name, or the hash ez.toml records for it, holds `=`, a quote, a backslash or a newline"
+      "ez: ez.lock.toml cannot be written: a name, or the hash recorded for it, holds `=`, a quote, a backslash or a newline"
 
 def lockable.why.named(ns: List<&2, L.Name>, ps: List<&2, L.Pack>) -> String:
   lockable.why.pick(names.ok(ns), ps)
@@ -564,7 +564,7 @@ def names.open.why(found: Look, +nv: String) -> String:
 # why a name the project imports and ez.toml does not record stops the lock
 def names.unledgered.why(+nv: String) -> String:
   "ez: " ++ nv ++ " is imported, and ez.toml records no dependency by that name; " ++
-    "a named package is recorded as `hub = \"" ++ nv ++ "\"` beside the hash it names"
+    "run `ez add " ++ nv ++ "`"
 
 # a reason, or when there is none the next one, looked at only then
 def why.then.at(none: Bool, why: String, rest: Unit -> String) -> String:
@@ -958,7 +958,7 @@ def made(+nx: Up.Next, cs: List<&2, String>, js: List<&2, W.Judged>, doc: Doc) -
 def plan.of(+nx: Up.Next, listing: W.Listing, +replies: List<&2, W.Reply>) -> Plan:
   +js = W.judged.of(nx, replies)
   made(nx, cloned(W.replies.of(nx, replies)), js,
-    decide(W.Inputs{Up.next.read(nx), Up.next.stop(nx), W.listing.of(nx, listing), js}))
+    decide(W.Inputs{Up.next.model(nx), Up.next.stop(nx), W.listing.of(nx, listing), js}))
 
 # `ez lock` over a World
 def plan(world: W.World) -> Plan:
@@ -980,8 +980,8 @@ def refuses(world: W.World) -> Bool:
 # the packages `ez lock` resolves once the upgrade decided
 def packs.of(+nx: Up.Next, listing: W.Listing, replies: List<&2, W.Reply>) -> List<&2, L.Pack>:
   +js = W.judged.of(nx, replies)
-  walk.packs(walk.of(Up.next.read(nx), W.listing.of(nx, listing),
-    table(Up.next.read(nx), js), js))
+  walk.packs(walk.of(Up.next.model(nx), W.listing.of(nx, listing),
+    table(Up.next.model(nx), js), js))
 
 # the packages `ez lock` resolves on a World, which are the packages its lock
 # renders when it writes one
@@ -1225,7 +1225,7 @@ def wants.stop(clean: Bool, +here: String, +led: M.Read, listing: W.Listing, js:
 
 # the package questions still open once the upgrade decided
 def wants.of(+here: String, +nx: Up.Next, listing: W.Listing, replies: List<&2, W.Reply>) -> List<&2, W.Ask>:
-  wants.stop(String.is_empty(Up.next.stop(nx)), here, Up.next.read(nx),
+  wants.stop(String.is_empty(Up.next.stop(nx)), here, Up.next.model(nx),
     W.listing.of(nx, listing), scan(W.replies.of(nx, replies)))
 
 # the package questions a World still leaves open: every package the walk
@@ -1373,7 +1373,7 @@ def names.wants.stop(clean: Bool, +led: M.Read, listing: W.Listing, +js: List<&2
 # the name questions still open once the upgrade decided, over the answers
 # scanned as `wants` scans them
 def names.wants.of(+nx: Up.Next, listing: W.Listing, replies: List<&2, W.Reply>) -> List<&2, W.Ask>:
-  names.wants.stop(String.is_empty(Up.next.stop(nx)), Up.next.read(nx),
+  names.wants.stop(String.is_empty(Up.next.stop(nx)), Up.next.model(nx),
     W.listing.of(nx, listing), scan(W.replies.of(nx, replies)))
 
 # the name questions a World still leaves open: for every name a package the

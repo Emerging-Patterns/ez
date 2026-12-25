@@ -7,6 +7,7 @@ import Base
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/lock/plan.bend as P
+import ../src/lock/asks.bend as Asks
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/hub.bend as H
@@ -25,21 +26,23 @@ law add_keep_idem:
 
 # LAW: `ez add` that does not refuse writes to ez.toml exactly the ledger
 # `Rend.add.keep` gives with the dependency it records, the edit
-# `add_keep_idem` says is the same done twice
+# `add_keep_idem` says is the same done twice, written as what was asked for
+# (laws/WrittenLedgerIsAsks.bend)
 law add_edits_ledger:
   for +w: A.World
   for +m: M.Manifest
   for good: {A.read(w) == M.Good{m} : M.Read}
   for +ok: {AP.refuses(w) == False{} : Bool}
   {P.put.plan(AP.plan(w), "ez.toml")
-    == P.Put{Rend.show(Rend.add.keep(m, AP.added(w)))} : P.Wrote}
+    == P.Put{Asks.show(AP.asks(w), Rend.add.keep(m, AP.added(w)))} : P.Wrote}
 
 # LAW: an add that does not refuse writes to ez.toml exactly the ledger
-# `Rend.add.keep` gives with the dependency it records
+# `Rend.add.keep` gives with the dependency it records, written as what was
+# asked for
 law add_named_edits_ledger:
   for +w: A.World
   for +m: M.Manifest
   for good: {A.read(w) == M.Good{m} : M.Read}
   for +ok: {H.refuses(w) == False{} : Bool}
   {P.put.plan(H.plan(w), "ez.toml")
-    == P.Put{Rend.show(Rend.add.keep(m, H.added(w)))} : P.Wrote}
+    == P.Put{Asks.show(Asks.written(A.ledger(w)), Rend.add.keep(m, H.added(w)))} : P.Wrote}

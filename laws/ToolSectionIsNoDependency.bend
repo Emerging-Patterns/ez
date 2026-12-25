@@ -25,6 +25,7 @@ import ../src/doctor/plan.bend as DP
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/remove/plan.bend as RP
@@ -119,7 +120,7 @@ law upgrade_origins_skip_tools:
   for +hpv: String
   for +ds: List<&2, M.Dep>
   for ts: List<&2, M.Cli>
-  for g: {M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} == Up.next.read(nx) : M.Read}
+  for g: {M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} == Up.next.model(nx) : M.Read}
   {W.next.origins(nx) == L.ledger.origins(ds) : List<&2, L.Origin>}
 
 # LAW: `ez add` records the dependency among the dependencies and keeps the
@@ -138,7 +139,7 @@ law add_keeps_tools:
   for good: {A.read(w) == M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} : M.Read}
   for +ok: {AP.refuses(w) == False{} : Bool}
   {P.put.plan(AP.plan(w), "ez.toml")
-    == P.Put{Rend.show(M.Manifest{n, e, b, h, hpa, hpv,
+    == P.Put{Asks.show(AP.asks(w), M.Manifest{n, e, b, h, hpa, hpv,
       List.append(&2, M.Dep, Rend.without(ds, M.dep.name(Rend.readd(ds, AP.added(w)))),
         [Rend.readd(ds, AP.added(w))]), ts})} : P.Wrote}
 
@@ -159,7 +160,7 @@ law remove_keeps_tools:
   for +good: {M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} == Book.read(s) : M.Read}
   for ok: {RP.refuses(RP.World{name, Some{s}, ignore}) == False{} : Bool}
   {P.put.plan(RP.plan(RP.World{name, Some{s}, ignore}), "ez.toml")
-    == P.Put{Rend.show(M.Manifest{n, e, b, h, hpa, hpv, Rend.without(ds, name), ts})} : P.Wrote}
+    == P.Put{Asks.show(Asks.written(Some{s}), M.Manifest{n, e, b, h, hpa, hpv, Rend.without(ds, name), ts})} : P.Wrote}
 
 # LAW: and a name the ledger pins only as a tool is no dependency to remove:
 # `ez remove` refuses it and writes nothing, so the tool stays

@@ -133,8 +133,8 @@ def at.plan(+at: String, pl: LP.Plan) -> LP.Plan:
 # ---------------------------------------------------------------------------
 # the root's ledger, keeping its `[workspace]` table
 
-# a ledger the command writes at the root, once it is read: as the root's
-# with the table it had, or as it is when it does not read
+# a ledger the command writes at the root, once what it asks for is read: as
+# the root's with the table it had, or as it is when it does not parse
 def keep.parsed(rd: M.Read, +spec: W.Spec, root: W.Root, +text: String) -> String:
   match rd:
     case M.Good{mm}:
@@ -147,7 +147,7 @@ def keep.parsed(rd: M.Read, +spec: W.Spec, root: W.Root, +text: String) -> Strin
 def keep.read(rd: W.Read, +old: String, +text: String) -> String:
   match rd:
     case W.Root{+spec}:
-      keep.parsed(Book.read(Book.alone(text)), spec, W.root.of(old), text)
+      keep.parsed(M.parse(text), spec, W.root.of(old), text)
     case W.Lone{}:
       text
     case W.Bad{_why}:
@@ -248,10 +248,10 @@ def new.of(led: Maybe<&2, Book.Book>) -> Book.Book:
       book
 
 # the ledgers the command leaves, when its own plan, as the workspace runs it,
-# is `pl` and its ledger held `was` before
-def ledgers(root: Rooted, pl: LP.Plan, was: Maybe<&2, Book.Book>) -> Ledgers:
+# is `pl`, the ledger that plan leaves is `next`, and it held `was` before
+def ledgers(root: Rooted, pl: LP.Plan, next: M.Manifest, was: Maybe<&2, Book.Book>) -> Ledgers:
   Rooted{_at, rel, +book, fs, _listing, _lock} = root
-  ledgers.at(rel, new.of(R.ledger(pl, was)), book, fs)
+  ledgers.at(rel, new.of(R.ledger(pl, next, was)), book, fs)
 
 # ---------------------------------------------------------------------------
 # the root's lock
@@ -370,7 +370,7 @@ def add.dep(root: Rooted, +aw: A.World) -> M.Dep:
 
 # the ledgers the add's own plan leaves
 def add.own(+root: Rooted, +aw: A.World) -> Ledgers:
-  ledgers(root, add.edit(root, aw), A.ledger(aw))
+  ledgers(root, add.edit(root, aw), AR.left(aw), A.ledger(aw))
 
 # the ledgers the add leaves
 def add.ledgers(+root: Rooted, +aw: A.World) -> Ledgers:
@@ -503,7 +503,7 @@ def remove.edit(+root: Rooted, +rw: RP.World) -> LP.Plan:
 # the root's lock over what the remove leaves
 def remove.lock(+root: Rooted, world: RR.World) -> Lock:
   RR.World{+rw, _here, _listing, locks} = world
-  lock.of(ledgers(root, remove.edit(root, rw), RR.ledger.was(rw)), root, locks)
+  lock.of(ledgers(root, remove.edit(root, rw), RP.left(rw), RR.ledger.was(rw)), root, locks)
 
 # `ez remove` in a workspace: the remove, then the root's lock over what it
 # leaves, run from where the remove runs

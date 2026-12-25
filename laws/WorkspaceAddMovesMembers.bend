@@ -31,6 +31,7 @@ import ../src/ledger/render.bend as Rend
 import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/add/moves.bend as Mvs
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
@@ -180,7 +181,8 @@ law member_same_keeps_bytes:
   for same: {String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)) == True{} : Bool}
   {Sp.member.book(dir, book, dep) == book : Book.Book}
 
-# LAW: and one it moves is the ledger with its entries moved, rendered
+# LAW: and one it moves is the ledger with its entries moved, its ez.toml as
+# what was asked for (laws/WrittenLedgerIsAsks.bend) beside the pins
 law member_moved_rendered:
   for +dir: String
   for +book: Book.Book
@@ -188,7 +190,9 @@ law member_moved_rendered:
   for +mm: M.Manifest
   for rd: {Book.read(book) == M.Good{mm} : M.Read}
   for moved: {String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)) == False{} : Bool}
-  {Sp.member.book(dir, book, dep) == Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep))) : Book.Book}
+  {Sp.member.book(dir, book, dep)
+    == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, dep)), Sp.repin.ledger(dir, mm, dep))
+    : Book.Book}
 
 # ---------------------------------------------------------------------------
 # every ledger under the root

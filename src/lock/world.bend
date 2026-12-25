@@ -21,6 +21,7 @@ import ./lock.bend as L
 import ./book.bend as Book
 import ./up.bend as Up
 import ./open.bend as Open
+import ./asks.bend as Asks
 import ../ledger/upgrade.bend as U
 import ../ledger/manifest.bend as M
 import ../pkg/pkg.bend as K
@@ -478,14 +479,14 @@ def next.plain(ledger: Maybe<&2, Book.Book>, +ups: List<&2, Up.Reply>) -> Up.Nex
       Open.next(book, ups)
 
 # a plain lock's is ez.toml with its pins. An upgrade's is what the upgrade
-# decides on its answers: the ledger it writes, or its refusal, or the
-# questions it still has.
+# decides on its answers: the ledger it leaves and the ez.toml it writes for
+# it, or its refusal, or the questions it still has.
 def next.up(up: Bool, +only: String, +ledger: Maybe<&2, Book.Book>, ups: List<&2, Up.Reply>) -> Up.Next:
   match up:
     case False{}:
       next.plain(ledger, ups)
     case True{}:
-      Up.next(only, parsed(ledger), ups)
+      Asks.next(ledger, Up.next(only, parsed(ledger), ups))
 
 # what a lock or an upgrade decides on a World
 def next(args: Args, +ledger: Maybe<&2, Book.Book>, ups: List<&2, Up.Reply>) -> Up.Next:
@@ -494,11 +495,11 @@ def next(args: Args, +ledger: Maybe<&2, Book.Book>, ups: List<&2, Up.Reply>) -> 
 
 # the origins the lock reads packages by
 def next.origins(+nx: Up.Next) -> List<&2, L.Origin>:
-  L.ledger.read(Up.next.read(nx))
+  L.ledger.read(Up.next.model(nx))
 
 # the hub it names
 def next.hub(+nx: Up.Next) -> String:
-  M.hub_of(Up.next.read(nx))
+  M.hub_of(Up.next.model(nx))
 
 # a tree the upgrade checked out at a new rev, as the answer to the package
 # question the lock would ask about it: a clone, weighed
@@ -556,7 +557,7 @@ def listing.of(+nx: Up.Next, listing: Listing) -> Listing:
 
 # what a World is, as far as the lock may tell, once the upgrade decided
 def inputs.of(+nx: Up.Next, listing: Listing, replies: List<&2, Reply>) -> Inputs:
-  Inputs{Up.next.read(nx), Up.next.stop(nx), listing.of(nx, listing),
+  Inputs{Up.next.model(nx), Up.next.stop(nx), listing.of(nx, listing),
     judged.of(nx, replies)}
 
 # what a World is, as far as the lock may tell

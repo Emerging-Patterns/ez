@@ -15,7 +15,7 @@
 # a `/` after it, as bend reads it; the walk queues no file for it
 # (`named_is_no_module`) and stops, in bend's words, on a name bend would
 # refuse (`unnamed_stops`, `unnamed_refused`). The lock resolves a name by a
-# table: the names ez.toml records, each with the `hash` beside it, first
+# table: the names ez.toml records, each with the hash it is pinned to, first
 # (`ledger_names_first`), then the names the lock being rewritten records
 # (`lock_answer_names`), then the hub's answers to `GET
 # $BEND_HUB/name/<name>@<version>`. A name the table already resolves is

@@ -7,6 +7,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/lock/world.bend as W
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/add/plan.bend as AP
 import ../src/add/relock.bend as AR
 import ../src/remove/plan.bend as RP
@@ -58,7 +59,7 @@ def Laws.at_plan_refuses(_at, pl):
 def Laws.keep_root(old, text, spec, mm, ws, rd):
   %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(old), WWorkspace.Root{spec}, ws)
     : {Rel.keep.read(_, old, text) == UUp.root.text(mm, spec, WWorkspace.root.of(old)) : String}
-  %Equal.sym(M.Read, Book.read(Book.alone(text)), M.Good{mm}, rd)
+  %Equal.sym(M.Read, M.parse(text), M.Good{mm}, rd)
     : {Rel.keep.parsed(_, spec, WWorkspace.root.of(old), text) == UUp.root.text(mm, spec,
         WWorkspace.root.of(old)) : String}
   {==}
@@ -100,10 +101,10 @@ def Laws.put_found_miss(fp, was, tl, path, book, other):
       == J.Found{fp, was} <> Rel.put.found(tl, path, book) : List<&2, J.Found>}
   {==}
 
-def Laws.ledgers_write(_at, rel, book, fs, _listing, _lock, pl, was, new, put):
+def Laws.ledgers_write(_at, rel, book, fs, _listing, _lock, pl, next, was, new, put):
   %Equal.sym(P.Wrote, P.put.plan(pl, "ez.toml"), P.Put{new}, put)
-    : {Rel.ledgers.at(rel, Rel.new.of(R.ledger.of(_, was)), book, fs) == Rel.ledgers.at(rel, Book.alone(new), book, fs)
-      : Rel.Ledgers}
+    : {Rel.ledgers.at(rel, Rel.new.of(R.ledger.of(_, next, was)), book, fs)
+      == Rel.ledgers.at(rel, Asks.book(new, next), book, fs) : Rel.Ledgers}
   {==}
 
 def Laws.lock_root_plain(at, _rel, _was, _found, listing, lock, book, fs, rs, spec, mm, ws, jj):

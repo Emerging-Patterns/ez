@@ -174,7 +174,7 @@ def walk_of_distinct(led, listing, ns, js):
 def Laws.plain_lock_hashes_distinct(w):
   match w:
     case W.World{+args, +ledger, listing, +replies, +ups}:
-      walk_of_distinct(Up.next.read(W.next(args, ledger, ups)),
+      walk_of_distinct(Up.next.model(W.next(args, ledger, ups)),
         W.listing.of(W.next(args, ledger, ups), listing),
-        P.table(Up.next.read(W.next(args, ledger, ups)), W.judged.of(W.next(args, ledger, ups), replies)),
+        P.table(Up.next.model(W.next(args, ledger, ups)), W.judged.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies))

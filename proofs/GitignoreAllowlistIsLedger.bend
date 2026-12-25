@@ -13,6 +13,7 @@ import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/remove/plan.bend as RP
@@ -412,36 +413,6 @@ def rest_kept_lock(nx, lt, p, m, lk):
       M6.drops_put(Up.next.drops(nx), [P.Write{P.lockfile(), lt}], p),
       lk))
 
-# LAW: a made plan leaves at a path what the upgrade's own files and what
-# follows them leave there
-law made_edits:
-  for +nx: Up.Next
-  for +cs: List<&2, String>
-  for +js: List<&2, W.Judged>
-  for +lt: String
-  for +p: String
-  {P.put.plan(P.made(nx, cs, js, P.Doc{lt}), p)
-    == P.put.in(P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
-      Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))), p)
-    : P.Wrote}
-
-def made_edits(nx, cs, js, lt, p):
-  Equal.trans(P.Wrote,
-    P.put.in(P.says.of(Up.next.says(nx), P.lays(cs, Up.next.vends(nx), js, P.names.lay(L.names.read(lt),
-      P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
-        Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}])))))), p),
-    P.put.in(P.lays(cs, Up.next.vends(nx), js, P.names.lay(L.names.read(lt),
-      P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
-        Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))))), p),
-    P.put.in(P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
-      Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))), p),
-    M6.says_put(Up.next.says(nx), P.lays(cs, Up.next.vends(nx), js, P.names.lay(L.names.read(lt),
-      P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
-        Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))))), p),
-    M6.lays_names_put(cs, Up.next.vends(nx), js, L.names.read(lt),
-      P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
-        Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))), p))
-
 # LAW: the `.gitignore` a plan writes, when no source is at it, has the
 # allowlist of the hashes the upgrade commits and keeps the lines of the file
 # it read that are not ez's
@@ -480,7 +451,7 @@ def ign_plan(d, nx, cs, js, t, e, miss, ig, okn, ev):
             P.put.in(P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
               Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))),
               ".gitignore"),
-            made_edits(nx, cs, js, lt, ".gitignore")),
+            M6.made_edits(nx, cs, js, lt, ".gitignore")),
           e),
         ev)
 
@@ -498,7 +469,7 @@ law ign_world:
 def ign_world(w, text, put, miss, ev):
   match w:
     case W.World{+args, +ledger, +listing, +replies, +ups}:
-      ign_plan(P.decide(W.Inputs{Up.next.read(W.next(args, ledger, ups)),
+      ign_plan(P.decide(W.Inputs{Up.next.model(W.next(args, ledger, ups)),
           Up.next.stop(W.next(args, ledger, ups)),
           W.listing.of(W.next(args, ledger, ups), listing),
           W.judged.of(W.next(args, ledger, ups), replies)}),
@@ -564,13 +535,13 @@ def toml_plan(d, nx, cs, js, t, e, miss, ig, okn):
             P.put.in(P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
               Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))),
               "ez.toml"),
-            made_edits(nx, cs, js, lt, "ez.toml")),
+            M6.made_edits(nx, cs, js, lt, "ez.toml")),
           e))
 
 def Laws.upgrade_vends_the_ledger(w, text, put, miss):
   match w:
     case W.World{+args, +ledger, +listing, +replies, +ups}:
-      toml_plan(P.decide(W.Inputs{Up.next.read(W.next(args, ledger, ups)),
+      toml_plan(P.decide(W.Inputs{Up.next.model(W.next(args, ledger, ups)),
           Up.next.stop(W.next(args, ledger, ups)),
           W.listing.of(W.next(args, ledger, ups), listing),
           W.judged.of(W.next(args, ledger, ups), replies)}),
@@ -618,10 +589,10 @@ law rf.good:
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for ok: {P.refuses.doc(P.decide(W.inputs.of(nx, listing, replies))) == False{} : Bool}
-  {D1.ledger.good(Up.next.read(nx)) == True{} : Bool}
+  {D1.ledger.good(Up.next.model(nx)) == True{} : Bool}
 
 def rf.good(nx, listing, replies, ok):
-  rf.stop(Up.next.stop(nx), Up.next.read(nx), W.listing.of(nx, listing),
+  rf.stop(Up.next.stop(nx), Up.next.model(nx), W.listing.of(nx, listing),
     W.judged.of(nx, replies), ok)
 
 # the upgrade's own files' half of what a decision keeps
@@ -630,14 +601,15 @@ law kp.ven.of:
   for +old: M.Read
   for +ig: String
   for +R: List<&2, P.Effect>
+  for +ledger: Maybe<&2, Book.Book>
   for k: M8.kp.next(nx, old, ig, R)
   for se: {String.is_empty(Up.next.stop(nx)) == True{} : Bool}
-  for sg: {D1.ledger.good(Up.next.read(nx)) == True{} : Bool}
-  M8.kp.ven(Up.next.edits(nx), Up.next.vends(nx), old, ig, R)
+  for sg: {D1.ledger.good(Up.next.model(nx)) == True{} : Bool}
+  M8.kp.ven(Up.next.edits(Asks.next(ledger, nx)), Up.next.vends(nx), old, ig, R)
 
-def kp.ven.of(_nx, _old, _ig, _R, k, se, sg):
+def kp.ven.of(_nx, _old, _ig, _R, ledger, k, se, sg):
   (_u, v) = k
-  v(se)(sg)
+  v(Asks.written(ledger))(se)(sg)
 
 # LAW: what the upgrade's own files say of `.gitignore` left unwritten
 law kp.gi.go:
@@ -679,32 +651,33 @@ law kp.gi.doc:
   for +cs: List<&2, String>
   for +js: List<&2, W.Judged>
   for rd: {P.refuses.doc(d) == False{} : Bool}
-  for e: {P.put.plan(P.made(Up.next(only, W.parsed(ledger), ups), cs, js, d), ".gitignore")
+  for e: {P.put.plan(P.made(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), cs, js, d), ".gitignore")
     == P.Kept{} : P.Wrote}
-  for +se: {String.is_empty(Up.next.stop(Up.next(only, W.parsed(ledger), ups))) == True{} : Bool}
-  for +sg: {D1.ledger.good(Up.next.read(Up.next(only, W.parsed(ledger), ups))) == True{} : Bool}
-  for +ev: {Str.clear.all(Up.next.vends(Up.next(only, W.parsed(ledger), ups)), '\n') == True{}
+  for +se: {String.is_empty(Up.next.stop(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)))) == True{} : Bool}
+  for +sg: {D1.ledger.good(Up.next.model(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)))) == True{} : Bool}
+  for +ev: {Str.clear.all(Up.next.vends(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups))), '\n') == True{}
     : Bool}
   {I.hashes(I.file.lines(D2.ignore.said(Up.text.said(ups, Up.Ignore{}))))
-    == Up.next.vends(Up.next(only, W.parsed(ledger), ups)) : List<&2, String>}
+    == Up.next.vends(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups))) : List<&2, String>}
 
 def kp.gi.doc(d, only, ledger, ups, cs, js, rd, e, se, sg, ev):
   match d:
     case P.Stop{_why}:
       Eq.bit.absurd2(&2, {I.hashes(I.file.lines(D2.ignore.said(Up.text.said(ups, Up.Ignore{}))))
-        == Up.next.vends(Up.next(only, W.parsed(ledger), ups)) : List<&2, String>}, rd)
+        == Up.next.vends(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups))) : List<&2, String>}, rd)
     case P.Doc{+lt}:
-      +nx = Up.next(only, W.parsed(ledger), ups)
+      +raw = Up.next(only, W.parsed(ledger), ups)
+      +nx = Asks.next(ledger, raw)
       +ig = D2.ignore.said(Up.text.said(ups, Up.Ignore{}))
       +R = P.edits.of(Up.edit.sources(Up.next.found(nx), Up.next.swaps(nx)),
         P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))
       kp.gi.go(Up.next.edits(nx), Up.next.vends(nx), W.parsed(ledger), ig, R,
-        kp.ven.of(nx, W.parsed(ledger), ig, R, M8.kp_next(only, W.parsed(ledger), ups, R), se, sg),
+        kp.ven.of(raw, W.parsed(ledger), ig, R, ledger, M8.kp_next(only, W.parsed(ledger), ups, R), se, sg),
         Equal.trans(P.Wrote, P.put.in(P.edits.of(Up.next.edits(nx), R), ".gitignore"),
           P.put.plan(P.made(nx, cs, js, P.Doc{lt}), ".gitignore"), P.Kept{},
           Equal.sym(P.Wrote, P.put.plan(P.made(nx, cs, js, P.Doc{lt}), ".gitignore"),
             P.put.in(P.edits.of(Up.next.edits(nx), R), ".gitignore"),
-            made_edits(nx, cs, js, lt, ".gitignore")),
+            M6.made_edits(nx, cs, js, lt, ".gitignore")),
           e),
         ev)
 
@@ -717,30 +690,31 @@ law kp.toml.doc:
   for +cs: List<&2, String>
   for +js: List<&2, W.Judged>
   for rd: {P.refuses.doc(d) == False{} : Bool}
-  for e: {P.put.plan(P.made(Up.next(only, W.parsed(ledger), ups), cs, js, d), "ez.toml")
+  for e: {P.put.plan(P.made(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), cs, js, d), "ez.toml")
     == P.Kept{} : P.Wrote}
-  for +se: {String.is_empty(Up.next.stop(Up.next(only, W.parsed(ledger), ups))) == True{} : Bool}
-  for +sg: {D1.ledger.good(Up.next.read(Up.next(only, W.parsed(ledger), ups))) == True{} : Bool}
-  {Up.next.vends(Up.next(only, W.parsed(ledger), ups))
+  for +se: {String.is_empty(Up.next.stop(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)))) == True{} : Bool}
+  for +sg: {D1.ledger.good(Up.next.model(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)))) == True{} : Bool}
+  {Up.next.vends(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)))
     == I.vended(D1.ledger.deps(W.parsed(ledger))) : List<&2, String>}
 
 def kp.toml.doc(d, only, ledger, ups, cs, js, rd, e, se, sg):
   match d:
     case P.Stop{_why}:
-      Eq.bit.absurd2(&2, {Up.next.vends(Up.next(only, W.parsed(ledger), ups))
+      Eq.bit.absurd2(&2, {Up.next.vends(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)))
         == I.vended(D1.ledger.deps(W.parsed(ledger))) : List<&2, String>}, rd)
     case P.Doc{+lt}:
-      +nx = Up.next(only, W.parsed(ledger), ups)
+      +raw = Up.next(only, W.parsed(ledger), ups)
+      +nx = Asks.next(ledger, raw)
       +ig = D2.ignore.said(Up.text.said(ups, Up.Ignore{}))
       +R = P.edits.of(Up.edit.sources(Up.next.found(nx), Up.next.swaps(nx)),
         P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))
       kp.toml.go(Up.next.edits(nx), Up.next.vends(nx), W.parsed(ledger), ig, R,
-        kp.ven.of(nx, W.parsed(ledger), ig, R, M8.kp_next(only, W.parsed(ledger), ups, R), se, sg),
+        kp.ven.of(raw, W.parsed(ledger), ig, R, ledger, M8.kp_next(only, W.parsed(ledger), ups, R), se, sg),
         Equal.trans(P.Wrote, P.put.in(P.edits.of(Up.next.edits(nx), R), "ez.toml"),
           P.put.plan(P.made(nx, cs, js, P.Doc{lt}), "ez.toml"), P.Kept{},
           Equal.sym(P.Wrote, P.put.plan(P.made(nx, cs, js, P.Doc{lt}), "ez.toml"),
             P.put.in(P.edits.of(Up.next.edits(nx), R), "ez.toml"),
-            made_edits(nx, cs, js, lt, "ez.toml")),
+            M6.made_edits(nx, cs, js, lt, "ez.toml")),
           e))
 
 def Laws.upgrade_allowlist_kept_in_sync(w, up, ok, kept, ev):
@@ -754,11 +728,13 @@ def Laws.upgrade_allowlist_kept_in_sync(w, up, ok, kept, ev):
                 here}, ledger, listing, replies, ups}))) == Laws.vends(W.World{W.Args{False{}, only,
                 here}, ledger, listing, replies, ups}) : List<&2, String>}, up)
             case True{}:
-              kp.gi.doc(P.decide(W.inputs.of(Up.next(only, W.parsed(ledger), ups), listing, replies)),
-                only, ledger, ups, P.cloned(W.replies.of(Up.next(only, W.parsed(ledger), ups), replies)),
-                W.judged.of(Up.next(only, W.parsed(ledger), ups), replies), ok, kept,
-                M6.mv.stop_empty(Up.next(only, W.parsed(ledger), ups), listing, replies, ok),
-                rf.good(Up.next(only, W.parsed(ledger), ups), listing, replies, ok), ev)
+              kp.gi.doc(P.decide(W.inputs.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing,
+                  replies)),
+                only, ledger, ups,
+                    P.cloned(W.replies.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies)),
+                W.judged.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies), ok, kept,
+                M6.mv.stop_empty(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing, replies, ok),
+                rf.good(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing, replies, ok), ev)
 
 def Laws.upgrade_unmoved_vends_the_ledger(w, up, ok, kept):
   match w:
@@ -770,11 +746,13 @@ def Laws.upgrade_unmoved_vends_the_ledger(w, up, ok, kept):
               Eq.bit.absurd(&2, {Laws.vends(W.World{W.Args{False{}, only, here}, ledger, listing,
                 replies, ups}) == I.vended(D1.ledger.deps(W.parsed(ledger))) : List<&2, String>}, up)
             case True{}:
-              kp.toml.doc(P.decide(W.inputs.of(Up.next(only, W.parsed(ledger), ups), listing, replies)),
-                only, ledger, ups, P.cloned(W.replies.of(Up.next(only, W.parsed(ledger), ups), replies)),
-                W.judged.of(Up.next(only, W.parsed(ledger), ups), replies), ok, kept,
-                M6.mv.stop_empty(Up.next(only, W.parsed(ledger), ups), listing, replies, ok),
-                rf.good(Up.next(only, W.parsed(ledger), ups), listing, replies, ok))
+              kp.toml.doc(P.decide(W.inputs.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing,
+                  replies)),
+                only, ledger, ups,
+                    P.cloned(W.replies.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies)),
+                W.judged.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies), ok, kept,
+                M6.mv.stop_empty(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing, replies, ok),
+                rf.good(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing, replies, ok))
 
 # LAW: what `.gitignore` holds after the effects: the text `I.sync` gave,
 # whether it was written or, being the same text, kept
@@ -821,7 +799,7 @@ law syncs_of:
 
 def syncs_of(d, h, a, _fs, _ss, m, w):
   syncs_arm_add(String.eq(M4.nxt(d, m, w), A.ignore(w)), M4.nxt(d, m, w), A.ignore(w),
-    Rend.show(Rend.add.keep(m, d)), M4.gss(d, h, m), h, a, w, {==})
+    Asks.show(AP.asks(w), Rend.add.keep(m, d)), M4.gss(d, h, m), h, a, w, {==})
 
 def Laws.add_syncs_allowlist(w, m, good, ok):
   %Equal.sym(P.Plan, AP.plan(w), P.Plan{AP.effects.k(AP.walked(w), w), P.Success{}},
@@ -872,33 +850,35 @@ def syncs_arm_remove(b, next, ignore, text, hs, eb):
 # LAW: over a ledger that names the dependency; the other arm refuses
 law syncs_has:
   for h: Bool
+  for +was: List<&2, M.Dep>
   for +m: M.Manifest
   for +name: String
   for +ignore: String
-  for ok: {RP.refuses.plan(RP.plan.has(h, m, name, ignore)) == False{} : Bool}
-  {RP.after(P.put.plan(RP.plan.has(h, m, name, ignore), ".gitignore"), ignore)
+  for ok: {RP.refuses.plan(RP.plan.has(h, was, m, name, ignore)) == False{} : Bool}
+  {RP.after(P.put.plan(RP.plan.has(h, was, m, name, ignore), ".gitignore"), ignore)
     == I.sync(RP.deps.of(Rend.remove(m, name)), ignore) : String}
 
-def syncs_has(h, m, name, ignore, ok):
+def syncs_has(h, was, m, name, ignore, ok):
   match h:
     case True{}:
       syncs_arm_remove(String.eq(I.sync(RP.deps.of(Rend.remove(m, name)), ignore), ignore),
         I.sync(RP.deps.of(Rend.remove(m, name)), ignore), ignore,
-        Rend.show(Rend.remove(m, name)),
+        Asks.show(was, Rend.remove(m, name)),
         RP.gone(RP.deps.of(m), name, RP.deps.of(Rend.remove(m, name))), {==})
     case False{}:
-      Eq.bit.absurd2(&2, {RP.after(P.put.plan(RP.plan.has(False{}, m, name, ignore),
+      Eq.bit.absurd2(&2, {RP.after(P.put.plan(RP.plan.has(False{}, was, m, name, ignore),
         ".gitignore"), ignore) == I.sync(RP.deps.of(Rend.remove(m, name)), ignore)
         : String}, ok)
 
 def Laws.remove_syncs_allowlist(name, s, ignore, m, good, ok):
-  %good : {RP.after(P.put.plan(RP.plan.read(_, name, ignore), ".gitignore"), ignore)
+  %good : {RP.after(P.put.plan(RP.plan.read(_, Asks.written(Some{s}), name, ignore), ".gitignore"), ignore)
     == I.sync(RP.deps.of(Rend.remove(m, name)), ignore) : String}
-  syncs_has(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))), m, name, ignore,
+  syncs_has(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))),
+    Asks.written(Some{s}), m, name, ignore,
     Equal.trans(Bool,
-      RP.refuses.plan(RP.plan.read(M.Good{m}, name, ignore)),
-      RP.refuses.plan(RP.plan.read(Book.read(s), name, ignore)),
+      RP.refuses.plan(RP.plan.read(M.Good{m}, Asks.written(Some{s}), name, ignore)),
+      RP.refuses.plan(RP.plan.read(Book.read(s), Asks.written(Some{s}), name, ignore)),
       False{},
-      Equal.cong(M.Read, Bool, x => RP.refuses.plan(RP.plan.read(x, name, ignore)),
+      Equal.cong(M.Read, Bool, x => RP.refuses.plan(RP.plan.read(x, Asks.written(Some{s}), name, ignore)),
         M.Good{m}, Book.read(s), good),
       ok))

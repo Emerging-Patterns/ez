@@ -96,7 +96,7 @@ def reclone_inputs(w):
   match w:
     case W.World{+args, +ledger, listing, replies, +ups}:
       Equal.cong(List<&2, W.Judged>, W.Inputs,
-        js => W.Inputs{Up.next.read(W.next(args, ledger, ups)),
+        js => W.Inputs{Up.next.model(W.next(args, ledger, ups)),
           Up.next.stop(W.next(args, ledger, ups)),
           W.listing.of(W.next(args, ledger, ups), listing),
           List.append(&2, W.Judged,

@@ -260,4 +260,5 @@ import ./proofs/WorkspaceRemoveRefusalWritesNothing.bend as PWorkspaceRemoveRefu
 import ./proofs/WorkspaceRootFound.bend as PWorkspaceRootFound
 import ./proofs/WorkspaceUpgradeRefusalWritesNothing.bend as PWorkspaceUpgradeRefusalWritesNothing
 import ./proofs/WorkspaceUpgradeWritesJointLock.bend as PWorkspaceUpgradeWritesJointLock
+import ./proofs/WrittenLedgerIsAsks.bend as PWrittenLedgerIsAsks
 import ./proofs/WrittenLedgerReadsBack.bend as PWrittenLedgerReadsBack

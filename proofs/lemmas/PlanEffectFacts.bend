@@ -16,6 +16,7 @@ import ../../src/doctor/plan.bend as DP
 import ../../src/lock/world.bend as W
 import ../../src/lock/up.bend as Up
 import ../../src/lock/book.bend as Book
+import ../../src/lock/asks.bend as Asks
 import ../../src/add/world.bend as A
 import ../../src/add/plan.bend as AP
 import ../../src/ez/named.bend as Named
@@ -498,6 +499,36 @@ def says_put(ss, rest, p):
     case _h <> t:
       says_put(t, rest, p)
 
+# LAW: a made plan leaves at a path what the upgrade's own files and what
+# follows them leave there
+law made_edits:
+  for +nx: Up.Next
+  for +cs: List<&2, String>
+  for +js: List<&2, W.Judged>
+  for +lt: String
+  for +p: String
+  {P.put.plan(P.made(nx, cs, js, P.Doc{lt}), p)
+    == P.put.in(P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
+      Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))), p)
+    : P.Wrote}
+
+def made_edits(nx, cs, js, lt, p):
+  Equal.trans(P.Wrote,
+    P.put.in(P.says.of(Up.next.says(nx), P.lays(cs, Up.next.vends(nx), js, P.names.lay(L.names.read(lt),
+      P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
+        Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}])))))), p),
+    P.put.in(P.lays(cs, Up.next.vends(nx), js, P.names.lay(L.names.read(lt),
+      P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
+        Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))))), p),
+    P.put.in(P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
+      Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))), p),
+    says_put(Up.next.says(nx), P.lays(cs, Up.next.vends(nx), js, P.names.lay(L.names.read(lt),
+      P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
+        Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))))), p),
+    lays_names_put(cs, Up.next.vends(nx), js, L.names.read(lt),
+      P.edits.of(Up.next.edits(nx), P.edits.of(Up.edit.sources(Up.next.found(nx),
+        Up.next.swaps(nx)), P.drops.of(Up.next.drops(nx), [P.Write{P.lockfile(), lt}]))), p))
+
 # LAW: and so does a committed tree removed
 law drops_put:
   for ds: List<&2, String>
@@ -601,7 +632,7 @@ def put_decides(w):
       made_put(W.next(args, ledger, ups),
         P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies),
-        P.decide(W.Inputs{Up.next.read(W.next(args, ledger, ups)),
+        P.decide(W.Inputs{Up.next.model(W.next(args, ledger, ups)),
           Up.next.stop(W.next(args, ledger, ups)),
           W.listing.of(W.next(args, ledger, ups), listing),
           W.judged.of(W.next(args, ledger, ups), replies)}))
@@ -738,7 +769,7 @@ def gi.of(model: M.Read, +g: String) -> List<&2, Up.Edit>:
 # the model as it is, nothing refused, asked, checked out, moved or removed,
 # and at most `.gitignore` written
 def target(+model: M.Read, +g: String) -> Up.Next:
-  Up.Next{model, model, "", [], [], vends.of(model), [], gi.of(model, g), [], [], []}
+  Up.Next{model, False{}, "", [], [], vends.of(model), [], gi.of(model, g), [], [], []}
 
 # ---------------------------------------------------------------------------
 # a plain lock writes only the lock (laws/WorkspaceLocksOnce.bend)
@@ -889,14 +920,15 @@ def ignore_keeps_ledger_remove(b, next, hs):
 # premise
 law edits_has:
   for h: Bool
+  for +was: List<&2, M.Dep>
   for +m: M.Manifest
   for +name: String
   for +ignore: String
-  for ok: {RP.refuses.plan(RP.plan.has(h, m, name, ignore)) == False{} : Bool}
-  {P.put.plan(RP.plan.has(h, m, name, ignore), "ez.toml")
-    == P.Put{Rend.show(Rend.remove(m, name))} : P.Wrote}
+  for ok: {RP.refuses.plan(RP.plan.has(h, was, m, name, ignore)) == False{} : Bool}
+  {P.put.plan(RP.plan.has(h, was, m, name, ignore), "ez.toml")
+    == P.Put{Asks.show(was, Rend.remove(m, name))} : P.Wrote}
 
-def edits_has(h, m, name, ignore, ok):
+def edits_has(h, was, m, name, ignore, ok):
   match h:
     case True{}:
       %Equal.sym(P.Wrote,
@@ -910,24 +942,26 @@ def edits_has(h, m, name, ignore, ok):
           String.eq(I.sync(RP.deps.of(Rend.remove(m, name)), ignore), ignore),
           I.sync(RP.deps.of(Rend.remove(m, name)), ignore),
           RP.gone(RP.deps.of(m), name, RP.deps.of(Rend.remove(m, name)))))
-        : {P.put.one(P.Write{"ez.toml", Rend.show(Rend.remove(m, name))}, "ez.toml", _)
-          == P.Put{Rend.show(Rend.remove(m, name))} : P.Wrote}
+        : {P.put.one(P.Write{"ez.toml", Asks.show(was, Rend.remove(m, name))}, "ez.toml", _)
+          == P.Put{Asks.show(was, Rend.remove(m, name))} : P.Wrote}
       {==}
     case False{}:
-      Eq.bit.absurd2(&2, {P.put.plan(RP.plan.has(False{}, m, name, ignore), "ez.toml")
-        == P.Put{Rend.show(Rend.remove(m, name))} : P.Wrote}, ok)
+      Eq.bit.absurd2(&2, {P.put.plan(RP.plan.has(False{}, was, m, name, ignore), "ez.toml")
+        == P.Put{Asks.show(was, Rend.remove(m, name))} : P.Wrote}, ok)
 
 # The read is rewritten to the ledger in the goal, and in the premise by the
 # same equation carried through `refuses.plan`.
 def L6.remove_edits_ledger(name, s, ignore, m, good, ok):
-  %good : {P.put.plan(RP.plan.read(_, name, ignore), "ez.toml")
-    == P.Put{Rend.show(Rend.remove(m, name))} : P.Wrote}
-  edits_has(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))), m, name, ignore,
+  %good : {P.put.plan(RP.plan.read(_, Asks.written(Some{s}), name, ignore), "ez.toml")
+    == P.Put{Asks.show(Asks.written(Some{s}), Rend.remove(m, name))} : P.Wrote}
+  edits_has(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))), Asks.written(Some{s}), m,
+      name,
+    ignore,
     Equal.trans(Bool,
-      RP.refuses.plan(RP.plan.read(M.Good{m}, name, ignore)),
-      RP.refuses.plan(RP.plan.read(Book.read(s), name, ignore)),
+      RP.refuses.plan(RP.plan.read(M.Good{m}, Asks.written(Some{s}), name, ignore)),
+      RP.refuses.plan(RP.plan.read(Book.read(s), Asks.written(Some{s}), name, ignore)),
       False{},
-      Equal.cong(M.Read, Bool, x => RP.refuses.plan(RP.plan.read(x, name, ignore)),
+      Equal.cong(M.Read, Bool, x => RP.refuses.plan(RP.plan.read(x, Asks.written(Some{s}), name, ignore)),
         M.Good{m}, Book.read(s), good),
       ok))
 

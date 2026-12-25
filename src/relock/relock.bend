@@ -15,22 +15,27 @@ import Base
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
 import ../lock/book.bend as Book
+import ../lock/asks.bend as Asks
+import ../ledger/manifest.bend as M
 
 # the ledger's path, which is fixed
 def toml() -> String:
   "ez.toml"
 
-# what ez.toml holds once a plan has run, when it held `was` before
-def ledger.of(wrote: P.Wrote, was: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
+# what ez.toml holds once a plan has run, when it held `was` before. The
+# ez.toml a command writes says what was asked for (lock/asks.bend), and
+# `next` is the ledger it is written for, whose pins it is read with: the ones
+# the lock had, but for what the command changed.
+def ledger.of(wrote: P.Wrote, next: M.Manifest, was: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
   match wrote:
     case P.Kept{}:
       was
     case P.Put{text}:
-      Some{Book.alone(text)}
+      Some{Asks.book(text, next)}
 
 # the ledger an edit leaves, when ez.toml held `was` before it
-def ledger(pl: P.Plan, was: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
-  ledger.of(P.put.plan(pl, toml()), was)
+def ledger(pl: P.Plan, next: M.Manifest, was: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
+  ledger.of(P.put.plan(pl, toml()), next, was)
 
 # the World a plain `ez lock` reads, run in `here` over a ledger, the `.bend`
 # files git lists, and the answers it was given. It asks the upgrade nothing.

@@ -5,12 +5,12 @@ import ../../src/check/eq.bend as Eq
 import ../../src/check/str.bend as Str
 import ../../src/lock/plan.bend as P
 import ../../src/ledger/manifest.bend as M
-import ../../src/ledger/render.bend as Rend
 import ../../src/ledger/ignore.bend as I
 import ../../src/ledger/upgrade.bend as U
 import ../../src/lock/world.bend as W
 import ../../src/lock/up.bend as Up
 import ../../src/lock/book.bend as Book
+import ../../src/lock/asks.bend as Asks
 import ../../src/add/world.bend as A
 import ../../laws/GitignoreAllowlistIsLedger.bend as L1
 import ../../laws/defs/LockInputs.bend as D1
@@ -357,10 +357,11 @@ def eq_flip(a, b, e):
 # (laws/GitignoreAllowlistIsLedger.bend, laws/UpgradeRewritesImports.bend,
 # laws/RewriteKeepsOtherLines.bend). The upgrade's own files are ez.toml and
 # `.gitignore`, and nothing else: each stage of `Up.next` either stops with
-# no file or goes on, and the last one, `Up.done`, writes ez.toml over the
-# ledger it leaves when a pin moved and `.gitignore` as `I.sync` makes it
-# from the file it read. `ok.next` says that of a decision; every decision
-# `Up.next` makes is one. The sources are written after them, one write per
+# no file or goes on, and the last one, `Up.done`, writes `.gitignore` as
+# `I.sync` makes it from the file it read. `Asks.next` puts ez.toml first
+# when a pin moved, over the ledger the upgrade leaves, whose vendored hashes
+# `.gitignore` was synced with. `ok.next` says that of a decision, `ok.up` of
+# one before `Asks.next`; every decision `Up.next` makes is one. The sources are written after them, one write per
 # source whose text the moves change, and the lock last.
 
 # what one of the upgrade's own files may be: ez.toml over the ledger the
@@ -402,11 +403,39 @@ def ok.edits(es: List<&2, Up.Edit>, +vs: List<&2, String>, +model: M.Read, +ig: 
 def ok.next(+nx: Up.Next, +ig: String) -> Type:
   ok.edits(Up.next.edits(nx), Up.next.vends(nx), Up.next.model(nx), ig)
 
-# LAW: the files `Up.done` writes, with whether a pin moved and whether the
-# allowlist changed the file given as parameters
-law ok_done.arm:
+# whether the hashes committed are those of the ledger left, when a pin moved
+def ok.vends(moved: Bool, +vs: List<&2, String>, +model: M.Read) -> Type:
+  match moved:
+    case True{}:
+      {vs == I.vended(D1.ledger.deps(model)) : List<&2, String>}
+    case False{}:
+      Unit
+
+# what the upgrade decided, before ez.toml is put among its files
+def ok.up(+nx: Up.Next, +ig: String) -> Type:
+  ok.next(nx, ig) & ok.vends(Up.next.moved(nx), Up.next.vends(nx), Up.next.model(nx))
+
+# LAW: the one file `Up.done` writes, with whether the allowlist changed the
+# file given as a parameter
+law ok_gi:
+  for same: Bool
+  for +ds: List<&2, M.Dep>
+  for +model: M.Read
+  for +ig: String
+  ok.edits(Up.edit.if(same, ".gitignore", I.sync(ds, ig), []), I.vended(ds), model, ig)
+
+def ok_gi(same, ds, _model, ig):
+  match same:
+    case True{}:
+      Unit{}
+    case False{}:
+      (+ev => (L1.sync_allowlist_is_the_ledger(ds, ig, ev),
+        L1.sync_keeps_other_lines(ds, ig, ev)), Unit{})
+
+# LAW: the hashes `Up.done` commits, with whether a pin moved given as a
+# parameter
+law ok_moved:
   for moved: Bool
-  for b: Bool
   for +pn: String
   for +pe: String
   for +pb: String
@@ -415,28 +444,15 @@ law ok_done.arm:
   for +hbpv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for +ods: List<&2, M.Dep>
-  for +ots: List<&2, M.Cli>
-  for +ig: String
-  ok.edits(Up.edit.toml(moved, Rend.show(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}),
-      Up.edit.if(b, ".gitignore", I.sync(ds, ig), [])),
-    I.vended(ds),
-    Up.model.next(moved, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods,
-      ots}),
-    ig)
+  for +old: M.Manifest
+  ok.vends(moved, I.vended(ds), Up.model.next(moved, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}, old))
 
-def ok_done.arm(moved, b, _pn, _pe, _pb, _hb, _hbpa, _hbpv, ds, _ts, _ods, _ots, ig):
-  match moved b:
-    case True{} True{}:
-      ({==}, Unit{})
-    case True{} False{}:
-      ({==}, (+ev => (L1.sync_allowlist_is_the_ledger(ds, ig, ev),
-        L1.sync_keeps_other_lines(ds, ig, ev)), Unit{}))
-    case False{} True{}:
+def ok_moved(moved, _pn, _pe, _pb, _hb, _hbpa, _hbpv, _ds, _ts, _old):
+  match moved:
+    case True{}:
+      {==}
+    case False{}:
       Unit{}
-    case False{} False{}:
-      (+ev => (L1.sync_allowlist_is_the_ledger(ds, ig, ev),
-        L1.sync_keeps_other_lines(ds, ig, ev)), Unit{})
 
 law ok_done:
   for +pn: String
@@ -451,15 +467,17 @@ law ok_done:
   for tt: Up.Tools
   for +ig: String
   for fs: List<&2, Up.Found>
-  ok.next(Up.done(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt, ig, fs), ig)
+  ok.up(Up.done(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt, ig, fs), ig)
 
 def ok_done(pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt, ig, _fs):
   match dd:
-    case Up.Deps{+ds, ss, es, dm, dsy, dtr, das, dbad}:
+    case Up.Deps{+ds, ss, es, +dm, dsy, dtr, das, dbad}:
       match tt:
-        case Up.Tools{+ts, tm, tsy, tas, tbad}:
-          ok_done.arm(Bool.or(dm, tm), String.eq(I.sync(ds, ig), ig), pn, pe, pb, hb, hbpa, hbpv,
-            ds, ts, ods, ots, ig)
+        case Up.Tools{+ts, +tm, tsy, tas, tbad}:
+          (ok_gi(String.eq(I.sync(ds, ig), ig), ds, Up.model.next(Bool.or(dm, tm),
+              M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}), ig),
+            ok_moved(Bool.or(dm, tm), pn, pe, pb, hb, hbpa, hbpv, ds, ts,
+              M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}))
 
 law ok_srcs:
   for srcs: Up.Srcs
@@ -474,16 +492,16 @@ law ok_srcs:
   for dd: Up.Deps
   for tt: Up.Tools
   for +ig: String
-  ok.next(Up.got.srcs(srcs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt, ig), ig)
+  ok.up(Up.got.srcs(srcs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt, ig), ig)
 
 def ok_srcs(srcs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt, ig):
   match srcs:
     case Up.Srcs{fs}:
       ok_done(pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt, ig, fs)
     case Up.SrcsWait{_ask}:
-      Unit{}
+      (Unit{}, Unit{})
     case Up.SrcsNo{_why}:
-      Unit{}
+      (Unit{}, Unit{})
 
 law ok_ignore:
   for said: Up.Said
@@ -500,20 +518,20 @@ law ok_ignore:
   for +tt: Up.Tools
   for +rs: List<&2, Up.Reply>
   for es: {Up.text.said(rs, Up.Ignore{}) == said : Up.Said}
-  ok.next(Up.got.ignore(said, srcs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt),
+  ok.up(Up.got.ignore(said, srcs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt),
     D2.ignore.said(Up.text.said(rs, Up.Ignore{})))
 
 def ok_ignore(said, srcs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt, rs, es):
   match said:
     case Up.Said{+x}:
       %Equal.sym(Up.Said, Up.text.said(rs, Up.Ignore{}), Up.Said{x}, es)
-        : ok.next(Up.got.srcs(srcs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt, x),
+        : ok.up(Up.got.srcs(srcs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt, x),
           D2.ignore.said(_))
       ok_srcs(srcs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt, x)
     case Up.Unsaid{_why}:
-      Unit{}
+      (Unit{}, Unit{})
     case Up.Unasked{_ask}:
-      Unit{}
+      (Unit{}, Unit{})
 
 law ok_asks:
   for asks: List<&2, Up.Ask>
@@ -528,7 +546,7 @@ law ok_asks:
   for +ots: List<&2, M.Cli>
   for +dd: Up.Deps
   for +tt: Up.Tools
-  ok.next(Up.pins.asks(asks, rs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt),
+  ok.up(Up.pins.asks(asks, rs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt),
     D2.ignore.said(Up.text.said(rs, Up.Ignore{})))
 
 def ok_asks(asks, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt):
@@ -538,7 +556,7 @@ def ok_asks(asks, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt):
         Up.ask.srcs(List.is_empty(&2, U.Swap, Up.deps.edits(dd)), rs),
         pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt, rs, {==})
     case _h <> _t:
-      Unit{}
+      (Unit{}, Unit{})
 
 law ok_bad:
   for clean: Bool
@@ -555,7 +573,7 @@ law ok_bad:
   for +ots: List<&2, M.Cli>
   for +dd: Up.Deps
   for +tt: Up.Tools
-  ok.next(Up.pins.bad(clean, bad, asks, rs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt),
+  ok.up(Up.pins.bad(clean, bad, asks, rs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, dd, tt),
     D2.ignore.said(Up.text.said(rs, Up.Ignore{})))
 
 def ok_bad(clean, _bad, asks, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt):
@@ -563,7 +581,7 @@ def ok_bad(clean, _bad, asks, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt):
     case True{}:
       ok_asks(asks, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, dd, tt)
     case False{}:
-      Unit{}
+      (Unit{}, Unit{})
 
 law ok_pins:
   for dd: Up.Deps
@@ -577,7 +595,7 @@ law ok_pins:
   for +hbpv: String
   for +ods: List<&2, M.Dep>
   for +ots: List<&2, M.Cli>
-  ok.next(Up.pins(dd, tt, rs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}),
+  ok.up(Up.pins(dd, tt, rs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}),
     D2.ignore.said(Up.text.said(rs, Up.Ignore{})))
 
 def ok_pins(dd, tt, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots):
@@ -602,34 +620,67 @@ law ok_known:
   for +hbpv: String
   for +ods: List<&2, M.Dep>
   for +ots: List<&2, M.Cli>
-  ok.next(Up.known(ok, only, rs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}),
+  ok.up(Up.known(ok, only, rs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}),
     D2.ignore.said(Up.text.said(rs, Up.Ignore{})))
 
 def ok_known(ok, only, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots):
   match ok:
     case False{}:
-      Unit{}
+      (Unit{}, Unit{})
     case True{}:
       ok_pins(Up.deps.walk(rs, only, M.hub.or(hb), ods), Up.tools.walk(rs, only, ots), rs,
         pn, pe, pb, hb, hbpa, hbpv, ods, ots)
 
-# LAW: every decision `ez lock --upgrade` makes writes only ez.toml over the
-# ledger it renders and `.gitignore` as `I.sync` makes it
+# LAW: every decision `ez lock --upgrade` makes writes only `.gitignore`, as
+# `I.sync` makes it, before ez.toml is put among its files
 law ok_next:
   for +only: String
   for r: M.Read
   for +rs: List<&2, Up.Reply>
-  ok.next(Up.next(only, r, rs), D2.ignore.said(Up.text.said(rs, Up.Ignore{})))
+  ok.up(Up.next(only, r, rs), D2.ignore.said(Up.text.said(rs, Up.Ignore{})))
 
 def ok_next(only, r, rs):
   match r:
     case M.Bad{_why}:
-      Unit{}
+      (Unit{}, Unit{})
     case M.Good{m}:
       match m:
         case M.Manifest{+pn, +pe, +pb, +hb, +hbpa, +hbpv, +ods, +ots}:
           ok_known(Bool.or(U.known(only, ods), M.tool.known(only, ots)), only, rs,
             pn, pe, pb, hb, hbpa, hbpv, ods, ots)
+
+# LAW: ez.toml put among them, with whether a pin moved given as a parameter
+law ok_toml:
+  for moved: Bool
+  for text: Unit -> String
+  for +es: List<&2, Up.Edit>
+  for +vs: List<&2, String>
+  for +model: M.Read
+  for +ig: String
+  for he: ok.edits(es, vs, model, ig)
+  for hv: ok.vends(moved, vs, model)
+  ok.edits(Asks.edit.toml(moved, text, es), vs, model, ig)
+
+def ok_toml(moved, _text, _es, _vs, _model, _ig, he, hv):
+  match moved:
+    case True{}:
+      (hv, he)
+    case False{}:
+      he
+
+# LAW: so with ez.toml put among its files, a decision writes that over the
+# ledger it leaves, and `.gitignore`
+law ok_asks_next:
+  for +ledger: Maybe<&2, Book.Book>
+  for +nx: Up.Next
+  for +ig: String
+  for h: ok.up(nx, ig)
+  ok.next(Asks.next(ledger, nx), ig)
+
+def ok_asks_next(ledger, nx, ig, h):
+  (he, hv) = h
+  ok_toml(Up.next.moved(nx), _u => Asks.text.read(Asks.written(ledger), Up.next.model(nx)), Up.next.edits(nx),
+    Up.next.vends(nx), Up.next.model(nx), ig, he, hv)
 
 # LAW: and so does every decision `ez lock` makes on a World, plain or not
 law ok_world:
@@ -646,7 +697,8 @@ def ok_world(args, ledger, ups):
           %M8.plain_bare(ledger, ups) : ok.next(_, D2.ignore.said(Up.text.said(ups, Up.Ignore{})))
           Unit{}
         case True{}:
-          ok_next(only, W.parsed(ledger), ups)
+          ok_asks_next(ledger, Up.next(only, W.parsed(ledger), ups), D2.ignore.said(Up.text.said(ups, Up.Ignore{})),
+            ok_next(only, W.parsed(ledger), ups))
 
 # The sources. Each is written only when the moves change it.
 

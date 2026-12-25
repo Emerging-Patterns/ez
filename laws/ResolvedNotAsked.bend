@@ -28,7 +28,7 @@ def asks.name(as: List<&2, W.Ask>, +nv: String) -> Bool:
 # vocabulary.
 def names.table(world: W.World) -> List<&2, L.Name>:
   W.World{+args, +ledger, _listing, replies, +ups} = world
-  P.table(Up.next.read(W.next(args, ledger, ups)),
+  P.table(Up.next.model(W.next(args, ledger, ups)),
     P.scan(W.replies.of(W.next(args, ledger, ups), replies)))
 
 # LAW: the lock being rewritten, read, resolves every name it records that

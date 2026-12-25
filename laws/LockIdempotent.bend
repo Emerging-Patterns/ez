@@ -18,13 +18,14 @@
 # hold no newline, as laws/GitignoreAllowlistIsLedger.bend's text layer
 # requires. Each rests on the ez.toml the first run wrote reading back as the
 # model it rendered, which is laws/WrittenLedgerReadsBack.bend, and each takes
-# that as its premise `ReadsBack` (eztoml's round trip, trusted in
-# src/toml/toml.bend). The second run finds the lock the first wrote beside
-# that ez.toml, so an ask the first answered with an older lock's pin is
-# answered with the pin just written, which is the same one
+# that as its premise `ReadsBack` of the asks it wrote (eztoml's round trip,
+# trusted in src/toml/toml.bend). The second run finds the lock the first
+# wrote beside that ez.toml, so an ask the first answered with an older lock's
+# pin is answered with the pin just written, which is the same one
 # (laws/LockPinsReadBack.bend). That rests on each name being given one
 # section, as eztoml requires, which every law here takes as its premise
 # `GivenOnce`.
+#
 # The key step is that a pin at its own tip is kept: the second run asks
 # each selected pin the question the first asked, gets the tip it moved to,
 # and checks the tree out again, which agrees with the hash, narHash and
@@ -39,6 +40,7 @@ import ../src/check/str.bend as Str
 import ../src/lock/plan.bend as P
 import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
+import ../src/lock/asks.bend as Asks
 import ../src/add/world.bend as A
 import ./defs/LedgerReadsBackPremise.bend as D1
 import ./defs/LockInputs.bend as D2
@@ -128,12 +130,18 @@ law relock_lays_nothing:
 # laws/UpgradeOnlyNamedPackage.bend and laws/UpgradeTagFollows.bend are
 # stated over the same model.
 
+# the ledger whose text an upgrade that moved a pin writes to ez.toml: the
+# asks of the ledger it moved to (laws/WrittenLedgerIsAsks.bend). Law
+# vocabulary: ez never calls it.
+def asks.next(+world: W.World) -> M.Manifest:
+  Asks.ledger(Asks.written(W.ledger.of(world)), A.manifest.of(P.ledger.next(world)))
+
 # LAW: `ez lock --upgrade`, run again on the World it leaves, writes the same
 # bytes to ez.lock.toml, or, when it refused, refuses again and writes none
 law upgrade_idempotent:
   for +w: W.World
   for u: {W.args.upgrade(w) == True{} : Bool}
-  for rb: D1.ReadsBack()
+  for rb: D1.ReadsBack(asks.next(w))
   for on: D4.GivenOnce()
   {P.put(D3.after(w), "ez.lock.toml") == P.put(w, "ez.lock.toml") : P.Wrote}
 
@@ -142,7 +150,7 @@ law upgrade_idempotent:
 law reupgrade_moves_nothing:
   for +w: W.World
   for u: {W.args.upgrade(w) == True{} : Bool}
-  for rb: D1.ReadsBack()
+  for rb: D1.ReadsBack(asks.next(w))
   for on: D4.GivenOnce()
   {P.ledger.next(D3.after(w)) == P.ledger.next(w) : M.Read}
 
@@ -151,7 +159,7 @@ law upgrade_settles:
   for +w: W.World
   for u: {W.args.upgrade(w) == True{} : Bool}
   for +ok: {P.refuses(w) == False{} : Bool}
-  for rb: D1.ReadsBack()
+  for rb: D1.ReadsBack(asks.next(w))
   for on: D4.GivenOnce()
   {P.put(D3.after(w), "ez.toml") == P.Kept{} : P.Wrote}
 
@@ -161,7 +169,7 @@ law reupgrade_lays_nothing:
   for +w: W.World
   for u: {W.args.upgrade(w) == True{} : Bool}
   for +ok: {P.refuses(w) == False{} : Bool}
-  for rb: D1.ReadsBack()
+  for rb: D1.ReadsBack(asks.next(w))
   for on: D4.GivenOnce()
   {fresh.origins(D3.after(w)) == [] : List<&2, String>}
 
@@ -176,6 +184,6 @@ law reupgrade_writes_only_lock:
   for +ok: {P.refuses(w) == False{} : Bool}
   for ev: {Str.clear.all(I.vended(D2.ledger.deps(P.ledger.next(w))), '\n') == True{} : Bool}
   for ne: {String.eq("ez.lock.toml", p) == False{} : Bool}
-  for rb: D1.ReadsBack()
+  for rb: D1.ReadsBack(asks.next(w))
   for on: D4.GivenOnce()
   {P.put(D3.after(w), p) == P.Kept{} : P.Wrote}

@@ -110,7 +110,7 @@ def Laws.lock_exits_as_it_refuses(w):
       made_code(W.next(args, ledger, ups),
         P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies),
-        P.decide(W.Inputs{Up.next.read(W.next(args, ledger, ups)),
+        P.decide(W.Inputs{Up.next.model(W.next(args, ledger, ups)),
           Up.next.stop(W.next(args, ledger, ups)),
           W.listing.of(W.next(args, ledger, ups), listing),
           W.judged.of(W.next(args, ledger, ups), replies)}))

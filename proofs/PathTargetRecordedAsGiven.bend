@@ -145,7 +145,7 @@ def an.ups(us, here, nx, listing, replies):
     case []:
       an.pkgs(P.wants.of(here, nx, listing, replies), P.names.wants.of(nx, listing, replies), here,
         W.next.origins(nx), nx, listing, replies,
-        an.stop(String.is_empty(Up.next.stop(nx)), here, Up.next.read(nx),
+        an.stop(String.is_empty(Up.next.stop(nx)), here, Up.next.model(nx),
           W.listing.of(nx, listing), P.scan(W.replies.of(nx, replies))))
     case _h <> _t:
       {==}
@@ -282,7 +282,7 @@ def an.recs(led, listing, js):
 def Laws.lock_records_as_given(w):
   match w:
     case W.World{+args, +ledger, +listing, +replies, +ups}:
-      an.recs(Up.next.read(W.next(args, ledger, ups)),
+      an.recs(Up.next.model(W.next(args, ledger, ups)),
         W.listing.of(W.next(args, ledger, ups), listing),
         W.judged.of(W.next(args, ledger, ups), replies))
 

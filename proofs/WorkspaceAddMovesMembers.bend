@@ -9,12 +9,14 @@ import ../src/ledger/render.bend as Rend
 import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/add/moves.bend as Mvs
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
 import ../src/ws/spread.bend as Sp
 import ../laws/WorkspaceAddMovesMembers.bend as Laws
+import ./lemmas/AsksReadBack.bend as M9
 
 # ---------------------------------------------------------------------------
 # one entry
@@ -179,18 +181,6 @@ def Laws.repin_keeps_key(dir, own, dep):
 # ---------------------------------------------------------------------------
 # one ledger
 
-# LAW: a search asks each entry by its key
-law find_at:
-  for +own: M.Dep
-  for rest: M.Dep
-  for +key: String
-  {M.find.at(own, rest, key) == M.find.pick(String.eq(M.dep.name(own), key), own, rest) : M.Dep}
-
-def find_at(own, _rest, _key):
-  match own:
-    case M.Dep{_n, _h, _e, _s}:
-      {==}
-
 # LAW: no name part is the one of an entry that names nothing
 law part_blank:
   for part: String
@@ -245,13 +235,13 @@ def Laws.ledger_repins_each(dir, ds, dep, key):
         blank_stays(M.source.dep(dep), dep))
     case +hd <> +tl:
       %Equal.sym(M.Dep, M.find.at(hd, M.find(tl, key), key),
-        M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), find_at(hd, M.find(tl, key), key))
+        M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), M9.find_at(hd, M.find(tl, key), key))
         : {M.find.at(Sp.repin(dir, hd, dep), M.find(Sp.repins(dir, tl, dep), key), key) == Sp.repin(dir, _, dep)
           : M.Dep}
       %Equal.sym(M.Dep, M.find.at(Sp.repin(dir, hd, dep), M.find(Sp.repins(dir, tl, dep), key), key),
         M.find.pick(String.eq(M.dep.name(Sp.repin(dir, hd, dep)), key), Sp.repin(dir, hd, dep),
           M.find(Sp.repins(dir, tl, dep), key)),
-        find_at(Sp.repin(dir, hd, dep), M.find(Sp.repins(dir, tl, dep), key), key))
+        M9.find_at(Sp.repin(dir, hd, dep), M.find(Sp.repins(dir, tl, dep), key), key))
         : {_ == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), dep) : M.Dep}
       %Equal.sym(String, M.dep.name(Sp.repin(dir, hd, dep)), M.dep.name(hd), Laws.repin_keeps_key(dir, hd, dep))
         : {M.find.pick(String.eq(_, key), Sp.repin(dir, hd, dep), M.find(Sp.repins(dir, tl, dep), key))
@@ -269,16 +259,20 @@ def Laws.member_same_keeps_bytes(dir, book, dep, mm, rd, same):
   %Equal.sym(M.Read, Book.read(book), M.Good{mm}, rd)
     : {Sp.book.read(_, dir, book, dep, m => Rend.show(m)) == book : Book.Book}
   %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)), True{}, same)
-    : {Sp.book.put(_, book, Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep)))) == book : Book.Book}
+    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, dep)),
+      Sp.repin.ledger(dir, mm, dep))) == book : Book.Book}
   {==}
 
 def Laws.member_moved_rendered(dir, book, dep, mm, rd, moved):
   %Equal.sym(M.Read, Book.read(book), M.Good{mm}, rd)
     : {Sp.book.read(_, dir, book, dep, m => Rend.show(m))
-      == Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep))) : Book.Book}
+      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, dep)),
+      Sp.repin.ledger(dir, mm, dep)) : Book.Book}
   %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)), False{}, moved)
-    : {Sp.book.put(_, book, Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep))))
-      == Book.alone(Rend.show(Sp.repin.ledger(dir, mm, dep))) : Book.Book}
+    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, dep)),
+      Sp.repin.ledger(dir, mm, dep)))
+      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, dep)),
+      Sp.repin.ledger(dir, mm, dep)) : Book.Book}
   {==}
 
 # ---------------------------------------------------------------------------

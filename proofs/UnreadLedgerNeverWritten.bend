@@ -5,6 +5,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/lock/open.bend as Open
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
@@ -94,6 +95,6 @@ def Laws.add_refuses_unread(a, here, home, s, ignore, rs, hs, why, bad):
     ignore, rs, hs, why, bad)
 
 # The read is rewritten to the `Bad` the premise gives, which refuses.
-def Laws.remove_refuses_unread(name, _s, ignore, _why, bad):
-  %bad : {RP.refuses.plan(RP.plan.read(_, name, ignore)) == True{} : Bool}
+def Laws.remove_refuses_unread(name, s, ignore, _why, bad):
+  %bad : {RP.refuses.plan(RP.plan.read(_, Asks.written(Some{s}), name, ignore)) == True{} : Bool}
   {==}

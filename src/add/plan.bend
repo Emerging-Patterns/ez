@@ -21,14 +21,14 @@
 # does not hold is refused. The name is `Named.as`'s, refused when
 # `Named.why.as` objects.
 #
-# The plan of an add that succeeds, in order: the tree laid under
-# `$BEND_LIB`, or under `.ez/lib` when the entry it replaces is vendored;
-# ez.toml written with the dependency added (`Rend.add.keep`, which keeps
-# that vendor bit); `.gitignore` written when the allowlist `I.sync` derives
-# from the new ledger changes it; the old committed tree removed when a
-# vendored dependency's hash moved and nothing else names it; and the lines a
-# person is told. A refusal has no effect at all: nothing laid, nothing
-# written, no cache fill.
+# The plan of an add that succeeds, in order: the tree laid under `$BEND_LIB`,
+# or under `.ez/lib` when the entry it replaces is vendored; ez.toml written
+# with the dependency added (`Rend.add.keep`, which keeps that vendor bit),
+# every section as what was asked for (lock/asks.bend); `.gitignore` written
+# when the allowlist `I.sync` derives from the new ledger changes it; the old
+# committed tree removed when a vendored dependency's hash moved and nothing
+# else names it; and the lines a person is told. A refusal has no effect at
+# all: nothing laid, nothing written, no cache fill.
 #
 # A target bend reads as a hub package's `<name>@<version>` is planned by
 # add/hub.bend instead (`H.plan`). `command` is the plan `ez add` runs, which
@@ -44,6 +44,7 @@ import ./hub.bend as H
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
 import ../lock/up.bend as Up
+import ../lock/asks.bend as Asks
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../ledger/ignore.bend as I
@@ -406,6 +407,11 @@ def dep.of(+hash: String, +root: String, +world: A.World) -> M.Dep:
   M.Dep{name(world), hash, entry(world),
     M.Git{A.url(world), rev(world), tag(world), root, nar(world), False{}}}
 
+# the sections a person wrote, once the add is among them: ez.toml's, behind
+# one for the dependency added, with the entry the command line gave
+def asks(+world: A.World) -> List<&2, M.Dep>:
+  M.Dep{name(world), "", A.entry.arg(world), M.Hub{""}} <> Asks.written(A.ledger(world))
+
 # the ledger with the package added, once it is known to read back. A
 # ledger that could not be written so that it reads back, such as one whose
 # source or entry holds a quote, is refused (laws/WrittenLedgerReadsBack.bend).
@@ -574,7 +580,7 @@ def effects.of(
   +next = I.sync(left, A.ignore(world))
   P.Lay{place.of(M.source.vendor(M.source.dep(old))), hash,
     List.append(&2, W.Source, srcs(fs), [W.Source{"manifest", K.manifest_of(ss)}])} <>
-    (P.Write{A.toml(), Rend.show(Rend.add.keep(manifest, dep))} <>
+    (P.Write{A.toml(), Asks.show(asks(world), Rend.add.keep(manifest, dep))} <>
       ignore.put(String.eq(next, A.ignore(world)), next,
         P.drops.of(gone(old, hash, left), says(hash, at, world))))
 

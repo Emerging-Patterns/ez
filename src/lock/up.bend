@@ -21,7 +21,6 @@
 # hashes to the pin is `Drift` and refused.
 import Base
 import ./lock.bend as L
-import ./book.bend as Book
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../ledger/upgrade.bend as U
@@ -142,72 +141,72 @@ type Laid is Data:
 type Edit is Data:
   Edit{at: String, text: String}
 
-# what the upgrade decided. `model` is the ledger model the upgrade renders
-# into ez.toml, and ez.toml as it is when the upgrade refuses, still asks, or
-# moves nothing; the upgrade's decisions are stated over it. `read` is the
-# ledger the lock is made from: the one the upgrade writes, read back, or
-# ez.toml as it is when nothing moved.
+# what the upgrade decided. `model` is the ledger the upgrade leaves, with its
+# pins, which the lock is made from and ez.toml is written from
+# (lock/asks.bend): ez.toml as it reads when the upgrade refuses, still asks,
+# or moves nothing. The upgrade's decisions are stated over it. `moved` is
+# whether a pin moved, and so whether ez.toml is written (`Asks.next`).
 # `stop` is why the upgrade refuses, "" when it does not; a World with
 # questions still open refuses too, and names them in `asks`. The rest is what
 # the upgrade writes around the lock: the trees it checked out, the hashes
-# committed under `.ez/lib`, the lines a person is told, ez.toml and
-# `.gitignore` when they change, the project's sources, which it writes where
-# a moved hash is rewritten (`edit.sources`), the committed trees it removes,
-# and the hashes import lines stop naming, each with the hash that replaces
-# it, which the lock reads the committed sources through. The sources are
-# rewritten once, by the plan, and not on every round of questions.
+# committed under `.ez/lib`, the lines a person is told, `.gitignore` when it
+# changes, the project's sources, which it writes where a moved hash is
+# rewritten (`edit.sources`), the committed trees it removes, and the hashes
+# import lines stop naming, each with the hash that replaces it, which the
+# lock reads the committed sources through. The sources are rewritten once, by
+# the plan, and not on every round of questions.
 type Next is Data:
-  Next{model: M.Read, read: M.Read, stop: String, asks: List<&2, Ask>, trees: List<&2, Laid>,
+  Next{model: M.Read, moved: Bool, stop: String, asks: List<&2, Ask>, trees: List<&2, Laid>,
     vends: List<&2, String>, says: List<&2, String>, edits: List<&2, Edit>,
     found: List<&2, Found>, drops: List<&2, String>, swaps: List<&2, U.Swap>}
 
 def next.model(nx: Next) -> M.Read:
-  Next{model, _read, _stop, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
+  Next{model, _moved, _stop, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
   model
 
-def next.read(nx: Next) -> M.Read:
-  Next{_model, read, _stop, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
-  read
+def next.moved(nx: Next) -> Bool:
+  Next{_model, moved, _stop, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
+  moved
 
 def next.stop(nx: Next) -> String:
-  Next{_model, _read, stop, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
+  Next{_model, _moved, stop, _asks, _trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
   stop
 
 def next.asks(nx: Next) -> List<&2, Ask>:
-  Next{_model, _read, _stop, asks, _trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
+  Next{_model, _moved, _stop, asks, _trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
   asks
 
 def next.trees(nx: Next) -> List<&2, Laid>:
-  Next{_model, _read, _stop, _asks, trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
+  Next{_model, _moved, _stop, _asks, trees, _vends, _says, _edits, _found, _drops, _swaps} = nx
   trees
 
 def next.vends(nx: Next) -> List<&2, String>:
-  Next{_model, _read, _stop, _asks, _trees, vends, _says, _edits, _found, _drops, _swaps} = nx
+  Next{_model, _moved, _stop, _asks, _trees, vends, _says, _edits, _found, _drops, _swaps} = nx
   vends
 
 def next.says(nx: Next) -> List<&2, String>:
-  Next{_model, _read, _stop, _asks, _trees, _vends, says, _edits, _found, _drops, _swaps} = nx
+  Next{_model, _moved, _stop, _asks, _trees, _vends, says, _edits, _found, _drops, _swaps} = nx
   says
 
 def next.edits(nx: Next) -> List<&2, Edit>:
-  Next{_model, _read, _stop, _asks, _trees, _vends, _says, edits, _found, _drops, _swaps} = nx
+  Next{_model, _moved, _stop, _asks, _trees, _vends, _says, edits, _found, _drops, _swaps} = nx
   edits
 
 def next.found(nx: Next) -> List<&2, Found>:
-  Next{_model, _read, _stop, _asks, _trees, _vends, _says, _edits, found, _drops, _swaps} = nx
+  Next{_model, _moved, _stop, _asks, _trees, _vends, _says, _edits, found, _drops, _swaps} = nx
   found
 
 def next.drops(nx: Next) -> List<&2, String>:
-  Next{_model, _read, _stop, _asks, _trees, _vends, _says, _edits, _found, drops, _swaps} = nx
+  Next{_model, _moved, _stop, _asks, _trees, _vends, _says, _edits, _found, drops, _swaps} = nx
   drops
 
 def next.swaps(nx: Next) -> List<&2, U.Swap>:
-  Next{_model, _read, _stop, _asks, _trees, _vends, _says, _edits, _found, _drops, swaps} = nx
+  Next{_model, _moved, _stop, _asks, _trees, _vends, _says, _edits, _found, _drops, swaps} = nx
   swaps
 
 # a plain lock: ez.toml as it is, and nothing around it
 def plain(+read: M.Read) -> Next:
-  Next{read, read, "", [], [], [], [], [], [], [], []}
+  Next{read, False{}, "", [], [], [], [], [], [], [], []}
 
 # a refusal's reason, never empty. An empty reason is no refusal at all, so
 # an upgrade that stopped with one would otherwise go on to lock the ledger
@@ -219,7 +218,7 @@ def halt.why(+why: String) -> String:
 # an upgrade that refuses, or still asks: the lock is not made, and nothing is
 # written
 def stopped(+read: M.Read, +why: String, asks: List<&2, Ask>) -> Next:
-  Next{read, read, halt.why(why), asks, [], [], [], [], [], [], []}
+  Next{read, False{}, halt.why(why), asks, [], [], [], [], [], [], []}
 
 # ---------------------------------------------------------------------------
 # looking an answer up
@@ -1124,15 +1123,6 @@ def tools.walk(+rs: List<&2, Reply>, +only: String, ts: List<&2, M.Cli>) -> Tool
 # ---------------------------------------------------------------------------
 # what the upgrade writes around the lock
 
-# ez.toml, only when a pin moved, so an upgrade that changed nothing does not
-# reformat the file
-def edit.toml(moved: Bool, +text: String, rest: List<&2, Edit>) -> List<&2, Edit>:
-  match moved:
-    case True{}:
-      Edit{"ez.toml", text} <> rest
-    case False{}:
-      rest
-
 # a file, only when its text changes
 def edit.if(same: Bool, +at: String, +text: String, rest: List<&2, Edit>) -> List<&2, Edit>:
   match same:
@@ -1159,16 +1149,7 @@ def drops.of(ss: List<&2, U.Swap>) -> List<&2, String>:
     case U.Swap{old, _new} <> t:
       old <> drops.of(t)
 
-# the ledger the lock is made from: the one the upgrade writes, read back, or
-# ez.toml as it was when nothing moved
-def read.next(moved: Bool, +text: String, old: M.Manifest) -> M.Read:
-  match moved:
-    case True{}:
-      Book.read(Book.alone(text))
-    case False{}:
-      M.Good{old}
-
-# the ledger model the upgrade renders, or ez.toml's when nothing moved
+# the ledger the upgrade leaves, or ez.toml's when nothing moved
 def model.next(moved: Bool, next: M.Manifest, old: M.Manifest) -> M.Read:
   match moved:
     case True{}:
@@ -1199,13 +1180,12 @@ def done(
   Deps{+ds, swaps, +edits, dmoved, dsays, trees, _dasks, _dbad} = dd
   Tools{+ts, tmoved, tsays, _tasks, _tbad} = tt
   +moved = Bool.or(dmoved, tmoved)
-  +text = Rend.show(M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts})
   +allow = I.sync(ds, ignore)
   Next{model.next(moved, M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}, old),
-    read.next(moved, text, old), fit.why(moved, M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}), [],
+    moved, fit.why(moved, M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}), [],
     trees, I.vended(ds),
     List.append(&2, String, dsays, tsays),
-    edit.toml(moved, text, edit.if(String.eq(allow, ignore), ".gitignore", allow, [])),
+    edit.if(String.eq(allow, ignore), ".gitignore", allow, []),
     fs, drops.of(swaps), edits}
 
 # the question still open, when one is

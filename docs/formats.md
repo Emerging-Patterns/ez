@@ -9,12 +9,15 @@ holds the requirements cited here.
 
 | File | Written by | Holds |
 | :--- | :--- | :--- |
-| `ez.toml`, the ledger | a person, `ez init`, `ez add`, `ez remove`, `ez lock --upgrade` | the package, its direct dependencies and tools, each pinned to one source and hash |
-| `ez.lock.toml`, the lock | `ez lock`, and the commands that lock after editing the ledger | every package of the closure with its source and files, the names it resolved, the tools |
+| `ez.toml`, the ledger | a person, `ez init`, `ez add`, `ez remove`, `ez lock --upgrade` | the package, and what it asks for: its direct dependencies and tools, by version, tag or commit |
+| `ez.lock.toml`, the lock | `ez lock`, and the commands that lock after editing the ledger | what each of those asks resolved to, every package of the closure with its source and files, and the names it resolved |
 
-Plain `ez lock` never writes ez.toml and records every pin exactly as ez.toml
-has it (EZ-DOC-5). It resolves a section with no pin that the lock holds none
-for either, and writes that pin to the lock.
+This is how uv and cargo split the two: ez.toml says what was asked for, and the
+lock says what it resolved to. A tool that needs a dependency's hash or commit
+reads the lock.
+
+Plain `ez lock` never writes ez.toml and moves no pin (EZ-DOC-5). It resolves a
+section that neither file holds a pin for, and writes that pin to the lock.
 
 ## Hashes
 
@@ -61,24 +64,16 @@ name = "myapp"
 entry = "src/main.bend"
 
 [deps.sha256]
-hash = "0x3bdc0c9f5265bb49f7fc76b61f529f24"
 git = "https://github.com/noah-emp/bend-sha256"
 rev = "f6c04a400b83cb927ea76b939d9351ef426e370d"
-root = "."
-narHash = "sha256-Tu8uurWltf6TQd0mNO10BTQq5WYPKrLhOAa+GZRp/zY="
 entry = "package.bend"
 
 [deps.json]
-hash = "0x…"
 hub = "emerging-ezjson@1.2.0.0"
 
 [tools.bolt]
 git = "https://github.com/Emerging-Patterns/bolt"
-rev = "358c2da98df8d2d15c5ceaa3a56521212b9029ca"
 tag = "v1.17.0"
-root = "."
-narHash = "sha256-J+XYAGvL7FOs4NgRwGG8itNlYTIQBM7dNq/r5nrB1Z8="
-entry = "main.bend"
 ```
 
 ### `[package]`
@@ -111,28 +106,21 @@ lines never use it: they use the hash, or the `hub` name. The sections list
 the packages this project imports directly. The rest of the closure is the
 lock's job.
 
-Every section has:
+A section says what was asked for, and ez.lock.toml's `[deps.<name>]` says what
+it resolved to: the hash, the commit, the root, the NAR hash and the entry. A
+reader that needs one of those takes it from the lock's section of the same
+name, which answers the ask when it has the same `hub` name, or the same `git`
+and `tag`, and agrees with whatever else the section gives. When the lock has no
+answer, `ez lock` resolves the section and writes one.
 
-| Key | Meaning |
-| :--- | :--- |
-| `hash` | the package's `0x` hash. A workspace member has none |
-| `entry` | the file inside the package the hash was computed from |
-
-`hash`, `entry`, and a git section's `rev` (beside a `tag`), `root` and
-`narHash` may be left out when ez.lock.toml's `[deps.<name>]` holds them for
-the same ask: the same `hub` name, or the same `git` and `tag`, and whatever
-else the section does give. A reader of a section with no `hash` takes it from
-there. When the lock holds none, `ez lock` resolves the section and writes it.
-ez writes all of them today.
-
-The other keys say where the bytes come from. There are three kinds of
-source.
+There are three kinds of source.
 
 **Hub.** No `git` key and no `workspace` key.
 
 | Key | Meaning |
 | :--- | :--- |
 | `hub` | the `<name>@<version>` the dependency was added by, when it was added by name. It is the name the project's import lines use. Not a bare name. |
+| `hash`, `entry` | the package's `0x` hash and entry, written only when there is no `hub` name to ask for it by |
 
 **Git.** A `git` key. For a package the hub never published, or one pinned
 to a commit.
@@ -140,28 +128,36 @@ to a commit.
 | Key | Meaning |
 | :--- | :--- |
 | `git` | the repository URL, or a local path as it was given |
-| `rev` | the full commit |
 | `tag` | the tag that was asked for, which `ez lock --upgrade` re-resolves; absent for a commit pin |
-| `root` | the directory inside the checkout the package's paths are written from; `.` when absent |
-| `narHash` | the checkout's narHash, which nix fetches it by |
+| `rev` | the full commit, when there is no `tag` |
+| `entry` | the file the package starts from, when a person chose one, on `ez add`'s command line or here; without it, the package's own |
 | `vendor` | `true` when the package is committed under `.ez/lib` (EZ-VEN-1) |
 
 **Workspace member.** `workspace = true`, and no `hash` and no other source
 key. The section's name is the member's `[package] name`, and its package
 is the member's committed tree.
 
+**A section that holds its own pin.** An older ez wrote every key of the pin
+into ez.toml: `hash`, `entry`, and a git section's `rev`, `root` and
+`narHash`. A section with a `hash` still reads as its own pin, whatever the lock
+says (`laws/OldLedgerReadsAlone.bend`). The next `ez add`, `ez remove` or
+upgrade that moves a pin writes the whole file as asks, dropping what the lock
+holds. It keeps a git section's `entry`, since the file does not say who chose
+it.
+
 ### `[tools.<name>]`
 
 A pinned CLI. It is not a package: it has no `hash`, is not imported and is
-not put on `BEND_LIB` (EZ-LED-5). It takes the git keys above, plus:
+not put on `BEND_LIB` (EZ-LED-5). It takes `git`, and `tag` or `rev`, as a git
+dependency does, plus:
 
 | Key | Meaning |
 | :--- | :--- |
 | `entry` | the file to build, when the tool's own ledger should not decide |
 | `bin` | the binary file to build, likewise |
 
-A tool may name only `git` and a `tag` or `rev`; `ez lock` resolves the rest
-into the lock. One that names only `git` is filled by `ez lock --upgrade`.
+`ez lock` resolves the commit and the NAR hash into the lock. A tool that names
+only `git` is filled by `ez lock --upgrade`.
 
 ## ez.lock.toml
 
@@ -231,7 +227,10 @@ One per package of the closure, direct or not, keyed by its `0x` hash.
 | `git` | `url`, `rev`, `entry`, `root`, `narHash`, and `tag` when one was asked for |
 | `member` | `path`, the member's directory from the workspace root, and `entry` |
 
-The git keys mean what they mean in ez.toml; `url` is the ledger's `git`.
+`url` is the ledger's `git`, and `tag` the ledger's. `rev` is the full commit,
+`root` the directory inside the checkout the package's paths are written from
+(`.` for the top), and `narHash` the checkout's narHash, which nix fetches it
+by.
 
 ### `[packages."<hash>".files]`
 
@@ -248,9 +247,10 @@ one as `BEND_LIB/names/<name>@<version>`, holding the hash and a newline
 
 ### `[deps.<name>]`
 
-What the ledger's `[deps.<name>]` resolved to: its `hash`, its `entry`, and
-its `hub` name or its `git`, `rev`, `tag`, `root` and `narHash`. Every
-dependency of the ledger has one, whether or not a file imports it yet
+What the ledger's `[deps.<name>]` resolved to: its `hash`, its `entry`, and its
+`hub` name or its `git`, `rev`, `tag`, `root` and `narHash`. This is where a
+dependency's hash and commit are recorded, and ez.toml does not repeat them.
+Every dependency of the ledger has one, whether or not a file imports it yet
 (`laws/LockRecordsItsPins.bend`). A workspace member has none, since its
 package is the committed tree, and `vendor` is not repeated here. In a
 workspace these are the dependencies of every member, a relative `git` path
@@ -261,16 +261,18 @@ date. One `ez lock` adds them and changes nothing else.
 
 ### `[tools.<name>]`
 
-The ledger's `[tools.<name>]` pin, with the same keys, filled in.
+The ledger's `[tools.<name>]` pin, filled in: its `git`, `tag`, `entry` and
+`bin`, with the `rev`, `root` and `narHash` it resolved to.
 
 ## Rewriting these files
 
 A tool that writes ez.toml keeps:
 
-- **Every source key of every section.** A git dependency is fetched by
-  `git` and `rev`, laid out from `root`, and fetched by nix by `narHash`.
+- **Every key of every section it finds.** A section may still hold its own
+  pin, and dropping one key of it changes what it asks for.
 - **`tag`.** `ez lock --upgrade` re-resolves it. A dependency with no `tag`
-  is a commit pin.
+  is a commit pin, and its `rev` is what it asks for.
+- **`entry`.** It is there because a person chose the file.
 - **`vendor`.** The `.gitignore` allowlist is made from it.
 - **`hub` as `<name>@<version>`.**
 - **`[deps]` as direct dependencies only.**

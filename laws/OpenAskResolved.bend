@@ -218,7 +218,7 @@ law resolved_leaves_none_open:
   for +book: Book.Book
   for +rs: List<&2, Up.Reply>
   for go: {String.is_empty(Up.next.stop(Open.next(book, rs))) == True{} : Bool}
-  {Open.closed(Up.next.read(Open.next(book, rs))) == True{} : Bool}
+  {Open.closed(Up.next.model(Open.next(book, rs))) == True{} : Bool}
 
 # LAW: in it, a dependency whose ask was open reads with what it was resolved
 # to
@@ -233,7 +233,7 @@ law resolved_dep_reads:
   for +go: {String.is_empty(Up.next.stop(Open.next(book, rs))) == True{} : Bool}
   for +got: {Open.dep.one(Book.dir(book), M.hub_of(Book.asked(book)), M.dep(Book.asked(book), name), rs)
     == Open.Got{rec, says, trees} : Open.Res}
-  {M.dep(Up.next.read(Open.next(book, rs)), name) == Book.dep.join(M.dep(Book.asked(book), name), rec) : M.Dep}
+  {M.dep(Up.next.model(Open.next(book, rs)), name) == Book.dep.join(M.dep(Book.asked(book), name), rec) : M.Dep}
 
 # LAW: and every other dependency as it did
 law other_deps_stay:
@@ -243,7 +243,7 @@ law other_deps_stay:
   for +once: {D1.once(M.parse(Book.text(book))) == True{} : Bool}
   for +go: {String.is_empty(Up.next.stop(Open.next(book, rs))) == True{} : Bool}
   for +whole: {Book.dep.whole(M.dep(Book.asked(book), name)) == True{} : Bool}
-  {M.dep(Up.next.read(Open.next(book, rs)), name) == M.dep(Book.asked(book), name) : M.Dep}
+  {M.dep(Up.next.model(Open.next(book, rs)), name) == M.dep(Book.asked(book), name) : M.Dep}
 
 # a tool with its source joined with the pin its ask was resolved to
 def tool.with(tool: M.Cli, pin: M.Source) -> M.Cli:
@@ -261,7 +261,7 @@ law resolved_tool_reads:
   for +go: {String.is_empty(Up.next.stop(Open.next(book, rs))) == True{} : Bool}
   for +got: {Open.tool.one(Book.dir(book), M.tool.find(M.tools_of(Book.asked(book)), name), rs)
     == Open.Filled{pin, says} : Open.Fill}
-  {M.tool.find(M.tools_of(Up.next.read(Open.next(book, rs))), name)
+  {M.tool.find(M.tools_of(Up.next.model(Open.next(book, rs))), name)
     == tool.with(M.tool.find(M.tools_of(Book.asked(book)), name), pin) : M.Cli}
 
 # LAW: and every other tool as it did
@@ -272,5 +272,5 @@ law other_tools_stay:
   for +once: {D1.once(M.parse(Book.text(book))) == True{} : Bool}
   for +go: {String.is_empty(Up.next.stop(Open.next(book, rs))) == True{} : Bool}
   for +shut: {Open.tool.open(M.tool.source(M.tool.find(M.tools_of(Book.asked(book)), name))) == False{} : Bool}
-  {M.tool.find(M.tools_of(Up.next.read(Open.next(book, rs))), name)
+  {M.tool.find(M.tools_of(Up.next.model(Open.next(book, rs))), name)
     == M.tool.find(M.tools_of(Book.asked(book)), name) : M.Cli}
