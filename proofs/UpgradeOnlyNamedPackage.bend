@@ -131,14 +131,16 @@ def frame_read(n, m, r, rs, ne, d):
             M2.find_walk(rs, n, M.hub.or(hb), ods, m,
               unchosen_holds(n, m, M.source.dep(M.find(ods, m)), ne, d)))
 
-def Laws.upgrade_one_frames_deps(w, n, m, e, ne, d):
+def Laws.upgrade_one_frames_deps(w, up, n, m, e, ne, d):
   match w:
     case W.World{args, +ledger, listing, replies, ups}:
       match args:
-        case W.Args{up, +only, +here}:
-          match up:
+        case W.Args{on, +only, +here}:
+          match on:
             case False{}:
-              {==}
+              Eq.bit.absurd(&2,
+                  {M.dep(P.ledger.next(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}), m)
+                == M.dep(W.parsed(ledger), m) : M.Dep}, up)
             case True{}:
               es = Equal.sym(String, only, n, e)
               %es : {M.dep(Up.next.model(Up.next(_, W.parsed(ledger), ups)), m)
@@ -293,14 +295,16 @@ def tframe_read(n, m, r, rs, ne, d):
           M2.next_kept(M.Cli, x => Laws.tool.at(x, m), n, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots,
             tfind_walk(rs, n, ots, m, unchosen(n, m, ne, d)))
 
-def Laws.upgrade_one_frames_tools(w, n, m, e, ne, d):
+def Laws.upgrade_one_frames_tools(w, up, n, m, e, ne, d):
   match w:
     case W.World{args, +ledger, listing, replies, ups}:
       match args:
-        case W.Args{up, +only, +here}:
-          match up:
+        case W.Args{on, +only, +here}:
+          match on:
             case False{}:
-              {==}
+              Eq.bit.absurd(&2,
+                  {Laws.tool.at(P.ledger.next(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}), m)
+                == Laws.tool.at(W.parsed(ledger), m) : M.Cli}, up)
             case True{}:
               es = Equal.sym(String, only, n, e)
               %es : {Laws.tool.at(Up.next.model(Up.next(_, W.parsed(ledger), ups)), m)

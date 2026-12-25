@@ -887,7 +887,7 @@ def settled_again(dir, name, entry, bin, hub, pubas, pubver, ds, ts, rds, rts, m
       Eq.bit.absurd(&2, {Book.pinned("", M.Good{M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}},
           D2.pins.back(M.Good{mm})) == M.Good{mm} : M.Read},
         Equal.cong(M.Read, Bool, r => is_good(r), M.Bad{Book.open(Book.deps.fill(dir, ds, rds))
-          ++ " has no hash, and ez.lock.toml holds none for what it asks"}, M.Good{mm}, good))
+          ++ " has no hash, and ez.lock.toml holds none for what it asks; run `ez lock`"}, M.Good{mm}, good))
     case True{}:
       +fd = Book.deps.fill(dir, ds, rds)
       +ft = Book.tools.fill(dir, ts, rts)

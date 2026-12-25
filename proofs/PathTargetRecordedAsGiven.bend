@@ -316,27 +316,33 @@ def kp.turls.of(_nx, _old, _ig, _R, k):
   (_d, t) = u
   t
 
-def Laws.upgrade_records_as_given(w):
+def Laws.upgrade_records_as_given(w, up):
   match w:
-    case W.World{args, +ledger, _listing, _replies, +ups}:
+    case W.World{args, +ledger, listing, replies, +ups}:
       match args:
-        case W.Args{up, +only, _here}:
-          match up:
+        case W.Args{on, +only, here}:
+          match on:
             case False{}:
-              {==}
+              Eq.bit.absurd(&2,
+                  {Laws.dep.urls(D1.ledger.deps(P.ledger.next(W.World{W.Args{False{}, only, here}, ledger, listing,
+                      replies, ups})))
+                == Laws.dep.urls(D1.ledger.deps(W.parsed(ledger))) : List<&2, String>}, up)
             case True{}:
               kp.durls.of(Up.next(only, W.parsed(ledger), ups), W.parsed(ledger),
                 D2.ignore.said(Up.text.said(ups, Up.Ignore{})), [],
                 M4.kp_next(only, W.parsed(ledger), ups, []))
 
-def Laws.upgrade_records_tools_as_given(w):
+def Laws.upgrade_records_tools_as_given(w, up):
   match w:
-    case W.World{args, +ledger, _listing, _replies, +ups}:
+    case W.World{args, +ledger, listing, replies, +ups}:
       match args:
-        case W.Args{up, +only, _here}:
-          match up:
+        case W.Args{on, +only, here}:
+          match on:
             case False{}:
-              {==}
+              Eq.bit.absurd(&2,
+                  {Laws.tool.urls(Laws.ledger.tools(P.ledger.next(W.World{W.Args{False{}, only, here}, ledger, listing,
+                      replies, ups})))
+                == Laws.tool.urls(Laws.ledger.tools(W.parsed(ledger))) : List<&2, String>}, up)
             case True{}:
               kp.turls.of(Up.next(only, W.parsed(ledger), ups), W.parsed(ledger),
                 D2.ignore.said(Up.text.said(ups, Up.Ignore{})), [],

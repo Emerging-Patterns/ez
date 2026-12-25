@@ -4,6 +4,7 @@ import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
 import ../src/pkg/pkg.bend as K
 import ../src/pkg/path.bend as Path
+import ../src/pkg/entry.bend as Ent
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/pub/blurb.bend as B
@@ -164,7 +165,7 @@ law hv_unfit:
 def hv_unfit(v, w, bad):
   match v:
     case H.Go{+h, +fs, +ss}:
-      hfit_loses(Bool.or(String.is_empty(H.asked(w)), H.holds(fs, Path.norm(H.asked(w)))),
+      hfit_loses(Bool.or(String.is_empty(H.asked(w)), Ent.holds(fs, Path.norm(H.asked(w)))),
         Rend.renderable(Rend.add.keep(A.manifest.of(A.read(w)), H.dep.of(h, fs, w))),
         H.asked(w), w,
         H.effects.of(H.dep.of(h, fs, w), h, W.laid(fs, ss), A.manifest.of(A.read(w)), w), bad)
@@ -225,7 +226,7 @@ def Laws.add_named_reads_back(w, m, good, ok, text, put, rb):
     Equal.cong(M.Manifest, Bool, x => Rend.renderable(Rend.add.keep(x, H.added(w))),
       m, A.manifest.of(A.read(w)),
       Equal.sym(M.Manifest, A.manifest.of(A.read(w)), m, M1.good_m(w, m, good))),
-    hentry_fit(Bool.or(String.is_empty(H.asked(w)), H.holds(H.files(w), Path.norm(H.asked(w)))),
+    hentry_fit(Bool.or(String.is_empty(H.asked(w)), Ent.holds(H.files(w), Path.norm(H.asked(w)))),
       Rend.renderable(Rend.add.keep(A.manifest.of(A.read(w)), H.added(w))), H.asked(w), w,
       Equal.cong(P.Outcome, Bool, o => M2.win(o), M2.hout(w), P.Success{}, hwon(w, ok))))
   +p = Equal.trans(P.Wrote, P.Put{Rend.show(Rend.add.keep(m, H.added(w)))},

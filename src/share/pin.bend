@@ -1,14 +1,15 @@
 # share/pin: a plain `ez lock` refuses a `[tools.*]` pin it would have to fill.
-# It copies every pin as the ledger has it and never asks a remote, so a pin
-# with no commit or no NAR hash stops it, naming the upgrade that fills the
-# pin. Filling and moving a pin is `ez lock --upgrade`'s, in lock/up.bend.
+# It copies every pin as the ledger it is made from has it. A tool's tag or
+# commit was resolved by then (lock/open.bend), so what is left with no commit
+# or no NAR hash is a tool that asks for neither, and it stops the lock, naming
+# the upgrade that picks one. Moving a pin is `ez lock --upgrade`'s, in
+# lock/up.bend.
 import Base
 import ../ledger/manifest.bend as M
 
 # why a plain lock cannot copy a git pin as it stands, or "" when it can. The
-# lock copies `rev` and `narHash` out of the ledger and never asks a remote
-# for them, so a pin missing either is refused rather than filled, and the
-# upgrade that fills it is named.
+# lock copies `rev` and `narHash` out of the ledger, so a pin missing either is
+# refused rather than filled, and the upgrade that fills it is named.
 def gap.git(no_rev: Bool, no_nar: Bool, +name: String) -> String:
   match no_rev:
     case True{}:

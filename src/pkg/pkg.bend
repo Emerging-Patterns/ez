@@ -1642,3 +1642,27 @@ def pkg.files(package: Pkg) -> List<&2, Item>:
 def file.sum(item: Item) -> String:
   Item{_at, sum} = item
   sum
+
+# the text of the file at the path, or the search gone on past it
+def text.at.hit(hit: Bool, ft: String, rest: Unit -> String) -> String:
+  match hit:
+    case True{}:
+      ft
+    case False{}:
+      rest(Unit{})
+
+# a file's text in a walk's files, "" when it holds none at that path
+def text.at(fs: List<&2, Source>, +at: String) -> String:
+  match fs:
+    case []:
+      ""
+    case Source{+fa, ft} <> tl:
+      text.at.hit(String.eq(fa, at), ft, _u => text.at(tl, at))
+
+# the texts of a walk's files, in its manifest's order
+def texts(sums: List<&2, Item>, +fs: List<&2, Source>) -> List<&2, String>:
+  match sums:
+    case []:
+      []
+    case Item{at, _sum} <> tl:
+      text.at(fs, at) <> texts(tl, fs)

@@ -259,7 +259,7 @@ ez: no .bend file git lists imports 0x… yet, so ez.lock.toml does not hold it.
 
 When the lock refuses, the add refuses too and writes nothing, so ez.toml and
 ez.lock.toml always agree. It refuses where `ez lock` would: outside a git
-repository, for a `[tools.*]` pin with no `rev` or `narHash`, and when a listed
+repository, for a `[tools.*]` pin with no `rev` or `tag`, and when a listed
 file imports a hash the new ledger does not name.
 
 ### Moving a dependency to another version
@@ -314,6 +314,26 @@ it, writing nothing: drop the import first.
 function of the ledger and the committed tree, so someone who has just cloned
 your repo can run `ez lock` and get your lock back to the byte, without
 re-running `ez add` (EZ-DOC-3).
+
+A dependency may be declared by hand with only what it asks for. `ez lock`
+finds the rest and writes it to the lock, and ez.toml stays as you wrote it:
+
+```toml
+[deps.snap]
+hub = "snap@1.6.0.0"
+
+[deps.ezjson]
+git = "https://github.com/Emerging-Patterns/ezjson"
+tag = "v1.5.0"
+```
+
+Only a section with no pin is looked up, and only when the lock has none for
+it. Changing `tag` there and running `ez lock` again moves that dependency and
+no other. A git section needs a `tag` or a `rev`. It may also give `entry`, the
+file to use; without one it is the package's own. Import lines name a git
+package by its hash, which is in the lock's `[deps.<name>]`. When a file
+already imports the old hash the lock refuses: put the old tag back and use
+`ez add`, which moves the import lines too.
 
 ez writes ez.toml and ez.lock.toml through [eztoml](https://github.com/Emerging-Patterns/eztoml)'s
 renderer, which writes the table each dotted header implies and no blank
@@ -384,15 +404,16 @@ moving a pin.
 
 A `[deps.*]` or `[tools.*]` section may leave out what the lock holds for it:
 the hash, the commit a tag names, the root, the NAR hash and a dependency's
-entry. Every command reads the two files together. If you edit the version, tag or repo of
-such a section, the lock no longer answers it, and the command stops and names
-it; move a dependency with `ez add` instead. `ez add` and
-`ez lock --upgrade` still write every key.
+entry. Every command reads the two files together. If you edit the version,
+tag or repo of such a section, the lock no longer answers it. `ez lock`
+resolves it again, and every other command stops, names it and says to run
+`ez lock`. `ez add` and `ez lock --upgrade` still write every key.
 
 Tool pins: `ez lock` records each `[tools.*]` pin in `ez.lock.toml`
-(`[tools.bolt]`, say), copying `rev` and `narHash` from the ledger. A pin
-missing either stops `ez lock` with exit 1 and names the command that fills
-it, `ez lock --upgrade --package bolt`.
+(`[tools.bolt]`, say), with the `rev` and `narHash` of the ledger's pin, or the
+ones its `tag` or `rev` resolves to. A section with neither stops `ez lock`
+with exit 1 and names the command that fills it, `ez lock --upgrade --package
+bolt`.
 
 ## Upgrade
 

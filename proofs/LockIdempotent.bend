@@ -25,6 +25,8 @@ import ./LockPinsReadBack.bend as PLockPinsReadBack
 import ./lemmas/AllowlistLines.bend as M1
 import ./lemmas/LockPlannerFacts.bend as M2
 import ./lemmas/PlanEffectFacts.bend as M3
+import ./lemmas/PlainLockShape.bend as M4
+import ./lemmas/PlainLockRelocks.bend as M5
 
 # Idempotence. A clone that passed weighed to the narHash the ledger records,
 # so the same bytes read from BEND_LIB, which are judged as a clone weighed to
@@ -230,6 +232,106 @@ def after_reads(nx, ledger, listing, replies, on, er, ok):
   relocked_same(D3.ledger.left(Up.next.edits(nx), ledger), Up.next.read(nx), Up.next.stop(nx),
     W.listing.of(nx, listing), W.judged.of(nx, replies), on, er, ok)
 
+# LAW: a string that is empty is ""
+law empty_nil:
+  for s: String
+  for e: {String.is_empty(s) == True{} : Bool}
+  {s == "" : String}
+
+def empty_nil(s, e):
+  match s:
+    case SNil{}:
+      {==}
+    case SCon{h, t}:
+      Eq.bit.absurd(&2, {SCon{h, t} == "" : String}, e)
+
+# LAW: judging a list of answers is judging each part
+law judge_append:
+  for +orgs: List<&2, L.Origin>
+  for +hub: String
+  for xs: List<&2, W.Reply>
+  for +ys: List<&2, W.Reply>
+  {W.judge(orgs, hub, List.append(&2, W.Reply, xs, ys))
+    == List.append(&2, W.Judged, W.judge(orgs, hub, xs), W.judge(orgs, hub, ys)) : List<&2, W.Judged>}
+
+def judge_append(orgs, hub, xs, ys):
+  match xs:
+    case []:
+      {==}
+    case W.Reply{+ask, +a} <> t:
+      Equal.cong(List<&2, W.Judged>, List<&2, W.Judged>,
+        js => W.Judged{W.ask.hash(ask), W.accept(orgs, hub, W.ask.hash(ask), a)} <> js,
+        W.judge(orgs, hub, List.append(&2, W.Reply, t, ys)),
+        List.append(&2, W.Judged, W.judge(orgs, hub, t), W.judge(orgs, hub, ys)),
+        judge_append(orgs, hub, t, ys))
+
+# LAW: the target's inputs, with every tree read from BEND_LIB, are the first
+# run's
+law after_inputs.rest:
+  for +nx1: Up.Next
+  for +listing: W.Listing
+  for +replies: List<&2, W.Reply>
+  for es: {Up.next.stop(nx1) == "" : String}
+  {W.Inputs{Up.next.read(nx1), "", W.listing.of(nx1, listing),
+    W.judge(W.next.origins(nx1), W.next.hub(nx1),
+      D3.after.all(W.next.origins(nx1), W.next.hub(nx1), W.replies.of(nx1, replies)))}
+    == W.inputs.of(nx1, listing, replies) : W.Inputs}
+
+def after_inputs.rest(nx1, listing, replies, es):
+  +o = W.next.origins(nx1)
+  +h = W.next.hub(nx1)
+  +laid = W.laid.replies(Up.next.trees(nx1), o, h)
+  Equal.trans(W.Inputs,
+    W.Inputs{Up.next.read(nx1), "", W.listing.of(nx1, listing),
+      W.judge(o, h, D3.after.all(o, h, List.append(&2, W.Reply, laid, replies)))},
+    W.Inputs{Up.next.read(nx1), "", W.listing.of(nx1, listing),
+      List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies))},
+    W.inputs.of(nx1, listing, replies),
+    Equal.cong(List<&2, W.Judged>, W.Inputs,
+      js => W.Inputs{Up.next.read(nx1), "", W.listing.of(nx1, listing), js},
+      W.judge(o, h, D3.after.all(o, h, List.append(&2, W.Reply, laid, replies))),
+      List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies)),
+      Equal.trans(List<&2, W.Judged>,
+        W.judge(o, h, D3.after.all(o, h, List.append(&2, W.Reply, laid, replies))),
+        W.judge(o, h, List.append(&2, W.Reply, laid, replies)),
+        List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies)),
+        after_judged(o, h, List.append(&2, W.Reply, laid, replies)),
+        judge_append(o, h, laid, replies))),
+    Equal.cong(String, W.Inputs,
+      s => W.Inputs{Up.next.read(nx1), s, W.listing.of(nx1, listing),
+        List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies))},
+      "", Up.next.stop(nx1), Equal.sym(String, Up.next.stop(nx1), "", es)))
+
+# LAW: the ledger a plain lock that succeeded leaves is one the next is made
+# from as it reads
+law plain_after:
+  for +ledger: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for +replies: List<&2, W.Reply>
+  for +ups: List<&2, Up.Reply>
+  for on: D4.GivenOnce()
+  for ok: {P.refuses.doc(P.decide(W.inputs.of(W.next.plain(ledger, ups), listing, replies))) == False{} : Bool}
+  {W.next.plain(D3.ledger.after(W.next.plain(ledger, ups), ledger), ups)
+    == Up.plain(Up.next.read(W.next.plain(ledger, ups))) : Up.Next}
+
+def plain_after(ledger, listing, replies, ups, on, ok):
+  +nx = W.next.plain(ledger, ups)
+  %M4.plain_bare(ledger, ups)
+    : {W.next.plain(D3.relocked(D3.ledger.left(Up.next.edits(_), ledger), Up.next.read(nx)), ups)
+      == Up.plain(Up.next.read(nx)) : Up.Next}
+  M5.plain_relocks(ledger, ups, on, M5.fine_when_made(nx, listing, replies, ok))
+
+# LAW: and the sources it reads are the committed ones
+law plain_listing:
+  for +ledger: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for +ups: List<&2, Up.Reply>
+  {listing == W.listing.of(W.next.plain(ledger, ups), listing) : W.Listing}
+
+def plain_listing(ledger, listing, ups):
+  %M4.plain_bare(ledger, ups) : {listing == W.listing.of(_, listing) : W.Listing}
+  {==}
+
 # LAW: the World a plain lock that succeeded leaves has the Inputs it read
 law after.laid_inputs:
   for +only: String
@@ -239,22 +341,21 @@ law after.laid_inputs:
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
   for on: D4.GivenOnce()
-  for ok: {P.refuses(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
+  for +ok: {P.refuses(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
   {W.inputs(D3.after.laid(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}))
     == W.inputs(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}) : W.Inputs}
 
-def after.laid_inputs(_only, _here, ledger, listing, replies, _ups, on, ok):
-  +led = W.parsed(ledger)
-  +nx = Up.plain(led)
-  +later = D3.after.all(W.next.origins(nx), W.next.hub(nx), replies)
-  %Equal.sym(M.Read, W.parsed(D3.ledger.after(nx, ledger)), led,
-    after_reads(nx, ledger, listing, replies, on, {==}, ok))
-    : {W.inputs.of(Up.plain(_), listing, later) == W.inputs.of(nx, listing, replies) : W.Inputs}
-  Equal.cong(List<&2, W.Judged>, W.Inputs,
-    js => W.Inputs{led, "", W.listing.of(nx, listing), js},
-    W.judge(W.next.origins(nx), W.next.hub(nx), later),
-    W.judge(W.next.origins(nx), W.next.hub(nx), replies),
-    after_judged(W.next.origins(nx), W.next.hub(nx), replies))
+def after.laid_inputs(_only, _here, ledger, listing, replies, ups, on, ok):
+  +nx = W.next.plain(ledger, ups)
+  +later = D3.after.all(W.next.origins(nx), W.next.hub(nx), W.replies.of(nx, replies))
+  %Equal.sym(Up.Next, W.next.plain(D3.ledger.after(nx, ledger), ups), Up.plain(Up.next.read(nx)),
+    plain_after(ledger, listing, replies, ups, on, ok))
+    : {W.inputs.of(_, listing, later) == W.inputs.of(nx, listing, replies) : W.Inputs}
+  %Equal.sym(W.Listing, listing, W.listing.of(nx, listing), plain_listing(ledger, listing, ups))
+    : {W.Inputs{Up.next.read(nx), "", _, W.judge(W.next.origins(nx), W.next.hub(nx), later)}
+      == W.inputs.of(nx, listing, replies) : W.Inputs}
+  after_inputs.rest(nx, listing, replies,
+    empty_nil(Up.next.stop(nx), M3.mv.stop_empty(nx, listing, replies, ok)))
 
 # LAW: whether or not the lock refused, the World it leaves writes its lock
 law after.pick_put:
@@ -390,16 +491,15 @@ law relock.plain:
     : List<&2, String>}
 
 def relock.plain(only, here, ledger, listing, replies, ups, on, ok):
-  +led = W.parsed(ledger)
-  +nx = Up.plain(led)
+  +nx = W.next.plain(ledger, ups)
   +ww : W.World = W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}
   %Equal.sym(Bool, P.refuses(ww), False{}, ok)
     : {Laws.fresh.origins(D3.after.pick(_, ww)) == [] : List<&2, String>}
-  %Equal.sym(M.Read, W.parsed(D3.ledger.after(nx, ledger)), led,
-    after_reads(nx, ledger, listing, replies, on, {==}, ok))
-    : {Laws.fresh.all(L.ledger.read(_), M.hub_of(_), D3.after.all(W.next.origins(nx), W.next.hub(nx), replies)) == []
-      : List<&2, String>}
-  fresh.all_after(W.next.origins(nx), W.next.hub(nx), replies)
+  %Equal.sym(Up.Next, W.next.plain(D3.ledger.after(nx, ledger), ups), Up.plain(Up.next.read(nx)),
+    plain_after(ledger, listing, replies, ups, on, ok))
+    : {Laws.fresh.all(W.next.origins(_), W.next.hub(_),
+        D3.after.all(W.next.origins(nx), W.next.hub(nx), W.replies.of(nx, replies))) == [] : List<&2, String>}
+  fresh.all_after(W.next.origins(nx), W.next.hub(nx), W.replies.of(nx, replies))
 
 def Laws.relock_lays_nothing(w, e, ok, on):
   match w:
@@ -786,39 +886,6 @@ def view_put(nx, cs, js, d, p):
         case P.Stop{_why}:
           {==}
 
-# LAW: judging a list of answers is judging each part
-law judge_append:
-  for +orgs: List<&2, L.Origin>
-  for +hub: String
-  for xs: List<&2, W.Reply>
-  for +ys: List<&2, W.Reply>
-  {W.judge(orgs, hub, List.append(&2, W.Reply, xs, ys))
-    == List.append(&2, W.Judged, W.judge(orgs, hub, xs), W.judge(orgs, hub, ys)) : List<&2, W.Judged>}
-
-def judge_append(orgs, hub, xs, ys):
-  match xs:
-    case []:
-      {==}
-    case W.Reply{+ask, +a} <> t:
-      Equal.cong(List<&2, W.Judged>, List<&2, W.Judged>,
-        js => W.Judged{W.ask.hash(ask), W.accept(orgs, hub, W.ask.hash(ask), a)} <> js,
-        W.judge(orgs, hub, List.append(&2, W.Reply, t, ys)),
-        List.append(&2, W.Judged, W.judge(orgs, hub, t), W.judge(orgs, hub, ys)),
-        judge_append(orgs, hub, t, ys))
-
-# LAW: a string that is empty is ""
-law empty_nil:
-  for s: String
-  for e: {String.is_empty(s) == True{} : Bool}
-  {s == "" : String}
-
-def empty_nil(s, e):
-  match s:
-    case SNil{}:
-      {==}
-    case SCon{h, t}:
-      Eq.bit.absurd(&2, {SCon{h, t} == "" : String}, e)
-
 # LAW: a list that is empty is []
 law edits_nil:
   for es: List<&2, Up.Edit>
@@ -831,43 +898,6 @@ def edits_nil(es, e):
       {==}
     case h <> t:
       Eq.bit.absurd(&2, {h <> t == [] : List<&2, Up.Edit>}, e)
-
-# LAW: the target's inputs, with every tree read from BEND_LIB, are the first
-# run's
-law after_inputs.rest:
-  for +nx1: Up.Next
-  for +listing: W.Listing
-  for +replies: List<&2, W.Reply>
-  for es: {Up.next.stop(nx1) == "" : String}
-  {W.Inputs{Up.next.read(nx1), "", W.listing.of(nx1, listing),
-    W.judge(W.next.origins(nx1), W.next.hub(nx1),
-      D3.after.all(W.next.origins(nx1), W.next.hub(nx1), W.replies.of(nx1, replies)))}
-    == W.inputs.of(nx1, listing, replies) : W.Inputs}
-
-def after_inputs.rest(nx1, listing, replies, es):
-  +o = W.next.origins(nx1)
-  +h = W.next.hub(nx1)
-  +laid = W.laid.replies(Up.next.trees(nx1), o, h)
-  Equal.trans(W.Inputs,
-    W.Inputs{Up.next.read(nx1), "", W.listing.of(nx1, listing),
-      W.judge(o, h, D3.after.all(o, h, List.append(&2, W.Reply, laid, replies)))},
-    W.Inputs{Up.next.read(nx1), "", W.listing.of(nx1, listing),
-      List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies))},
-    W.inputs.of(nx1, listing, replies),
-    Equal.cong(List<&2, W.Judged>, W.Inputs,
-      js => W.Inputs{Up.next.read(nx1), "", W.listing.of(nx1, listing), js},
-      W.judge(o, h, D3.after.all(o, h, List.append(&2, W.Reply, laid, replies))),
-      List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies)),
-      Equal.trans(List<&2, W.Judged>,
-        W.judge(o, h, D3.after.all(o, h, List.append(&2, W.Reply, laid, replies))),
-        W.judge(o, h, List.append(&2, W.Reply, laid, replies)),
-        List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies)),
-        after_judged(o, h, List.append(&2, W.Reply, laid, replies)),
-        judge_append(o, h, laid, replies))),
-    Equal.cong(String, W.Inputs,
-      s => W.Inputs{Up.next.read(nx1), s, W.listing.of(nx1, listing),
-        List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies))},
-      "", Up.next.stop(nx1), Equal.sym(String, Up.next.stop(nx1), "", es)))
 
 # LAW: the second upgrade's lock reads what the first one's did: the ledger
 # the first wrote, read, which it decided the target on, no refusal, the

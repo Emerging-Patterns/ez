@@ -12,5 +12,5 @@ def Laws.missing_finds_first(name, _entry, src, tl, nm):
 def Laws.open_refused(name, entry, bin, hub, pubas, pubver, ds, ts, gap):
   %Equal.sym(Bool, String.is_empty(Book.open(ds)), False{}, gap)
     : {Book.settle.go(_, Book.open(ds), M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts})
-      == M.Bad{Book.open(ds) ++ " has no hash, and ez.lock.toml holds none for what it asks"} : M.Read}
+      == M.Bad{Book.open(ds) ++ " has no hash, and ez.lock.toml holds none for what it asks; run `ez lock`"} : M.Read}
   {==}

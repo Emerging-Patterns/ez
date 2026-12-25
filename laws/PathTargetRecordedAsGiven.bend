@@ -157,16 +157,18 @@ def ledger.tools(read: M.Read) -> List<&2, M.Cli>:
 # LAW: the ledger model `ez lock --upgrade` renders into ez.toml records every
 # dependency's source as ez.toml gave it: the same sources, in the same
 # order, a relative path still relative to the project. A pin that moves is
-# retargeted to a new commit of the same source. A plain lock renders
-# ez.toml's model as it is.
+# retargeted to a new commit of the same source. A plain lock leaves
+# ez.toml as it is (laws/PlainLockKeepsLedger.bend).
 law upgrade_records_as_given:
   for +w: W.World
+  for up: {W.args.upgrade(w) == True{} : Bool}
   {dep.urls(D1.ledger.deps(P.ledger.next(w))) == dep.urls(D1.ledger.deps(W.parsed(W.ledger.of(w))))
     : List<&2, String>}
 
 # LAW: and every tool pin's source the same way
 law upgrade_records_tools_as_given:
   for +w: W.World
+  for up: {W.args.upgrade(w) == True{} : Bool}
   {tool.urls(ledger.tools(P.ledger.next(w))) == tool.urls(ledger.tools(W.parsed(W.ledger.of(w))))
     : List<&2, String>}
 

@@ -155,6 +155,7 @@ import ./laws/OldLedgerReadsAlone.bend as OldLedgerReadsAlone
 import ./laws/OldNameKeepsOtherFiles.bend as OldNameKeepsOtherFiles
 import ./laws/OldNameLeavesLicenseOut.bend as OldNameLeavesLicenseOut
 import ./laws/OldNameLeavesReadmeOut.bend as OldNameLeavesReadmeOut
+import ./laws/OpenAskResolved.bend as OpenAskResolved
 import ./laws/OracleReadsPublishBody.bend as OracleReadsPublishBody
 import ./laws/OtherCommandsMakeNoDir.bend as OtherCommandsMakeNoDir
 import ./laws/OtherGitSourceLendsNoName.bend as OtherGitSourceLendsNoName

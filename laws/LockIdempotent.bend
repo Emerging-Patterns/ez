@@ -4,25 +4,27 @@
 # This guarantee is proved for a plain lock and for `ez lock --upgrade`.
 # `after` (laws/defs/WorldAfterLock.bend) is the World a lock leaves for the
 # next to read: a refused lock leaves the World it read; one that succeeded
-# leaves every tree it laid read from BEND_LIB with the bytes laid, and an
-# upgrade also leaves the ledger it wrote, the committed sources as it
-# rewrote them, and `.gitignore` as it left it. The remote does not change
-# between the two runs: every question the second upgrade asks a remote is
-# answered as the first run's answers say. Run again on that World, `ez lock
-# --upgrade` writes the same bytes to ez.lock.toml (`upgrade_idempotent`),
-# renders the same ledger model (`reupgrade_moves_nothing`), so writes no
-# ez.toml (`upgrade_settles`), lays nothing new (`reupgrade_lays_nothing`),
-# and writes no path but the lock (`reupgrade_writes_only_lock`), the last
-# for a ledger whose vendored hashes hold no newline, as
-# laws/GitignoreAllowlistIsLedger.bend's text layer requires. Each rests on
-# the ez.toml the first run wrote reading back as the model it rendered,
-# which is laws/WrittenLedgerReadsBack.bend, and each takes that as its
-# premise `ReadsBack` (eztoml's round trip, trusted in src/toml/toml.bend).
-# The second run finds the lock the first wrote beside that ez.toml, so an
-# ask the first answered with an older lock's pin is answered with the pin
-# just written, which is the same one (laws/LockPinsReadBack.bend). That
-# rests on each name being given one section, as eztoml requires, which every
-# law here takes as its premise `GivenOnce`.
+# leaves every tree it laid read from BEND_LIB with the bytes laid. One that
+# resolved an ask (laws/OpenAskResolved.bend) leaves the lock holding its pin,
+# so the next has nothing to resolve. An upgrade also leaves the ledger it
+# wrote, the committed sources as it rewrote them, and `.gitignore` as it left
+# it. The remote does not change between the two runs: every question the
+# second upgrade asks a remote is answered as the first run's answers say. Run
+# again on that World, `ez lock --upgrade` writes the same bytes to
+# ez.lock.toml (`upgrade_idempotent`), renders the same ledger model
+# (`reupgrade_moves_nothing`), so writes no ez.toml (`upgrade_settles`), lays
+# nothing new (`reupgrade_lays_nothing`), and writes no path but the lock
+# (`reupgrade_writes_only_lock`), the last for a ledger whose vendored hashes
+# hold no newline, as laws/GitignoreAllowlistIsLedger.bend's text layer
+# requires. Each rests on the ez.toml the first run wrote reading back as the
+# model it rendered, which is laws/WrittenLedgerReadsBack.bend, and each takes
+# that as its premise `ReadsBack` (eztoml's round trip, trusted in
+# src/toml/toml.bend). The second run finds the lock the first wrote beside
+# that ez.toml, so an ask the first answered with an older lock's pin is
+# answered with the pin just written, which is the same one
+# (laws/LockPinsReadBack.bend). That rests on each name being given one
+# section, as eztoml requires, which every law here takes as its premise
+# `GivenOnce`.
 # The key step is that a pin at its own tip is kept: the second run asks
 # each selected pin the question the first asked, gets the tip it moved to,
 # and checks the tree out again, which agrees with the hash, narHash and

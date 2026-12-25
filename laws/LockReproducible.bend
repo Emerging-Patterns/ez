@@ -22,11 +22,11 @@ import ../src/lock/world.bend as W
 import ../src/add/world.bend as A
 import ./defs/Slashless.bend as D1
 
-# LAW: the lock depends on nothing in a World but its Inputs: the ledger it
-# is made from (ez.toml, or the one an upgrade leaves), the upgrade's
-# refusal, the committed sources, and the verdict on every answer. Two
-# Worlds that agree on those write the same bytes to ez.lock.toml, or both
-# write none, however they differ otherwise.
+# LAW: the lock depends on nothing in a World but its Inputs: the ledger it is
+# made from (ez.toml with its pins, those just resolved among them, or the one
+# an upgrade leaves), the refusal of either, the committed sources, and the
+# verdict on every answer. Two Worlds that agree on those write the same bytes
+# to ez.lock.toml, or both write none, however they differ otherwise.
 law lock_reproducible:
   for w1: W.World
   for w2: W.World

@@ -36,6 +36,7 @@ import ../ledger/render.bend as Rend
 import ../ledger/ignore.bend as I
 import ../pkg/pkg.bend as K
 import ../pkg/path.bend as Path
+import ../pkg/entry.bend as Ent
 import ../git/git.bend as Git
 import ../ez/named.bend as Named
 
@@ -186,60 +187,9 @@ def decide(+world: A.World) -> Verdict:
 # ---------------------------------------------------------------------------
 # the entry
 
-# whether a package holds a file at this path
-def holds(fs: List<&2, K.Item>, +at: String) -> Bool:
-  match fs:
-    case []:
-      False{}
-    case +h <> t:
-      +rest = holds(t, at)
-      Bool.or(String.eq(K.file.at(h), at), rest)
-
-# a top-level `.bend` file: one with no directory in front of it
-def top.one(+at: String) -> Bool:
-  Bool.and(String.ends_with(at, ".bend"), Bool.not(String.contains(at, "/")))
-
-# this file when it is a top-level `.bend` file, else the rest's. The rest
-# arrives as a thunk, so the first one ends the scan.
-def top.at(hit: Bool, +at: String, rest: Unit -> String) -> String:
-  match hit:
-    case True{}:
-      at
-    case False{}:
-      rest(Unit{})
-
-# the first top-level `.bend` file, in manifest order, "" for none
-def top(fs: List<&2, K.Item>) -> String:
-  match fs:
-    case []:
-      ""
-    case +h <> t:
-      top.at(top.one(K.file.at(h)), K.file.at(h), _u => top(t))
-
-# `main.bend` when the package holds one, else its first top-level file
-def entry.main(held: Bool, fs: List<&2, K.Item>) -> String:
-  match held:
-    case True{}:
-      "main.bend"
-    case False{}:
-      top(fs)
-
-# the entry a package is recorded with when none was asked for: its
-# `main.bend`, else its first top-level `.bend` file, else none
-def entry.of(+fs: List<&2, K.Item>) -> String:
-  entry.main(holds(fs, "main.bend"), fs)
-
-# the entry asked for, or, when none was, the package's own
-def entry.pick(none: Bool, +fs: List<&2, K.Item>, +asked: String) -> String:
-  match none:
-    case True{}:
-      entry.of(fs)
-    case False{}:
-      asked
-
 # the entry recorded: the one asked for, else the package's own
 def entry(+fs: List<&2, K.Item>, +world: A.World) -> String:
-  entry.pick(String.is_empty(asked(world)), fs, asked(world))
+  Ent.pick(String.is_empty(asked(world)), fs, asked(world))
 
 # ---------------------------------------------------------------------------
 # the plan
@@ -268,7 +218,7 @@ def outcome.entry(held: Bool, fit: Bool, +at: String, +world: A.World) -> P.Outc
 
 # how an add ends once the package is in hand
 def outcome.of(+hash: String, +fs: List<&2, K.Item>, +world: A.World) -> P.Outcome:
-  outcome.entry(Bool.or(String.is_empty(asked(world)), holds(fs, Path.norm(asked(world)))),
+  outcome.entry(Bool.or(String.is_empty(asked(world)), Ent.holds(fs, Path.norm(asked(world)))),
     Rend.renderable(Rend.add.keep(A.manifest.of(A.read(world)), dep.of(hash, fs, world))),
     asked(world), world)
 

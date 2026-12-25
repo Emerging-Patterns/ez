@@ -12,8 +12,9 @@ holds the requirements cited here.
 | `ez.toml`, the ledger | a person, `ez init`, `ez add`, `ez remove`, `ez lock --upgrade` | the package, its direct dependencies and tools, each pinned to one source and hash |
 | `ez.lock.toml`, the lock | `ez lock`, and the commands that lock after editing the ledger | every package of the closure with its source and files, the names it resolved, the tools |
 
-Reading the ledger never picks a version. Plain `ez lock` never writes
-ez.toml and records every pin exactly as ez.toml has it (EZ-DOC-5).
+Plain `ez lock` never writes ez.toml and records every pin exactly as ez.toml
+has it (EZ-DOC-5). It resolves a section with no pin that the lock holds none
+for either, and writes that pin to the lock.
 
 ## Hashes
 
@@ -121,7 +122,8 @@ Every section has:
 `narHash` may be left out when ez.lock.toml's `[deps.<name>]` holds them for
 the same ask: the same `hub` name, or the same `git` and `tag`, and whatever
 else the section does give. A reader of a section with no `hash` takes it from
-there. ez writes all of them today.
+there. When the lock holds none, `ez lock` resolves the section and writes it.
+ez writes all of them today.
 
 The other keys say where the bytes come from. There are three kinds of
 source.
@@ -158,8 +160,8 @@ not put on `BEND_LIB` (EZ-LED-5). It takes the git keys above, plus:
 | `entry` | the file to build, when the tool's own ledger should not decide |
 | `bin` | the binary file to build, likewise |
 
-A tool pin may name only `git`; `ez lock --upgrade` fills its `rev`, `tag`
-and `narHash`.
+A tool may name only `git` and a `tag` or `rev`; `ez lock` resolves the rest
+into the lock. One that names only `git` is filled by `ez lock --upgrade`.
 
 ## ez.lock.toml
 

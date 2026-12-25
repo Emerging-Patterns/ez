@@ -2,7 +2,7 @@
 
 ## Draft Status
 
-State: Accepted. P1 and P2 have landed; the rest is not implemented. The maintainer chose the split below over keeping `rev` in ez.toml.
+State: Accepted. P1, P2 and P3 have landed; P4 is not implemented. The maintainer chose the split below over keeping `rev` in ez.toml.
 
 ### Decided questions
 
@@ -72,9 +72,11 @@ Two sections of one name are answered by one record, so reading back what a lock
 
 ## Open asks
 
-`ez lock` resolves an open ask the way `ez add` would resolve it from the command line, and writes the pin to the lock. It moves no pin that is not open, so "a plain lock moves no pin" still holds, and it still writes nothing but the lock. When a listed file imports the old hash of an ask that was edited by hand, the lock refuses as it does now for any hash the ledger does not name, and says to move the dependency with `ez add`, which rewrites the imports.
+`ez lock` resolves an open ask the way `ez add` would resolve it from the command line, and writes the pin to the lock. It moves no pin that is not open, so "a plain lock moves no pin" still holds, and it still writes nothing but the lock. When a listed file imports the old hash of an ask that was edited by hand, the lock refuses as it does now for any hash the ledger does not name, and says to put the old ref back and move the dependency with `ez add`, which rewrites the imports. P4 lets `ez add` move it from there, by the hash the lock still holds under that name.
 
-`ez check`, `ez build` and `ez run` read only `[package]`, so an open ask does not stop them. Every other command that needs the pin refuses, naming the ask and `ez lock`.
+`ez check`, `ez build` and `ez run` read only `[package]`, so an open ask does not stop them. Every other command that needs the pin refuses, naming the ask and `ez lock`. That includes `ez add`, `ez remove` and `ez lock --upgrade`: each works from pins, so an open ask is locked first.
+
+A git section with neither a tag nor a commit asks for nothing in particular, and is refused. uv and cargo take the default branch there. We refuse because `ez add` already picks one and writes down which, and ez.toml would otherwise not say what the project follows.
 
 With no lock every ask but an old full section is open. A hub name and a commit resolve to what they did before. A tag resolves to the commit it names now, which is the cost the maintainer accepted.
 
@@ -102,7 +104,7 @@ New:
 - `LockPinsReadBack`: the lock made from a ledger reads back, beside the same ez.toml, as that ledger.
 - `RootLockAnswersMembers`: a member's ask is answered by the pin the root's lock holds for it, from the member's own directory.
 - `WrittenLedgerIsAsks`: ez.toml as a command writes it holds no pin, and with the lock written beside it reads back to the ledger the command planned.
-- `OpenAskResolvedByLock`: a plain lock resolves the open asks and no other.
+- `OpenAskResolved`: a plain lock resolves the open asks and no other.
 - `LockRecordsItsPins`: the lock holds one `[deps.<name>]` for every dependency the ledger names, imported or not, and a workspace member none.
 
 Reworded:
@@ -119,7 +121,7 @@ Each stage is released before the next is used in another repository, since an o
 | Stage | What lands |
 | :-- | :-- |
 | P1 | The lock records `[deps.*]`. Nothing reads them yet. |
-| P2 | Every command reads ez.toml with its lock, so a trimmed ledger works everywhere but in `ez lock` with an open ask. Nothing writes a trimmed one. |
+| P2 | Every command reads ez.toml with its lock, so a trimmed ledger works everywhere its asks are answered. Nothing writes a trimmed one. |
 | P3 | `ez lock` resolves open asks, dependencies' and tools'. |
 | P4 | `ez add`, `ez remove` and `ez lock --upgrade` write asks. `docs/formats.md` and the guide say so, and the fleet's own readers of ez.toml read the lock instead. |
 

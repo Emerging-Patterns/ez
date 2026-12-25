@@ -255,7 +255,7 @@ law seed_walked:
   for ew: {K.of(entry, files) == K.Walked{hw, rw, fs, sums} : K.Walked}
   {J.seed(M.Dep{nn, hash, entry, M.Member{path, nv}}, files)
     == [W.Reply{W.Pkg{hash, L.Member{path, entry}, ""},
-      W.Got{W.Clone{""}, K.manifest_of(sums), J.texts(sums, fs)}}] : List<&2, W.Reply>}
+      W.Got{W.Clone{""}, K.manifest_of(sums), K.texts(sums, fs)}}] : List<&2, W.Reply>}
 
 # LAW: an answer read fresh is one the lock lays, as a clone's is
 law seed_cloned:

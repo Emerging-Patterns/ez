@@ -131,6 +131,7 @@ import ./proofs/OldLedgerReadsAlone.bend as POldLedgerReadsAlone
 import ./proofs/OldNameKeepsOtherFiles.bend as POldNameKeepsOtherFiles
 import ./proofs/OldNameLeavesLicenseOut.bend as POldNameLeavesLicenseOut
 import ./proofs/OldNameLeavesReadmeOut.bend as POldNameLeavesReadmeOut
+import ./proofs/OpenAskResolved.bend as POpenAskResolved
 import ./proofs/OracleReadsPublishBody.bend as POracleReadsPublishBody
 import ./proofs/OtherCommandsMakeNoDir.bend as POtherCommandsMakeNoDir
 import ./proofs/OtherGitSourceLendsNoName.bend as POtherGitSourceLendsNoName

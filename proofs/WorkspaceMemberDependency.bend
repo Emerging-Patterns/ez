@@ -314,7 +314,7 @@ def Laws.seed_walked(_nn, hash, entry, path, _nv, files, hw, rw, fs, sums, ew):
   %Equal.sym(K.Walked, K.of(entry, files), K.Walked{hw, rw, fs, sums}, ew)
     : {J.seed.walked(_, hash, path, entry)
       == [W.Reply{W.Pkg{hash, L.Member{path, entry}, ""},
-        W.Got{W.Clone{""}, K.manifest_of(sums), J.texts(sums, fs)}}] : List<&2, W.Reply>}
+        W.Got{W.Clone{""}, K.manifest_of(sums), K.texts(sums, fs)}}] : List<&2, W.Reply>}
   {==}
 
 def Laws.seed_cloned(_hash, _src, _hub, _nar, _manifest, _ss):

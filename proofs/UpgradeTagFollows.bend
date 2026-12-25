@@ -120,16 +120,16 @@ def mv.fol_top(r, only, rs, n, named):
               M.source.tag(M.source.dep(M.find(ds, n)))), rs, M.find(ds, n),
               mv.named_git(M.find(ds, n), named)))
 
-def Laws.upgrade_tag_follows(w, n, named):
+def Laws.upgrade_tag_follows(w, up, n, named):
   match w:
-    case W.World{args, +ledger, _listing, _replies, +ups}:
+    case W.World{args, +ledger, listing, replies, +ups}:
       match args:
-        case W.Args{up, +only, +here}:
-          match up:
+        case W.Args{on, +only, +here}:
+          match on:
             case False{}:
-              M2.mv.self_dep(Up.follow(ups, M.source.url(M.source.dep(M.dep(W.parsed(ledger), n))),
-                M.source.tag(M.source.dep(M.dep(W.parsed(ledger), n)))),
-                ups, M.dep(W.parsed(ledger), n), mv.named_git(M.dep(W.parsed(ledger), n), named))
+              Eq.bit.absurd(&2,
+                  {Laws.follow.ok(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}, n)
+                    == True{} : Bool}, up)
             case True{}:
               mv.fol_top(W.parsed(ledger), only, ups, n, named)
 

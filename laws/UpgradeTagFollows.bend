@@ -33,6 +33,7 @@ def follow.ok(+world: W.World, +name: String) -> Bool:
 # remote said that commit descends from the pin
 law upgrade_tag_follows:
   for +w: W.World
+  for up: {W.args.upgrade(w) == True{} : Bool}
   for +n: String
   for named: {tagged(W.dep(w, n)) == True{} : Bool}
   {follow.ok(w, n) == True{} : Bool}

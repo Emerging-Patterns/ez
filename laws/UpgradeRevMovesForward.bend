@@ -52,6 +52,7 @@ def forward.ok(+world: W.World, +name: String) -> Bool:
 # refuses.
 law upgrade_forward_moves_onward:
   for +w: W.World
+  for up: {W.args.upgrade(w) == True{} : Bool}
   for +n: String
   for bare: {rev_only(W.dep(w, n)) == True{} : Bool}
   {forward.ok(w, n) == True{} : Bool}

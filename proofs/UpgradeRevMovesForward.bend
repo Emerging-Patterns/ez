@@ -119,15 +119,16 @@ def mv.fwd_top(r, only, rs, n, bare):
 
 # A plain lock leaves ez.toml's model as it is; an upgrade leaves what the
 # walk decided, which is sound for the named dependency.
-def Laws.upgrade_forward_moves_onward(w, n, bare):
+def Laws.upgrade_forward_moves_onward(w, up, n, bare):
   match w:
-    case W.World{args, +ledger, _listing, _replies, +ups}:
+    case W.World{args, +ledger, listing, replies, +ups}:
       match args:
-        case W.Args{up, +only, +here}:
-          match up:
+        case W.Args{on, +only, +here}:
+          match on:
             case False{}:
-              M2.mv.self_dep(Up.forward(ups, M.source.url(M.source.dep(M.dep(W.parsed(ledger), n)))),
-                ups, M.dep(W.parsed(ledger), n), mv.bare_git(M.dep(W.parsed(ledger), n), bare))
+              Eq.bit.absurd(&2,
+                  {Laws.forward.ok(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}, n)
+                    == True{} : Bool}, up)
             case True{}:
               mv.fwd_top(W.parsed(ledger), only, ups, n, bare)
 

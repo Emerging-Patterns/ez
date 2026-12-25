@@ -10,6 +10,8 @@ import ../../src/lock/plan.bend as P
 import ../../src/lock/lock.bend as L
 import ../../src/lock/world.bend as W
 import ../../src/lock/up.bend as Up
+import ../../src/lock/book.bend as Book
+import ../../src/lock/open.bend as Open
 import ../../src/add/world.bend as A
 import ../../src/ws/workspace.bend as WWorkspace
 import ../../src/ws/root.bend as RRoot
@@ -184,6 +186,16 @@ def passed(verdict: W.Verdict) -> Bool:
 def next.of(world: W.World) -> Up.Next:
   W.World{args, +ledger, _listing, _replies, ups} = world
   W.next(args, ledger, ups)
+
+# whether every ask of a World's ez.toml is answered, by its own pin or by the
+# lock's, so a plain lock has none to resolve. Law vocabulary: ez never calls
+# it.
+def shut(ledger: Maybe<&2, Book.Book>) -> Bool:
+  match ledger:
+    case None{}:
+      True{}
+    case Some{book}:
+      Open.closed(Book.asked(book))
 
 # the sources it read
 def found(world: W.World) -> List<&2, Up.Found>:

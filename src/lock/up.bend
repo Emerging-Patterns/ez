@@ -51,6 +51,7 @@ type Ask is Data:
   Tree{url: String, rev: String, entry: String}  # a checkout at rev: narHash, root, the package its entry reaches
   Weigh{url: String, rev: String}                # a checkout at rev, narHash only, for a tool
   HubHas{hub: String, hash: String}              # the hub's manifest for a hash a dependency moved to
+  HubName{hub: String, nv: String}               # the hub's hash for a name and version, for `ez lock`
   Ignore{}                                       # `.gitignore`, "" when missing
   Sources{}                                      # every `.bend` file outside `.ez` and `.git`
   Clone{url: String, rev: String}                # a checkout at rev: narHash and every file's text, for `ez add`
@@ -71,6 +72,8 @@ def ask.url(ask: Ask) -> String:
     case Weigh{url, _rev}:
       url
     case HubHas{_hub, _hash}:
+      ""
+    case HubName{_hub, _nv}:
       ""
     case Ignore{}:
       ""
@@ -100,6 +103,8 @@ def anchor(+here: String, ask: Ask) -> Ask:
       Weigh{Path.anchor(here, url), rev}
     case HubHas{hub, hash}:
       HubHas{hub, hash}
+    case HubName{hub, nv}:
+      HubName{hub, nv}
     case Ignore{}:
       Ignore{}
     case Sources{}:
@@ -119,7 +124,7 @@ type Answer is Data:
   Checkout{nar: String, root: String, manifest: String, srcs: List<&2, String>}  # Tree
   Weighed{nar: String}                                                         # Weigh
   HubSaid{got: Web.Got}                                                        # HubHas
-  Plain{text: String}                                                          # Ignore
+  Plain{text: String}                                                          # Ignore, HubName
   Files{files: List<&2, Found>}                                                # Sources
   Cloned{nar: String, files: List<&2, K.Source>}                               # Clone
   Miss{why: String}                                                            # any question IO could not answer
@@ -237,6 +242,8 @@ def key(ask: Ask) -> String:
       "weigh\n" ++ url ++ "\n" ++ rev
     case HubHas{hub, hash}:
       "hub\n" ++ hub ++ "\n" ++ hash
+    case HubName{hub, nv}:
+      "name\n" ++ hub ++ "\n" ++ nv
     case Ignore{}:
       "ignore"
     case Sources{}:

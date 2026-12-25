@@ -20,6 +20,7 @@ import Base
 import ./lock.bend as L
 import ./book.bend as Book
 import ./up.bend as Up
+import ./open.bend as Open
 import ../ledger/upgrade.bend as U
 import ../ledger/manifest.bend as M
 import ../pkg/pkg.bend as K
@@ -366,7 +367,9 @@ def hub.why(named: Bool, +hash: String, +hub: String, +why: String) -> String:
       Say.hub.explain(hash, L.url_of(hub, hash, "manifest"), why)
     case False{}:
       "ez: " ++ hash ++ " is imported, ez.toml does not name it, and the hub at " ++
-        hub ++ " did not serve it (" ++ why ++ "). A package taken from git is recorded with `ez add`."
+        hub ++ " did not serve it (" ++ why ++ "). A package taken from git is recorded with `ez add`. " ++
+        "If you changed its tag or rev in ez.toml, change it back and `ez add` the new one, which " ++
+        "moves the import lines too."
 
 # why IO could not answer, said for where the package comes from
 def miss.src(src: L.Src, named: Bool, +hash: String, +hub: String, +why: String) -> String:
@@ -465,17 +468,26 @@ def ledger.hub(+ledger: Maybe<&2, Book.Book>) -> String:
 # ---------------------------------------------------------------------------
 # the ledger the lock is made from
 
-# a plain lock's is ez.toml as it is. An upgrade's is what the upgrade
+# a plain lock's, whether or not there is an ez.toml: every ask in it with the
+# pin that answers it, the open ones resolved on the answers (lock/open.bend)
+def next.plain(ledger: Maybe<&2, Book.Book>, +ups: List<&2, Up.Reply>) -> Up.Next:
+  match ledger:
+    case None{}:
+      Up.plain(parsed(None{}))
+    case Some{+book}:
+      Open.next(book, ups)
+
+# a plain lock's is ez.toml with its pins. An upgrade's is what the upgrade
 # decides on its answers: the ledger it writes, or its refusal, or the
 # questions it still has.
 def next.up(up: Bool, +only: String, +ledger: Maybe<&2, Book.Book>, ups: List<&2, Up.Reply>) -> Up.Next:
   match up:
     case False{}:
-      Up.plain(parsed(ledger))
+      next.plain(ledger, ups)
     case True{}:
       Up.next(only, parsed(ledger), ups)
 
-# what the upgrade decides on a World, or nothing around a plain lock
+# what a lock or an upgrade decides on a World
 def next(args: Args, +ledger: Maybe<&2, Book.Book>, ups: List<&2, Up.Reply>) -> Up.Next:
   Args{up, +only, _here} = args
   next.up(up, only, ledger, ups)

@@ -4,6 +4,7 @@ import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
 import ../src/pkg/pkg.bend as K
 import ../src/pkg/path.bend as Path
+import ../src/pkg/entry.bend as Ent
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/git/git.bend as Git
@@ -257,17 +258,17 @@ law hv_absent:
   for v: H.Verdict
   for +w: A.World
   for given: {String.is_empty(H.asked(w)) == False{} : Bool}
-  for miss: {H.holds(H.verdict.files(v), Path.norm(H.asked(w))) == False{} : Bool}
+  for miss: {Ent.holds(H.verdict.files(v), Path.norm(H.asked(w))) == False{} : Bool}
   {H.refuses.plan(H.plan.v(v, w)) == True{} : Bool}
 
 def hv_absent(v, w, given, miss):
   match v:
     case H.Go{+h, +fs, +ss}:
-      hentry_loses(Bool.or(String.is_empty(H.asked(w)), H.holds(fs, Path.norm(H.asked(w)))),
+      hentry_loses(Bool.or(String.is_empty(H.asked(w)), Ent.holds(fs, Path.norm(H.asked(w)))),
         Rend.renderable(Rend.add.keep(A.manifest.of(A.read(w)), H.dep.of(h, fs, w))),
         H.asked(w), w,
         H.effects.of(H.dep.of(h, fs, w), h, W.laid(fs, ss), A.manifest.of(A.read(w)), w),
-        or_false_add(String.is_empty(H.asked(w)), H.holds(fs, Path.norm(H.asked(w))), given, miss))
+        or_false_add(String.is_empty(H.asked(w)), Ent.holds(fs, Path.norm(H.asked(w))), given, miss))
     case H.Pending{_asks}:
       {==}
     case H.Stop{_why}:
@@ -295,7 +296,7 @@ def hasked_none(w, ne, nr):
 
 def Laws.add_named_entry_default(w, ne, nr):
   %Equal.sym(String, H.asked(w), "", hasked_none(w, ne, nr))
-    : {H.entry.pick(String.is_empty(_), H.files(w), _) == H.entry.of(H.files(w)) : String}
+    : {Ent.pick(String.is_empty(_), H.files(w), _) == Ent.of(H.files(w)) : String}
   {==}
 
 # LAW: the lines a hub add tells end with the import line when there is an
