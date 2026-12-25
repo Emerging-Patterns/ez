@@ -3,7 +3,8 @@
 # package's name resolves to the hash the hub gives it, and its entry is the
 # one asked for or the package's own. A tag or a commit resolves to the
 # checkout at the commit the remote names for it: the package is the walk from
-# the entry over that checkout, and its NAR hash is that checkout's. A tool's
+# the entry over that checkout, under the one of its names the project imports
+# (laws/LostNameReadFromImports.bend), and its NAR hash is that checkout's. A tool's
 # tag or commit resolves to the commit and its NAR hash. A manifest from the
 # hub that is not the one its hash names resolves nothing.
 #
@@ -102,7 +103,8 @@ def entry.of(+entry: String, +fs: List<&2, K.Source>) -> String:
   Bool.pick(String, String.is_empty(entry), Git.entry.maybe(K.look(fs, "ez.toml")), entry)
 
 # LAW: a git ask resolves to the checkout at the commit its ref names: the
-# package walked there from its entry, and that checkout's NAR hash
+# package walked there from its entry, under the name the committed sources
+# import it by, and that checkout's NAR hash
 law git_ask_resolved:
   for +dir: String
   for +hub: String
@@ -125,19 +127,23 @@ law git_ask_resolved:
   for +troot: String
   for +files: List<&2, K.Source>
   for +sums: List<&2, K.Item>
+  for +used: List<&2, Up.Found>
+  for +as: String
   for given: {String.is_empty(ref(rev, tag)) == False{} : Bool}
   for tip: {Up.follow(rs, Path.anchor(dir, url), ref(rev, tag)) == Up.At{to, tt, br} : Up.Tip}
   for tree: {Up.heard(rs, Up.Clone{Path.anchor(dir, url), to}) == Up.Heard{Up.Cloned{tnar, fs}} : Up.Heard}
   for there: {K.look(fs, Path.norm(entry.of(entry, fs))) == Some{at} : Maybe<&2, String>}
   for walk: {K.of.fuel(K.walk.fuel(fs), Path.norm(entry.of(entry, fs)), fs) == K.Walked{hash, troot, files, sums}
     : K.Walked}
+  for srcs: {Up.sources(rs, Up.Committed{}) == Up.Srcs{used} : Up.Srcs}
+  for named: {Open.git.name(hash, K.files_of(sums), Open.imported(used)) == as : String}
   for fits: {Book.dep.answers(dir, M.Dep{name, "", entry, M.Git{url, rev, tag, root, nar, vend}},
-    M.Dep{name, hash, entry.of(entry, fs), M.Git{Path.anchor(dir, url), to, tag, troot, tnar, False{}}}) == True{}
+    M.Dep{name, as, entry.of(entry, fs), M.Git{Path.anchor(dir, url), to, tag, troot, tnar, False{}}}) == True{}
     : Bool}
   {Open.dep.one(dir, hub, M.Dep{name, "", entry, M.Git{url, rev, tag, root, nar, vend}}, rs)
-    == Open.Got{M.Dep{name, hash, entry.of(entry, fs), M.Git{Path.anchor(dir, url), to, tag, troot, tnar, False{}}},
-      Open.dep.says(M.Dep{name, "", entry, M.Git{url, rev, tag, root, nar, vend}}, hash, to),
-      [Up.Laid{hash, tnar, K.manifest_of(sums), K.texts(K.files_of(sums), files)}]} : Open.Res}
+    == Open.Got{M.Dep{name, as, entry.of(entry, fs), M.Git{Path.anchor(dir, url), to, tag, troot, tnar, False{}}},
+      Open.dep.says(M.Dep{name, "", entry, M.Git{url, rev, tag, root, nar, vend}}, as, to),
+      [Up.Laid{as, tnar, K.manifest_of(sums), K.texts(K.files_of(sums), files)}]} : Open.Res}
 
 # LAW: and a tool's to that commit and its NAR hash
 law tool_ask_resolved:

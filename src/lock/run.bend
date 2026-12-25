@@ -449,6 +449,27 @@ def answer.sources() -> IO(Up.Answer):
       "-not", "-path", "*/.ez/*", "-not", "-path", "*/.git/*"])
     found.listed(R.ok(out), R.text(out))
 
+# the committed sources, as the lock reads them, as an answer
+def committed.of(fs: List<&2, W.Source>) -> List<&2, Up.Found>:
+  match fs:
+    case []:
+      []
+    case W.Source{at, text} <> t:
+      Up.Found{at, text} <> committed.of(t)
+
+def committed.listed(listing: W.Listing) -> Up.Answer:
+  match listing:
+    case W.Listed{fs}:
+      Up.Files{committed.of(fs)}
+    case W.Unlisted{why}:
+      Up.Miss{why}
+
+# every `.bend` file git tracks: the listing the lock is made from
+def answer.committed() -> IO(Up.Answer):
+  do IO<Up.Answer>:
+    got : W.Listing <- read.listing()
+    return committed.listed(got)
+
 # a checkout `ez add` walks, which could not be made or read: removed, and
 # the question answered with why
 def whole.miss(+work: String, +why: String) -> IO(Up.Answer):
@@ -566,6 +587,8 @@ def answer.up(+lib: String, ask: Up.Ask) -> IO(Up.Answer):
       answer.ignore()
     case Up.Sources{}:
       answer.sources()
+    case Up.Committed{}:
+      answer.committed()
     case Up.Clone{url, rev}:
       answer.whole(url, rev)
 

@@ -106,6 +106,7 @@ import ./proofs/LockPinsReadBack.bend as PLockPinsReadBack
 import ./proofs/LockRecordsItsPins.bend as PLockRecordsItsPins
 import ./proofs/LockReproducible.bend as PLockReproducible
 import ./proofs/LookupFindsFirstDependency.bend as PLookupFindsFirstDependency
+import ./proofs/LostNameReadFromImports.bend as PLostNameReadFromImports
 import ./proofs/ManifestIgnoresFileOrder.bend as PManifestIgnoresFileOrder
 import ./proofs/MatchingNarHashPasses.bend as PMatchingNarHashPasses
 import ./proofs/MishashedBodyRefused.bend as PMishashedBodyRefused
