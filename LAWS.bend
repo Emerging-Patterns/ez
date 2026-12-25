@@ -120,6 +120,7 @@ import ./laws/LicenseDirNamed.bend as LicenseDirNamed
 import ./laws/LicenseDirRefused.bend as LicenseDirRefused
 import ./laws/LicenseGoesAlong.bend as LicenseGoesAlong
 import ./laws/LineNeverRunsHelp.bend as LineNeverRunsHelp
+import ./laws/LockedHubTreeRead.bend as LockedHubTreeRead
 import ./laws/LockIdempotent.bend as LockIdempotent
 import ./laws/LockIgnoresWalkOrder.bend as LockIgnoresWalkOrder
 import ./laws/LockLaysItsNames.bend as LockLaysItsNames

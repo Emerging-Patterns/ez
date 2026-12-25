@@ -5,7 +5,9 @@
 # planner's plan. It decides nothing: which packages to read, whether their
 # bytes are the ones the ledger names, where an upgrade moves a pin, and what
 # is written are the planner's. That it reads and executes faithfully is
-# trusted in ez/app.bend. It answers a name's question by asking the hub once, and the
+# trusted in ez/app.bend. A hub package is read from its tree under BEND_LIB
+# when `W.laid.hub` says that tree answers for the hub, and fetched
+# otherwise. It answers a name's question by asking the hub once, and the
 # lock's by reading ez.lock.toml. Under `--upgrade` it also answers the
 # upgrade's questions (lock/up.bend): what git prints for refs, the default
 # branch and tags, ancestry, checkouts at a rev, the hub's manifest for a
@@ -112,7 +114,7 @@ def hub.got(got: Web.Got, +hub: String, +hash: String) -> IO(W.Answer):
         gs : List<&2, Web.Got> <- hub.all(hub, hash, L.manifest.files(String.lines(body)))
         return W.got.all(W.Served{}, body, gs, [])
 
-# a hub package: its manifest, then every file it names
+# a hub package, served by the hub: its manifest, then every file it names
 def answer.hub(+hub: String, +hash: String) -> IO(W.Answer):
   do IO<W.Answer>:
     +s : Say.Spin <- Spin.hold(Say.dep.hub(hash))
@@ -132,6 +134,33 @@ def disk.all(+dir: String, fs: List<&2, K.Item>) -> IO(List<&2, String>):
         m : Maybe<&2, String> <- F.read(P.join(dir, K.file.at(h)))
         rest : List<&2, String> <- disk.all(dir, t)
         return F.text_of(m) <> rest
+
+# a hub package, from the tree under BEND_LIB when it answers for the hub, and
+# from the hub when it does not
+def hub.pick(laid: Maybe<&2, W.Answer>, +hub: String, +hash: String) -> IO(W.Answer):
+  match laid:
+    case Some{answer}:
+      IO.pure(W.Answer, answer)
+    case None{}:
+      answer.hub(hub, hash)
+
+# a hub package's tree under BEND_LIB, put to `W.laid.hub` with the lock being
+# rewritten; one that is not there is asked of the hub
+def hub.seen(got: Maybe<&2, String>, +lib: String, +hub: String, +hash: String) -> IO(W.Answer):
+  match got:
+    case None{}:
+      answer.hub(hub, hash)
+    case Some{+manifest}:
+      do IO<W.Answer>:
+        lock : Maybe<&2, String> <- F.read(W.lockfile())
+        ss : List<&2, String> <- disk.all(lib ++ "/" ++ hash, L.manifest.files(String.lines(manifest)))
+        hub.pick(W.laid.hub(F.text_of(lock), hub, hash, manifest, ss), hub, hash)
+
+# a hub package
+def answer.laid(+lib: String, +hub: String, +hash: String) -> IO(W.Answer):
+  do IO<W.Answer>:
+    m : Maybe<&2, String> <- F.read(lib ++ "/" ++ hash ++ "/manifest")
+    hub.seen(m, lib, hub, hash)
 
 # a tree under BEND_LIB, as it is
 def answer.lib(+dir: String, +manifest: String) -> IO(W.Answer):
@@ -230,7 +259,7 @@ def answer.git(+lib: String, +hash: String, +url: String, +rev: String, +entry: 
 def answer.pkg(+lib: String, +hash: String, src: L.Src, +hub: String) -> IO(W.Answer):
   match src:
     case L.Hub{}:
-      answer.hub(hub, hash)
+      answer.laid(lib, hub, hash)
     case L.Git{url, rev, entry, _root, _nar, _tag}:
       answer.git(lib, hash, url, rev, entry)
     case L.Member{path, _entry}:

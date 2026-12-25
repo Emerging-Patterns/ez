@@ -25,6 +25,7 @@ import ./asks.bend as Asks
 import ../ledger/upgrade.bend as U
 import ../ledger/manifest.bend as M
 import ../pkg/pkg.bend as K
+import ../toml/toml.bend as T
 import ../hub/hub.bend as Web
 import ../share/sha.bend as Sha
 import ../share/say.bend as Say
@@ -50,7 +51,7 @@ type Listing is Data:
 # how the interpreter came by a package's bytes. A tree already under
 # BEND_LIB, vendored or left by an earlier lock, was read from there. One that
 # was not was cloned at the rev the ledger pins, and weighed. A hub package was
-# served by the hub.
+# served by the hub, to this lock or to the one being rewritten (`laid.hub`).
 type How is Data:
   Lib{}
   Clone{nar: String}
@@ -335,6 +336,43 @@ def hub.how(how: How, +hash: String, +manifest: String, +ss: List<&2, String>) -
       No{"ez: " ++ hash ++ " is a hub package and was not served by the hub"}
     case Served{}:
       body(hash, manifest, ss)
+
+# a tree under BEND_LIB as the hub's answer, once its bytes were judged
+def laid.judged(verdict: Verdict, manifest: String, ss: List<&2, String>) -> Maybe<&2, Answer>:
+  match verdict:
+    case Ok{_fs, _ss}:
+      Some{Got{Served{}, manifest, ss}}
+    case No{_why}:
+      None{}
+    case Named{_names}:
+      None{}
+
+def laid.recorded(
+  known: Bool,
+  +hash: String,
+  +manifest: String,
+  +ss: List<&2, String>
+) -> Maybe<&2, Answer>:
+  match known:
+    case True{}:
+      laid.judged(body(hash, manifest, ss), manifest, ss)
+    case False{}:
+      None{}
+
+# the answer a tree under BEND_LIB gives to a question about a hub package, or
+# None when the hub has to be asked (laws/LockedHubTreeRead.bend). `text` is
+# the lock being rewritten. The tree answers when that lock records its hash as
+# a package of the hub the question names, so the hub served it once, and its
+# bytes pass every check. A tree the lock does not record says nothing about
+# the hub: it may be a git package's, left by an older lock.
+def laid.hub(
+  text: String,
+  +hub: String,
+  +hash: String,
+  +manifest: String,
+  +ss: List<&2, String>
+) -> Maybe<&2, Answer>:
+  laid.recorded(L.records.hub(T.sects(T.parse(text)), hub, hash), hash, manifest, ss)
 
 # a workspace member's package, by how it arrived. Its tree is the committed
 # one, read from the workspace as a tree under BEND_LIB is read, and judged
