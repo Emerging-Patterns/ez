@@ -38,7 +38,7 @@
           ezBin = ez.mkPackage {
             inherit bend;
             src = self;
-            version = "1.26.0"; # x-release-please-version
+            version = "1.27.0"; # x-release-please-version
             nativeBuildInputs = [ ez.cc ];
             extraPath = [ pkgs.git pkgs.findutils pkgs.coreutils ];
             wrapEnv = {

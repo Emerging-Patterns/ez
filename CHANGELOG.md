@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0](https://github.com/Emerging-Patterns/ez/compare/v1.26.0...v1.27.0) (2026-12-25)
+
+
+### Features
+
+* **add:** keep several versions of a package with --rename ([#198](https://github.com/Emerging-Patterns/ez/issues/198)) ([8d03d26](https://github.com/Emerging-Patterns/ez/commit/8d03d26fabd82cd3394dfea1b9eed6f82459a845))
+
 ## [1.26.0](https://github.com/Emerging-Patterns/ez/compare/v1.25.0...v1.26.0) (2026-12-25)
 
 
