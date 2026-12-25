@@ -177,6 +177,19 @@ narHash = "sha256-Tu8uurWltf6TQd0mNO10BTQq5WYPKrLhOAa+GZRp/zY="
 [names]
 "emerging-ezjson@1.2.0.0" = "0x…"
 
+[deps.sha256]
+hash = "0x3bdc0c9f5265bb49f7fc76b61f529f24"
+git = "https://github.com/noah-emp/bend-sha256"
+rev = "f6c04a400b83cb927ea76b939d9351ef426e370d"
+root = "."
+narHash = "sha256-Tu8uurWltf6TQd0mNO10BTQq5WYPKrLhOAa+GZRp/zY="
+entry = "package.bend"
+
+[deps.ezjson]
+hash = "0x…"
+hub = "emerging-ezjson@1.2.0.0"
+entry = "main.bend"
+
 [tools.bolt]
 git = "https://github.com/Emerging-Patterns/bolt"
 rev = "358c2da98df8d2d15c5ceaa3a56521212b9029ca"
@@ -187,7 +200,7 @@ entry = "main.bend"
 ```
 
 The tables come in this order: `[lock]`, the packages in hash order, `[names]`,
-then the tools in ledger order. Each package's files are in path order. The
+then the dependencies and the tools, each in ledger order. Each package's files are in path order. The
 text depends only on what was resolved, not on the order it was found in
 (EZ-DOC-2), and a fresh clone locks to the same bytes (EZ-DOC-3).
 
@@ -224,6 +237,19 @@ Every `<name>@<version>` the lock resolved, with the `0x` hash it names, in
 name order. Absent when nothing was imported by name. `ez fetch` lays each
 one as `BEND_LIB/names/<name>@<version>`, holding the hash and a newline
 (EZ-HUB-4).
+
+### `[deps.<name>]`
+
+What the ledger's `[deps.<name>]` resolved to: its `hash`, its `entry`, and
+its `hub` name or its `git`, `rev`, `tag`, `root` and `narHash`. Every
+dependency of the ledger has one, whether or not a file imports it yet
+(`laws/LockRecordsItsPins.bend`). A workspace member has none, since its
+package is the committed tree, and `vendor` is not repeated here. In a
+workspace these are the dependencies of every member, a relative `git` path
+written from the root.
+
+A lock an older ez wrote has no such tables, so `ez doctor` calls it out of
+date. One `ez lock` adds them and changes nothing else.
 
 ### `[tools.<name>]`
 

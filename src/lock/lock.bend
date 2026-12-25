@@ -606,6 +606,60 @@ def tool.sects(ts: List<&2, M.Cli>) -> List<&2, T.Sect>:
     case h <> t:
       tool.sect(h) <> tool.sects(t)
 
+# what a lock records of the ledger it was made from, beside the packages:
+# every dependency and every CLI, each as the ledger pins it
+type Pins is Data:
+  Pins{deps: List<&2, M.Dep>, tools: List<&2, M.Cli>}
+
+# the pins of a ledger that was read
+def pins(led: M.Read) -> Pins:
+  match led:
+    case M.Bad{_why}:
+      Pins{[], []}
+    case M.Good{mm}:
+      M.Manifest{_n, _e, _b, _h, _pa, _pv, ds, ts} = mm
+      Pins{ds, ts}
+
+# the keys a dependency's pin contributes: the ones its `[deps.*]` section
+# has in ez.toml, but for `vendor`, which says what to commit and is no part
+# of what the dependency resolved to
+def dep.pairs(+hash: String, +entry: String, source: M.Source) -> List<&2, T.Kv>:
+  match source:
+    case M.Hub{+named}:
+      List.concat(&2, T.Kv, [kv("hash", hash), kv("hub", named), kv("entry", entry)])
+    case M.Git{url, rev, tag, root, nar, _vend}:
+      List.concat(&2, T.Kv,
+        [kv("hash", hash), kv("git", url), kv("rev", rev), kv("tag", tag), kv("root", root),
+         kv("narHash", nar), kv("entry", entry)])
+    case M.Member{_path, _named}:
+      []
+
+# one `[deps.<name>]` table, for a dependency that is no workspace member: a
+# member's package is the committed tree, which nothing resolves
+def dep.sect(dep: M.Dep, rest: List<&2, T.Sect>) -> List<&2, T.Sect>:
+  M.Dep{name, hash, entry, src} = dep
+  match src:
+    case M.Hub{named}:
+      T.Sect{"deps." ++ name, dep.pairs(hash, entry, M.Hub{named})} <> rest
+    case M.Git{url, rev, tag, root, nar, vend}:
+      T.Sect{"deps." ++ name, dep.pairs(hash, entry, M.Git{url, rev, tag, root, nar, vend})} <> rest
+    case M.Member{_path, _named}:
+      rest
+
+# every dependency's, in the order the ledger holds them
+def dep.sects(ds: List<&2, M.Dep>) -> List<&2, T.Sect>:
+  match ds:
+    case []:
+      []
+    case hd <> tl:
+      rest = dep.sects(tl)
+      dep.sect(hd, rest)
+
+# every table of the pins: the dependencies', then the tools'
+def pin.sects(pn: Pins) -> List<&2, T.Sect>:
+  Pins{ds, ts} = pn
+  List.append(&2, T.Sect, dep.sects(ds), tool.sects(ts))
+
 # the lock with its tools after the packages. An empty tool list adds no
 # table, so a ledger with no tools writes the lock `render` writes.
 def render.tools(ts: List<&2, M.Cli>, hub: String, ps: List<&2, Pack>) -> String:
@@ -637,10 +691,10 @@ def names.sects(ns: List<&2, Name>) -> List<&2, T.Sect>:
     case +h <> +t:
       [T.Sect{"names", file.pairs(K.files_of(name.files(h <> t)))}]
 
-# the lock with its names and then its tools after the packages
-def render.names(ns: List<&2, Name>, ts: List<&2, M.Cli>, hub: String, ps: List<&2, Pack>) -> String:
+# the lock with its names and then its pins after the packages
+def render.names(ns: List<&2, Name>, pn: Pins, hub: String, ps: List<&2, Pack>) -> String:
   text.of(hub, K.file.sort(pack.blocks(ps)),
-    T.render.all(List.append(&2, T.Sect, names.sects(ns), tool.sects(ts))))
+    T.render.all(List.append(&2, T.Sect, names.sects(ns), pin.sects(pn))))
 
 # the same, told whether the tool list is empty
 def render.pick(empty: Bool, hub: String, ps: List<&2, Pack>, ts: List<&2, M.Cli>) -> String:

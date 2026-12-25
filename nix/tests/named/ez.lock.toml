@@ -14,3 +14,8 @@ kind = "hub"
 "doc.bend" = "1f331770a5522926968a137fdd50f2602e5a6a8d008024a85d525db182fba0ea"
 [names]
 "named-library@0.1.0.0" = "0x5c91a927dfd42412df799159c017e177"
+[deps]
+[deps.named-dependency]
+hash = "0x6488ec0538085e3b469f5210e33890dd"
+hub = "named-dependency@0.1.0.0"
+entry = "doc.bend"

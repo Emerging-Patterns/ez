@@ -123,6 +123,7 @@ import ./laws/LockIdempotent.bend as LockIdempotent
 import ./laws/LockIgnoresWalkOrder.bend as LockIgnoresWalkOrder
 import ./laws/LockLaysItsNames.bend as LockLaysItsNames
 import ./laws/LockNamesHub.bend as LockNamesHub
+import ./laws/LockRecordsItsPins.bend as LockRecordsItsPins
 import ./laws/LockReproducible.bend as LockReproducible
 import ./laws/LookupFindsFirstDependency.bend as LookupFindsFirstDependency
 import ./laws/ManifestIgnoresFileOrder.bend as ManifestIgnoresFileOrder

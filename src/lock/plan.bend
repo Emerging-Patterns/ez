@@ -413,12 +413,37 @@ def tools.ok(ts: List<&2, M.Cli>) -> Bool:
       +rest = tools.ok(t)
       Bool.and(clean.all(tool.values(h)), rest)
 
+# every name and value a dependency's pin writes
+def dep.values(dep: M.Dep) -> List<&2, String>:
+  M.Dep{n, h, e, s} = dep
+  match s:
+    case M.Hub{named}:
+      [n, h, e, named]
+    case M.Git{url, rev, tag, root, nar, _vend}:
+      [n, h, e, url, rev, tag, root, nar]
+    case M.Member{_path, _named}:
+      []
+
+# whether every dependency's pin can be written
+def deps.ok(ds: List<&2, M.Dep>) -> Bool:
+  match ds:
+    case []:
+      True{}
+    case h <> t:
+      +rest = deps.ok(t)
+      Bool.and(clean.all(dep.values(h)), rest)
+
+# whether every pin can be written
+def pins.ok(pn: L.Pins) -> Bool:
+  L.Pins{ds, ts} = pn
+  Bool.and(deps.ok(ds), tools.ok(ts))
+
 # whether a lock can be written so that it reads back: every hash is written
 # once, no hash, key or value holds `"`, `\` or a newline, and no file path
 # holds `=` (eztoml#24, above). The planner
 # refuses a lock that is not, so every lock ez writes is one of these.
-def lockable(ps: List<&2, L.Pack>, ts: List<&2, M.Cli>, hub: String) -> Bool:
-  Bool.and(clean(hub), Bool.and(packs.ok(ps), tools.ok(ts)))
+def lockable(ps: List<&2, L.Pack>, pn: L.Pins, hub: String) -> Bool:
+  Bool.and(clean(hub), Bool.and(packs.ok(ps), pins.ok(pn)))
 
 # the first path among a package's files that holds `=`, or "" when none
 # does. A path that holds one is not empty, so "" is never such a path.
@@ -481,8 +506,8 @@ def names.ok(ns: List<&2, L.Name>) -> Bool:
   Bool.and(paths.ok(fs), clean.all(file.values(fs)))
 
 # whether a lock with names can be written so that it reads back
-def lockable.named(ns: List<&2, L.Name>, ps: List<&2, L.Pack>, ts: List<&2, M.Cli>, hub: String) -> Bool:
-  Bool.and(names.ok(ns), lockable(ps, ts, hub))
+def lockable.named(ns: List<&2, L.Name>, ps: List<&2, L.Pack>, pn: L.Pins, hub: String) -> Bool:
+  Bool.and(names.ok(ns), lockable(ps, pn, hub))
 
 # the reason a lock with names that is not lockable gives
 def lockable.why.pick(ok: Bool, ps: List<&2, L.Pack>) -> String:
@@ -595,11 +620,11 @@ def doc.lockable(
   +ns: List<&2, L.Name>,
   +hub: String,
   packs: List<&2, L.Pack>,
-  ts: List<&2, M.Cli>
+  pn: L.Pins
 ) -> Doc:
   match ok:
     case True{}:
-      Doc{L.render.names(ns, ts, hub, packs)}
+      Doc{L.render.names(ns, pn, hub, packs)}
     case False{}:
       Stop{lockable.why.named(ns, packs)}
 
@@ -611,11 +636,11 @@ def doc.asks(
   +ns: List<&2, L.Name>,
   +hub: String,
   +packs: List<&2, L.Pack>,
-  +ts: List<&2, M.Cli>
+  +pn: L.Pins
 ) -> Doc:
   match asks:
     case []:
-      doc.lockable(lockable.named(ns, packs, ts, hub), ns, hub, packs, ts)
+      doc.lockable(lockable.named(ns, packs, pn, hub), ns, hub, packs, pn)
     case h <> _t:
       Stop{"ez: " ++ h ++ " was never read, so there is nothing to lock it from"}
 
@@ -629,11 +654,11 @@ def doc.named(
   +need: List<&2, String>,
   +hub: String,
   packs: List<&2, L.Pack>,
-  ts: List<&2, M.Cli>
+  pn: L.Pins
 ) -> Doc:
   match clean:
     case True{}:
-      doc.asks(asks, L.name.pairs(ns, need), hub, packs, ts)
+      doc.asks(asks, L.name.pairs(ns, need), hub, packs, pn)
     case False{}:
       Stop{why}
 
@@ -654,7 +679,7 @@ def doc.bad(
       +need = List.append(&2, String, roots.named(fs), packs.named(js, packs))
       +why = names.why(L.ledger.names(led), ns, js, roots.named(fs), need)
       doc.named(String.is_empty(why), why, asks, ns, need, M.hub_of(led), packs,
-        M.tools_of(led))
+        L.pins(led))
     case False{}:
       Stop{bad}
 

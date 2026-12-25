@@ -137,9 +137,9 @@ def blocks_sort_perm(ns, ps, dis):
 
 # The text is the sorted blocks under the `[lock]` table and before the
 # tools, so it follows.
-def Laws.lock_order_free(ns, nms, ps, ts, hub, dis):
+def Laws.lock_order_free(ns, nms, ps, pn, hub, dis):
   Equal.cong(List<&2, K.Item>, String,
-    bs => L.text.of(hub, bs, T.render.all(D3.tail(nms, ts))),
+    bs => L.text.of(hub, bs, T.render.all(D3.tail(nms, pn))),
     K.file.sort(L.pack.blocks(Laws.packs.perm(ns, ps))), K.file.sort(L.pack.blocks(ps)),
     blocks_sort_perm(ns, ps, dis))
 

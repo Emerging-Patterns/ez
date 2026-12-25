@@ -256,9 +256,9 @@ def left.at(wrote: P.Wrote, +before: String) -> String:
 # which is `tools.canon`. Law vocabulary: ez never calls these.
 
 # the tables a lock renders after its packages: the `[names]` table, when it
-# resolved a name, then every tool's table. Law vocabulary.
-def tail(nms: List<&2, L.Name>, ts: List<&2, M.Cli>) -> List<&2, T.Sect>:
-  List.append(&2, T.Sect, L.names.sects(nms), L.tool.sects(ts))
+# resolved a name, then every pin's table. Law vocabulary.
+def tail(nms: List<&2, L.Name>, pn: L.Pins) -> List<&2, T.Sect>:
+  List.append(&2, T.Sect, L.names.sects(nms), L.pin.sects(pn))
 
 # a tool's source as the lock gives it back: the lock does not write
 # `vendor` or a hub name, and eztoml reads a git source with no root as rooted
