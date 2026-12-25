@@ -5,8 +5,16 @@
 # package added by its `<name>@<version>` is named by `--rename` when given;
 # otherwise by the name the ledger already records for a dependency added by
 # the same name part, so another version replaces it; otherwise by the name
-# part. A name the ledger gives a different source is refused, and so is a
-# `--rename` of a source the ledger records under another name.
+# part. A name the ledger gives a different source is refused.
+#
+# A ledger may record a package at several versions, each under its own name.
+# `--rename` with a name the ledger does not have adds a version beside those
+# it records, which stay as they are, and moves no import line
+# (laws/AddMovesImports.bend); with the name of one of them it replaces that
+# one. An add with no `--rename` of a package the ledger records more than
+# once is refused, since it does not say which to replace. One version is
+# recorded under one name: a second name for the same `<name>@<version>`, or
+# for the same commit and entry file of a git source, is refused.
 import Base
 import ../src/ledger/manifest.bend as M
 import ../src/add/world.bend as A
@@ -26,7 +34,7 @@ law add_records_named:
 law add_refuses_named:
   for +w: A.World
   for why: {False{} == String.is_empty(Named.why.as(A.deps(w), AP.name(w), A.url(w),
-    A.rename(w))) : Bool}
+    AP.rev(w), AP.entry(w), A.rename(w))) : Bool}
   {AP.refuses(w) == True{} : Bool}
 
 # LAW: the key is `--rename` when given, else the key the ledger gives a
@@ -37,11 +45,12 @@ law add_named_key:
     == Named.hub.key(A.deps(w), Named.hub.part(A.target(w)), A.rename(w)) : String}
 
 # LAW: and whenever `Named.hub.why` objects to it, the add refuses: a
-# `--rename` that is no key, one of a name the ledger records under another
-# key, or a key the ledger gives another dependency
+# `--rename` that is no key, an add that leaves open which version it
+# replaces, a version the ledger records under another key, or a key the
+# ledger gives another dependency
 law add_named_refuses_clash:
   for +w: A.World
-  for why: {False{} == String.is_empty(Named.hub.why(A.deps(w), H.key(w), H.part(w),
+  for why: {False{} == String.is_empty(Named.hub.why(A.deps(w), H.key(w), A.target(w),
     A.rename(w))) : Bool}
   {H.refuses(w) == True{} : Bool}
 
@@ -108,9 +117,47 @@ law rename_dotted:
   for +b: String
   {Named.renamed.ok(a ++ ("." ++ b)) == False{} : Bool}
 
-# LAW: a `--rename` of a source the ledger already records under another name
-# is refused, rather than recorded twice or renamed behind the ledger's back
-law rename_moved:
+# LAW: every entry of a git source is one of the names the ledger records it
+# under
+law names_hold_source:
+  for n: String
+  for h: String
+  for en: String
+  for +url: String
+  for rev: String
+  for tag: String
+  for root: String
+  for nar: String
+  for vend: Bool
+  for t: List<&2, M.Dep>
+  {Named.names(M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t, url)
+    == n <> Named.names(t, url) : List<&2, String>}
+
+# LAW: and an entry of any other source is not
+law names_skip_other:
+  for n: String
+  for h: String
+  for en: String
+  for +s: M.Source
+  for +url: String
+  for t: List<&2, M.Dep>
+  for ne: {False{} == Named.from(s, url) : Bool}
+  {Named.names(M.Dep{n, h, en, s} <> t, url) == Named.names(t, url) : List<&2, String>}
+
+# LAW: an add with no `--rename` of a source the ledger records under more
+# than one name is refused
+law open_refused:
+  for +ds: List<&2, M.Dep>
+  for +name: String
+  for +url: String
+  for +rev: String
+  for +entry: String
+  for several: {True{} == Named.many(Named.names(ds, url)) : Bool}
+  {False{} == String.is_empty(Named.why.as(ds, name, url, rev, entry, "")) : Bool}
+
+# LAW: a commit the ledger records under another name, from the same entry
+# file, is refused, whatever `--rename` says
+law same_commit_refused:
   for +n: String
   for +h: String
   for +en: String
@@ -121,12 +168,26 @@ law rename_moved:
   for +nar: String
   for +vend: Bool
   for +t: List<&2, M.Dep>
+  for +name: String
   for +rename: String
-  for er: {False{} == String.is_empty(rename) : Bool}
-  for en0: {False{} == String.is_empty(n) : Bool}
-  for nr: {False{} == String.eq(n, rename) : Bool}
-  {Named.moved(M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t, url,
-    rename) == True{} : Bool}
+  for +full: {False{} == String.is_empty(n) : Bool}
+  for +at: {False{} == String.is_empty(rev) : Bool}
+  for +ne: {False{} == String.eq(n, name) : Bool}
+  {False{} == String.is_empty(Named.why.as(M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t,
+    name, url, rev, en, rename)) : Bool}
+
+# LAW: any other commit is not refused under a `--rename` that is a bare key
+# no other source has, however many the ledger records
+law rename_takes_another_commit:
+  for +ds: List<&2, M.Dep>
+  for +rename: String
+  for +url: String
+  for +rev: String
+  for +entry: String
+  for +key: {True{} == Named.bare(rename) : Bool}
+  for other: {"" == Named.held(ds, rename, url, rev, entry) : String}
+  for free: {False{} == Named.clash(ds, rename, url) : Bool}
+  {Named.why.as(ds, rename, url, rev, entry, rename) == "" : String}
 
 # LAW: and a `--rename` the ledger gives to another source still clashes
 law rename_clash:
@@ -231,3 +292,59 @@ law hub_clash_git:
   for +part: String
   {Named.hub.clash(M.Dep{k, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t, k, part)
     == True{} : Bool}
+
+# LAW: every entry of a hub package's name part is one of the names the ledger
+# records it under
+law hub_names_hold_part:
+  for n: String
+  for h: String
+  for en: String
+  for +nv: String
+  for t: List<&2, M.Dep>
+  {Named.hub.names(M.Dep{n, h, en, M.Hub{nv}} <> t, Named.hub.part(nv))
+    == n <> Named.hub.names(t, Named.hub.part(nv)) : List<&2, String>}
+
+# LAW: and an entry of any other source is not
+law hub_names_skip_other:
+  for n: String
+  for h: String
+  for en: String
+  for +s: M.Source
+  for +part: String
+  for t: List<&2, M.Dep>
+  for ne: {False{} == Named.hub.from(s, part) : Bool}
+  {Named.hub.names(M.Dep{n, h, en, s} <> t, part) == Named.hub.names(t, part) : List<&2, String>}
+
+# LAW: an add with no `--rename` of a hub package the ledger records under
+# more than one name is refused
+law hub_open_refused:
+  for +ds: List<&2, M.Dep>
+  for +name: String
+  for +nv: String
+  for several: {True{} == Named.many(Named.hub.names(ds, Named.hub.part(nv))) : Bool}
+  {False{} == String.is_empty(Named.hub.why(ds, name, nv, "")) : Bool}
+
+# LAW: a version the ledger records under another name is refused, whatever
+# `--rename` says
+law same_version_refused:
+  for +n: String
+  for +h: String
+  for +en: String
+  for +nv: String
+  for +t: List<&2, M.Dep>
+  for +name: String
+  for +rename: String
+  for +full: {False{} == String.is_empty(n) : Bool}
+  for +ne: {False{} == String.eq(n, name) : Bool}
+  {False{} == String.is_empty(Named.hub.why(M.Dep{n, h, en, M.Hub{nv}} <> t, name, nv, rename)) : Bool}
+
+# LAW: any other version is not refused under a `--rename` that is a bare key
+# no other source has, however many the ledger records
+law rename_takes_another_version:
+  for +ds: List<&2, M.Dep>
+  for +rename: String
+  for +nv: String
+  for +key: {True{} == Named.bare(rename) : Bool}
+  for other: {"" == Named.hub.held(ds, rename, nv) : String}
+  for free: {False{} == Named.hub.clash(ds, rename, Named.hub.part(nv)) : Bool}
+  {Named.hub.why(ds, rename, nv, rename) == "" : String}

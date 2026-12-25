@@ -7,6 +7,7 @@ import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
 import ../src/add/moves.bend as Mvs
+import ../src/add/world.bend as A
 import ../src/add/relock.bend as AR
 import ../laws/UpgradeRewritesImports.bend as L1
 import ../laws/RewriteKeepsOtherLines.bend as L2
@@ -89,6 +90,11 @@ def Laws.moves_same(dep):
           put_unnamed(h)
         case M.Member{_path, _nv}:
           put_unnamed(h)
+
+def Laws.new_name_moves_nothing(aw, new):
+  %Equal.sym(M.Dep, M.find(A.deps(aw), M.dep.name(AR.dep(aw))), M.Dep{"", "", "", M.Hub{""}}, new)
+    : {Mvs.of(_, AR.dep(aw)) == [] : List<&2, U.Swap>}
+  {==}
 
 def Laws.no_move_writes_nothing(w, none):
   match w:

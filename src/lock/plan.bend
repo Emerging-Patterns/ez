@@ -39,6 +39,7 @@ import ../ledger/manifest.bend as M
 import ../pkg/pkg.bend as K
 import ../pkg/path.bend as Path
 import ../share/pin.bend as Pin
+import ../ez/named.bend as Named
 
 # ---------------------------------------------------------------------------
 # the walk
@@ -560,10 +561,26 @@ def names.open.why(found: Look, +nv: String) -> String:
     case Absent{}:
       "ez: " ++ nv ++ " was never resolved, so there is nothing to lock it from"
 
+# another version of a package among the names ez.toml records, "" for none
+def names.sibling(ns: List<&2, L.Name>, +part: String) -> String:
+  match ns:
+    case []:
+      ""
+    case L.Name{+nv, _hash} <> t:
+      names.missing.pick(String.eq(Named.hub.part(nv), part), nv, _u => names.sibling(t, part))
+
+# what to run for a name ez.toml does not record. An add replaces the version
+# ez.toml has, so when there is one, it says how to keep both.
+def names.unledgered.run(+nv: String, +old: String) -> String:
+  Bool.pick(String, String.is_empty(old),
+    " records no dependency by that name; run `ez add " ++ nv ++ "`",
+    " records " ++ old ++ "; run `ez add " ++ nv ++ " --rename <name>` to keep both, or `ez add " ++
+      nv ++ "` to replace it")
+
 # why a name the project imports and ez.toml does not record stops the lock
-def names.unledgered.why(+nv: String) -> String:
-  "ez: " ++ nv ++ " is imported, and ez.toml records no dependency by that name; " ++
-    "run `ez add " ++ nv ++ "`"
+def names.unledgered.why(+nv: String, lns: List<&2, L.Name>) -> String:
+  "ez: " ++ nv ++ " is imported, and ez.toml" ++
+    names.unledgered.run(nv, names.sibling(lns, Named.hub.part(nv)))
 
 # a reason, or when there is none the next one, looked at only then
 def why.then.at(none: Bool, why: String, rest: Unit -> String) -> String:
@@ -601,7 +618,7 @@ def names.why(
   +bad = names.ruled(need)
   why.then(why.missing(bad, _u => K.unnamed.why(bad)), _v =>
     why.then(why.missing(names.missing(lns, roots), _w =>
-        names.unledgered.why(names.missing(lns, roots))), _x =>
+        names.unledgered.why(names.missing(lns, roots), lns)), _x =>
       why.missing(names.missing(ns, need), _y =>
         names.open.why(look(js, names.missing(ns, need)), names.missing(ns, need)))))
 

@@ -96,7 +96,7 @@ def Laws.add_named_refuses_clash(w, why):
     M5.hread_stops(A.read(w), w,
       hearly_false(String.is_empty(H.early(w)), H.early(w), w,
         pick_full(Bool.or(String.is_empty(A.ref(w)), String.is_empty(A.entry.arg(w))),
-          Named.hub.why(A.deps(w), H.key(w), H.part(w), A.rename(w)),
+          Named.hub.why(A.deps(w), H.key(w), A.target(w), A.rename(w)),
           "ez: " ++ A.target(w) ++ " pins its version; the word after it is the entry, " ++
             "and there is only one", why, {==}))))
 
@@ -203,37 +203,116 @@ def Laws.rename_dotted(a, b):
     {Bool.or(_, Named.bare(a ++ ("." ++ b))) == False{} : Bool}
   M2.bare_dot(a, b)
 
-# LAW: a second, different, non-empty name for a recorded source is moved
-law moved_of:
-  for +n: String
-  for +rename: String
-  for er: {False{} == String.is_empty(rename) : Bool}
-  for en0: {False{} == String.is_empty(n) : Bool}
-  for nr: {False{} == String.eq(n, rename) : Bool}
-  {Named.moved.of(n, rename) == True{} : Bool}
-
-def moved_of(n, rename, er, en0, nr):
-  %er : {Bool.and(Bool.not(_), Bool.and(Bool.not(String.is_empty(n)),
-    Bool.not(String.eq(n, rename)))) == True{} : Bool}
-  %en0 : {Bool.and(Bool.not(_), Bool.not(String.eq(n, rename))) == True{}
-    : Bool}
-  %nr : {Bool.not(_) == True{} : Bool}
+def Laws.names_hold_source(n, _h, _en, url, _rev, _tag, _root, _nar, _vend, t):
+  %Equal.sym(Bool, String.eq(url, url), True{}, Eq.string_eq_self(url))
+    : {Named.names.put(_, n, Named.names(t, url)) == n <> Named.names(t, url) : List<&2, String>}
   {==}
 
-# The ledger's name for the source is `n` (`had_keeps`), and the premises
-# settle the three tests on it.
-def Laws.rename_moved(n, h, en, url, rev, tag, root, nar, vend, t, rename, er, en0, nr):
-  Equal.trans(Bool,
-    Named.moved(M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t, url,
-      rename),
-    Named.moved.of(n, rename),
-    True{},
-    Equal.cong(String, Bool, o => Named.moved.of(o, rename),
-      Named.had(M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t, url,
-        ""),
-      n,
-      M4.had_first(n, h, en, url, rev, tag, root, nar, vend, t, "")),
-    moved_of(n, rename, er, en0, nr))
+def Laws.names_skip_other(n, _h, _en, _s, url, t, ne):
+  %ne : {Named.names.put(_, n, Named.names(t, url)) == Named.names(t, url) : List<&2, String>}
+  {==}
+
+def Laws.open_refused(ds, name, url, rev, entry, several):
+  %several : {False{} == String.is_empty(Bool.pick(String, _, Named.open.why(url, Named.names(ds, url)),
+    Bool.pick(String, String.is_empty(Named.held(ds, name, url, rev, entry)), Named.why(ds, name, url),
+      Named.held.why(url ++ " at " ++ rev, Named.held(ds, name, url, rev, entry), name)))) : Bool}
+  {==}
+
+# LAW: a name another entry holds this commit under is the one found
+law held_first:
+  for +n: String
+  for +h: String
+  for +en: String
+  for +url: String
+  for +rev: String
+  for +tag: String
+  for +root: String
+  for +nar: String
+  for +vend: Bool
+  for +t: List<&2, M.Dep>
+  for +name: String
+  for at: {False{} == String.is_empty(rev) : Bool}
+  for ne: {False{} == String.eq(n, name) : Bool}
+  {n == Named.held(M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t, name, url, rev, en) : String}
+
+def held_first(n, _h, en, url, rev, _tag, _root, _nar, _vend, t, name, at, ne):
+  %ne : {n == Named.had.at(Bool.and(Bool.not(_), Bool.and(String.eq(en, en), Bool.and(
+    Bool.not(String.is_empty(rev)), Bool.and(String.eq(url, url), String.eq(rev, rev))))), n,
+    Named.held(t, name, url, rev, en)) : String}
+  %at : {n == Named.had.at(Bool.and(String.eq(en, en), Bool.and(Bool.not(_),
+    Bool.and(String.eq(url, url), String.eq(rev, rev)))), n, Named.held(t, name, url, rev, en)) : String}
+  %Equal.sym(Bool, String.eq(en, en), True{}, Eq.string_eq_self(en))
+    : {n == Named.had.at(Bool.and(_, Bool.and(String.eq(url, url), String.eq(rev, rev))), n,
+      Named.held(t, name, url, rev, en)) : String}
+  %Equal.sym(Bool, String.eq(url, url), True{}, Eq.string_eq_self(url))
+    : {n == Named.had.at(Bool.and(_, String.eq(rev, rev)), n, Named.held(t, name, url, rev, en)) : String}
+  %Equal.sym(Bool, String.eq(rev, rev), True{}, Eq.string_eq_self(rev))
+    : {n == Named.had.at(_, n, Named.held(t, name, url, rev, en)) : String}
+  {==}
+
+# LAW: a reason that turns on a name found is given when one is
+law held_full:
+  for +old: String
+  for +n: String
+  for +free: String
+  for +why: String
+  for found: {n == old : String}
+  for full: {False{} == String.is_empty(n) : Bool}
+  for said: {False{} == String.is_empty(why) : Bool}
+  {False{} == String.is_empty(Bool.pick(String, String.is_empty(old), free, why)) : Bool}
+
+def held_full(_old, _n, free, why, found, full, said):
+  %found : {False{} == String.is_empty(Bool.pick(String, String.is_empty(_), free, why)) : Bool}
+  %full : {False{} == String.is_empty(Bool.pick(String, _, free, why)) : Bool}
+  said
+
+def Laws.same_commit_refused(n, h, en, url, rev, tag, root, nar, vend, t, name, rename, full, at, ne):
+  +ds : List<&2, M.Dep> = M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t
+  +old = Named.held(ds, name, url, rev, en)
+  +said = Named.held.why(url ++ " at " ++ rev, old, name)
+  pick_full(Named.renamed.ok(rename),
+    Bool.pick(String, Named.open(Named.names(ds, url), rename), Named.open.why(url, Named.names(ds, url)),
+      Bool.pick(String, String.is_empty(old), Named.why(ds, name, url), said)),
+    "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)",
+    pick_full(Named.open(Named.names(ds, url), rename), Named.open.why(url, Named.names(ds, url)),
+      Bool.pick(String, String.is_empty(old), Named.why(ds, name, url), said), {==},
+      held_full(old, n, Named.why(ds, name, url), said,
+        held_first(n, h, en, url, rev, tag, root, nar, vend, t, name, at, ne), full, {==})),
+    {==})
+
+# LAW: a bare key is not empty
+law bare_full:
+  for text: String
+  for key: {True{} == Named.bare(text) : Bool}
+  {False{} == String.is_empty(text) : Bool}
+
+def bare_full(text, key):
+  match text:
+    case SNil{}:
+      Eq.bit.absurd(&2, {False{} == String.is_empty("") : Bool}, Equal.sym(Bool, True{}, False{}, key))
+    case SCon{_c, _t}:
+      {==}
+
+def Laws.rename_takes_another_commit(ds, rename, url, rev, entry, key, other, free):
+  +full : {False{} == String.is_empty(rename) : Bool} = bare_full(rename, key)
+  +all = Named.names(ds, url)
+  +bad = "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)"
+  +old = Named.held(ds, rename, url, rev, entry)
+  %full : {Bool.pick(String, Bool.or(_, Named.bare(rename)), Bool.pick(String, Bool.and(_, Named.many(all)),
+    Named.open.why(url, all), Bool.pick(String, String.is_empty(old), Bool.pick(String, _,
+      "ez: " ++ url ++ " has no name to record it under", Bool.pick(String, Named.clash(ds, rename, url),
+        "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
+          "remove it first, or add this one with --rename", "")), Named.held.why(url ++ " at " ++ rev, old, rename))), bad) == ""
+    : String}
+  %key : {Bool.pick(String, _, Bool.pick(String, String.is_empty(old), Bool.pick(String, Named.clash(ds, rename, url),
+    "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
+      "remove it first, or add this one with --rename", ""), Named.held.why(url ++ " at " ++ rev, old, rename)), bad) == "" : String}
+  %other : {Bool.pick(String, String.is_empty(_), Bool.pick(String, Named.clash(ds, rename, url),
+    "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
+      "remove it first, or add this one with --rename", ""), Named.held.why(url ++ " at " ++ rev, _, rename)) == "" : String}
+  %free : {Bool.pick(String, _, "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
+    "remove it first, or add this one with --rename", "") == "" : String}
+  {==}
 
 # `--rename` is the name (`rename_wins`), and that name is held by another
 # source (`clash_other`).
@@ -277,4 +356,92 @@ def Laws.hub_clash_git(k, _h, _en, _url, _rev, _tag, _root, _nar, _vend, t, part
   %Equal.sym(Bool, String.eq(k, k), True{}, Eq.string_eq_self(k))
     : {Named.hub.clash.at(_, M.Git{_url, _rev, _tag, _root, _nar, _vend}, part,
       Named.hub.clash(t, k, part)) == True{} : Bool}
+  {==}
+
+def Laws.hub_names_hold_part(n, _h, _en, nv, t):
+  %Equal.sym(Bool, String.eq(Named.hub.part(nv), Named.hub.part(nv)), True{},
+    Eq.string_eq_self(Named.hub.part(nv)))
+    : {Named.names.put(_, n, Named.hub.names(t, Named.hub.part(nv))) == n <> Named.hub.names(t, Named.hub.part(nv))
+      : List<&2, String>}
+  {==}
+
+def Laws.hub_names_skip_other(n, _h, _en, _s, part, t, ne):
+  %ne : {Named.names.put(_, n, Named.hub.names(t, part)) == Named.hub.names(t, part) : List<&2, String>}
+  {==}
+
+# LAW: why a hub package is refused, once its name is a key and it is known
+# which version it replaces
+law hub_open_full:
+  for open: Bool
+  for +what: String
+  for +all: List<&2, String>
+  for +rest: String
+  for e: {True{} == open : Bool}
+  {False{} == String.is_empty(Bool.pick(String, open, Named.open.why(what, all), rest)) : Bool}
+
+def hub_open_full(open, _what, _all, _rest, e):
+  match open:
+    case True{}:
+      {==}
+    case False{}:
+      Eq.bit.absurd(&2, {False{} == String.is_empty(_rest) : Bool}, Equal.sym(Bool, True{}, False{}, e))
+
+# what is said of a clash, or nothing
+def hub_clash_why(+ds: List<&2, M.Dep>, +name: String, +nv: String) -> String:
+  Bool.pick(String, Named.hub.clash(ds, name, Named.hub.part(nv)),
+    "ez: ez.toml already has a deps." ++ name ++ " from another source; " ++
+      "remove it first, or add this one with --rename",
+    "")
+
+def Laws.hub_open_refused(ds, name, nv, several):
+  +old = Named.hub.held(ds, name, nv)
+  hub_open_full(Named.many(Named.hub.names(ds, Named.hub.part(nv))), Named.hub.part(nv),
+    Named.hub.names(ds, Named.hub.part(nv)),
+    Bool.pick(String, String.is_empty(old), hub_clash_why(ds, name, nv), Named.held.why(nv, old, name)), several)
+
+# LAW: a name another entry holds this version under is the one found
+law hub_held_first:
+  for +n: String
+  for +h: String
+  for +en: String
+  for +nv: String
+  for +t: List<&2, M.Dep>
+  for +name: String
+  for ne: {False{} == String.eq(n, name) : Bool}
+  {n == Named.hub.held(M.Dep{n, h, en, M.Hub{nv}} <> t, name, nv) : String}
+
+def hub_held_first(n, _h, _en, nv, t, name, ne):
+  %ne : {n == Named.had.at(Bool.and(Bool.not(_), String.eq(nv, nv)), n, Named.hub.held(t, name, nv)) : String}
+  %Equal.sym(Bool, String.eq(nv, nv), True{}, Eq.string_eq_self(nv))
+    : {n == Named.had.at(_, n, Named.hub.held(t, name, nv)) : String}
+  {==}
+
+def Laws.same_version_refused(n, h, en, nv, t, name, rename, full, ne):
+  +ds : List<&2, M.Dep> = M.Dep{n, h, en, M.Hub{nv}} <> t
+  +old = Named.hub.held(ds, name, nv)
+  +all = Named.hub.names(ds, Named.hub.part(nv))
+  pick_full(Named.renamed.ok(rename),
+    Bool.pick(String, Named.open(all, rename), Named.open.why(Named.hub.part(nv), all),
+      Bool.pick(String, String.is_empty(old), hub_clash_why(ds, name, nv), Named.held.why(nv, old, name))),
+    "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)",
+    pick_full(Named.open(all, rename), Named.open.why(Named.hub.part(nv), all),
+      Bool.pick(String, String.is_empty(old), hub_clash_why(ds, name, nv), Named.held.why(nv, old, name)), {==},
+      held_full(old, n, hub_clash_why(ds, name, nv), Named.held.why(nv, old, name),
+        hub_held_first(n, h, en, nv, t, name, ne), full, {==})),
+    {==})
+
+def Laws.rename_takes_another_version(ds, rename, nv, key, other, free):
+  +full : {False{} == String.is_empty(rename) : Bool} = bare_full(rename, key)
+  +all = Named.hub.names(ds, Named.hub.part(nv))
+  +bad = "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)"
+  +old = Named.hub.held(ds, rename, nv)
+  %full : {Bool.pick(String, Bool.or(_, Named.bare(rename)), Bool.pick(String, Bool.and(_, Named.many(all)),
+    Named.open.why(Named.hub.part(nv), all), Bool.pick(String, String.is_empty(old), hub_clash_why(ds, rename, nv),
+      Named.held.why(nv, old, rename))), bad) == "" : String}
+  %key : {Bool.pick(String, _, Bool.pick(String, String.is_empty(old), hub_clash_why(ds, rename, nv),
+    Named.held.why(nv, old, rename)), bad) == "" : String}
+  %other : {Bool.pick(String, String.is_empty(_), hub_clash_why(ds, rename, nv), Named.held.why(nv, _, rename)) == ""
+    : String}
+  %free : {Bool.pick(String, _, "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
+    "remove it first, or add this one with --rename", "") == "" : String}
   {==}

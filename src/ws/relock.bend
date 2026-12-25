@@ -349,24 +349,46 @@ def add.edit(+root: Rooted, +aw: A.World) -> LP.Plan:
 
 # the ledgers a dependency added leaves, once the root's ledger is read: each
 # that records it with its entry moved
-def spread.read(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>, +dep: M.Dep) -> Ledgers:
+def spread.read(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>, +mv: Sp.Moving) -> Ledgers:
   match rd:
     case W.Root{+spec}:
-      Ledgers{Sp.root.book(spec, book, dep), Sp.founds(fs, Sp.dirs(spec, book, fs), dep)}
+      Ledgers{Sp.root.book(spec, book, mv), Sp.founds(fs, Sp.dirs(spec, book, fs), mv)}
     case W.Lone{}:
       Ledgers{book, fs}
     case W.Bad{_why}:
       Ledgers{book, fs}
 
 # the ledgers a dependency added leaves
-def spread(lg: Ledgers, +dep: M.Dep) -> Ledgers:
+def spread(lg: Ledgers, +mv: Sp.Moving) -> Ledgers:
   Ledgers{+book, +fs} = lg
-  spread.read(W.spec.of(Book.text(book)), book, fs, dep)
+  spread.read(W.spec.of(Book.text(book)), book, fs, mv)
 
 # the dependency the add records, as the root reads it
 def add.dep(root: Rooted, +aw: A.World) -> M.Dep:
   Rooted{_at, rel, _book, _found, _listing, _lock} = root
   J.dep.at(W.segs.text(rel), AR.dep(aw))
+
+# every dependency the ledgers of a workspace record, once the root's ledger
+# is read
+def entries.read(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>) -> List<&2, M.Dep>:
+  match rd:
+    case W.Root{+spec}:
+      List.append(&2, M.Dep, Sp.entries.read(Book.read(book)), Sp.entries.founds(fs, Sp.dirs(spec, book, fs)))
+    case W.Lone{}:
+      []
+    case W.Bad{_why}:
+      []
+
+# every dependency the ledgers of a workspace record
+def entries(lg: Ledgers) -> List<&2, M.Dep>:
+  Ledgers{+book, +fs} = lg
+  entries.read(W.spec.of(Book.text(book)), book, fs)
+
+# what the add moves, by what the workspace records before it
+def add.moving(+root: Rooted, +aw: A.World) -> Sp.Moving:
+  +dep = add.dep(root, aw)
+  +ds = entries(rooted.ledgers(root))
+  Sp.Moving{Sp.olds(A.rename(aw), M.dep.name(dep), Sp.several(M.source.dep(dep), ds), ds), dep}
 
 # the ledgers the add's own plan leaves
 def add.own(+root: Rooted, +aw: A.World) -> Ledgers:
@@ -374,14 +396,14 @@ def add.own(+root: Rooted, +aw: A.World) -> Ledgers:
 
 # the ledgers the add leaves
 def add.ledgers(+root: Rooted, +aw: A.World) -> Ledgers:
-  spread(add.own(root, aw), add.dep(root, aw))
+  spread(add.own(root, aw), add.moving(root, aw))
 
 # what the import lines of a workspace have to stop naming, once the root's
 # ledger is read: what each ledger's entry for the dependency moves from
-def swaps.read(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>, +dep: M.Dep) -> List<&2, Upg.Swap>:
+def swaps.read(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>, +mv: Sp.Moving) -> List<&2, Upg.Swap>:
   match rd:
     case W.Root{+spec}:
-      Mvs.join(Sp.swaps.read(Book.read(book), "", dep), Sp.swaps.founds(fs, Sp.dirs(spec, book, fs), dep))
+      Mvs.join(Sp.swaps.read(Book.read(book), "", mv), Sp.swaps.founds(fs, Sp.dirs(spec, book, fs), mv))
     case W.Lone{}:
       []
     case W.Bad{_why}:
@@ -389,9 +411,9 @@ def swaps.read(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>, +dep: M.Dep
 
 # what the import lines of a workspace have to stop naming, for a dependency
 # added to the ledgers a command found
-def swaps.of(lg: Ledgers, +dep: M.Dep) -> List<&2, Upg.Swap>:
+def swaps.of(lg: Ledgers, +mv: Sp.Moving) -> List<&2, Upg.Swap>:
   Ledgers{+book, +fs} = lg
-  swaps.read(W.spec.of(Book.text(book)), book, fs, dep)
+  swaps.read(W.spec.of(Book.text(book)), book, fs, mv)
 
 # the members imported by their hash that moves of import lines move in turn:
 # one whose own import lines move has another hash (ws/moved.bend,
@@ -411,7 +433,7 @@ def swaps.on(ss: List<&2, Upg.Swap>, +lg: Ledgers, +listing: LW.Listing, +lock: 
 # what the import lines under the root move from and to: the entry the add
 # replaces, those of every other ledger, and the members they move in turn
 def add.swaps(+root: Rooted, +aw: A.World) -> List<&2, Upg.Swap>:
-  swaps.on(Mvs.join(AR.swaps(aw), swaps.of(rooted.ledgers(root), add.dep(root, aw))),
+  swaps.on(Mvs.join(AR.swaps(aw), swaps.of(rooted.ledgers(root), add.moving(root, aw))),
     add.ledgers(root, aw), rooted.listing(root), rooted.lock(root))
 
 # the root with its files as moves of their import lines leave them

@@ -85,6 +85,7 @@ def Laws.ref_moves_other(src, _rc, _rt):
 
 def Laws.add_keeps_one_pin(
   dir,
+  olds,
   key,
   oh,
   entry,
@@ -102,13 +103,14 @@ def Laws.add_keeps_one_pin(
   nroot,
   nnar,
   nvend,
+  pick,
   same
 ):
   %Equal.sym(M.Dep, Sp.repin(dir, M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}},
-      M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}),
+      Sp.Moving{olds, M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}}),
     M.Dep{key, nh, entry, M.Git{url, nrev, ntag, nroot, nnar, vend}},
-    L1.repin_git(dir, key, oh, entry, url, rev, tag, root, nar, vend, name, nh, nu, nrev, ntag, nroot, nnar, nvend,
-      same))
+    L1.repin_git(dir, olds, key, oh, entry, url, rev, tag, root, nar, vend, name, nh, nu, nrev, ntag, nroot,
+      nnar, nvend, pick, same))
     : {J.pin.same(J.source.at(dir, M.source.dep(_)), M.Git{nu, nrev, ntag, nroot, nnar, nvend}) == True{} : Bool}
   %Equal.sym(Bool, String.eq(nrev, nrev), True{}, Eq.string_eq_self(nrev))
     : {Bool.and(_, String.eq(ntag, ntag)) == True{} : Bool}

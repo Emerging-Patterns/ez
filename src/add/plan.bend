@@ -317,7 +317,7 @@ def name(+world: A.World) -> String:
 
 # why that name cannot be recorded, "" when it can
 def why(+world: A.World) -> String:
-  Named.why.as(A.deps(world), name(world), A.url(world), A.rename(world))
+  Named.why.as(A.deps(world), name(world), A.url(world), rev(world), entry(world), A.rename(world))
 
 # ---------------------------------------------------------------------------
 # what is decided before the walk
@@ -331,12 +331,13 @@ def decided(+world: A.World) -> Bool:
 # why the name is refused before anything is asked, "" when it is not. A
 # `--rename` that is no key is always refused here, and a clash only when
 # the ledger alone decides the name; one that turns on the checkout's
-# `[package] name` is decided after the walk.
+# `[package] name` is decided after the walk, and so is the same commit
+# under a second name.
 def early(+world: A.World) -> String:
   Bool.pick(String, decided(world),
     Named.why.as(A.deps(world),
       Named.as(A.deps(world), A.url(world), A.rename(world), "", A.fresh(world)),
-      A.url(world), A.rename(world)),
+      A.url(world), "", "", A.rename(world)),
     "")
 
 # where the World stands before the walk: every answer it needs is in, a

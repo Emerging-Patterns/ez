@@ -160,7 +160,7 @@ def decide.name(got: Maybe<&2, W.Answer>, +world: A.World) -> Verdict:
 def early(+world: A.World) -> String:
   Bool.pick(String,
     Bool.or(String.is_empty(A.ref(world)), String.is_empty(A.entry.arg(world))),
-    Named.hub.why(A.deps(world), key(world), part(world), A.rename(world)),
+    Named.hub.why(A.deps(world), key(world), nv(world), A.rename(world)),
     "ez: " ++ nv(world) ++ " pins its version; the word after it is the entry, " ++
       "and there is only one")
 

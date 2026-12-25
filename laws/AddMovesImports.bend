@@ -6,8 +6,10 @@
 # hash when the new source has no name. Every other line is left byte for
 # byte, a file with no such line is not written, and neither is a file under
 # `.ez/`, which is a package's and not the project's. An add that moves
-# nothing rewrites nothing. The lock is made from the files as the add leaves
-# them.
+# nothing rewrites nothing, and neither does one that records a package under
+# a name the ledger does not have, so a version added beside another
+# (laws/DependencyNameChosen.bend) leaves the lines that import the other. The
+# lock is made from the files as the add leaves them.
 #
 # The laws are over the moves an add makes (`Mvs.of`), what a listed file
 # holds afterwards (`Mvs.next`), and the files the plan writes
@@ -28,6 +30,7 @@ import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
 import ../src/add/moves.bend as Mvs
+import ../src/add/world.bend as A
 import ../src/add/relock.bend as AR
 import ./UpgradeRewritesImports.bend as L1
 import ./RewriteKeepsOtherLines.bend as L2
@@ -64,6 +67,13 @@ law moves_git:
 law moves_same:
   for +dep: M.Dep
   {Mvs.of(dep, dep) == [] : List<&2, U.Swap>}
+
+# LAW: and so does one under a name the ledger does not have, whatever other
+# versions of the package it records
+law new_name_moves_nothing:
+  for +aw: A.World
+  for new: {M.find(A.deps(aw), M.dep.name(AR.dep(aw))) == M.Dep{"", "", "", M.Hub{""}} : M.Dep}
+  {AR.swaps(aw) == [] : List<&2, U.Swap>}
 
 # LAW: and an add with no move writes no file and leaves the lock the files
 # git lists as they are

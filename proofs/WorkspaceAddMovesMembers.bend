@@ -21,7 +21,254 @@ import ./lemmas/AsksReadBack.bend as M9
 # ---------------------------------------------------------------------------
 # one entry
 
-def Laws.repin_hub(_dir, key, oh, oe, on, name, nh, ne, nn, full, part):
+# LAW: an `or` with a half that answered True is True
+law or_true:
+  for a: Bool
+  {Bool.or(a, True{}) == True{} : Bool}
+
+def or_true(a):
+  match a:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+# LAW: a pin that is held is held behind any other
+law pin_put_holds:
+  for hit: Bool
+  for +at: String
+  for +rest: List<&2, String>
+  for +own: String
+  for +yes: {Sp.held(rest, own) == True{} : Bool}
+  {Sp.held(Sp.pins.put(hit, at, rest), own) == True{} : Bool}
+
+def pin_put_holds(hit, at, rest, own, yes):
+  match hit:
+    case True{}:
+      %Equal.sym(Bool, Sp.held(rest, own), True{}, yes) : {Bool.or(String.eq(at, own), _) == True{} : Bool}
+      or_true(String.eq(at, own))
+    case False{}:
+      yes
+
+# LAW: what an entry of a key the add replaces is pinned at is held, wherever
+# the entry is
+law pins_hold:
+  for pre: List<&2, M.Dep>
+  for +every: Bool
+  for +key: String
+  for +own: M.Dep
+  for +tl: List<&2, M.Dep>
+  for +hit: {Bool.or(every, String.eq(M.dep.name(own), key)) == True{} : Bool}
+  {Sp.held(Sp.pins(every, key, List.append(&2, M.Dep, pre, own <> tl)), Sp.pin(M.source.dep(own))) == True{} : Bool}
+
+def pins_hold(pre, every, key, own, tl, hit):
+  match pre:
+    case []:
+      %Equal.sym(Bool, Bool.or(every, String.eq(M.dep.name(own), key)), True{}, hit)
+        : {Sp.held(Sp.pins.put(_, Sp.pin(M.source.dep(own)), Sp.pins(every, key, tl)), Sp.pin(M.source.dep(own)))
+          == True{} : Bool}
+      %Equal.sym(Bool, String.eq(Sp.pin(M.source.dep(own)), Sp.pin(M.source.dep(own))), True{},
+        Eq.string_eq_self(Sp.pin(M.source.dep(own))))
+        : {Bool.or(_, Sp.held(Sp.pins(every, key, tl), Sp.pin(M.source.dep(own)))) == True{} : Bool}
+      {==}
+    case +hd <> +mt:
+      pin_put_holds(Bool.or(every, String.eq(M.dep.name(hd), key)), Sp.pin(M.source.dep(hd)),
+        Sp.pins(every, key, List.append(&2, M.Dep, mt, own <> tl)), Sp.pin(M.source.dep(own)),
+        pins_hold(mt, every, key, own, tl, hit))
+
+# LAW: an entry of another key adds nothing, when the add replaces one key's
+law pins_skip:
+  for +every: Bool
+  for +key: String
+  for +own: M.Dep
+  for +tl: List<&2, M.Dep>
+  for one: {every == False{} : Bool}
+  for ne: {String.eq(M.dep.name(own), key) == False{} : Bool}
+  {Sp.pins(every, key, own <> tl) == Sp.pins(every, key, tl) : List<&2, String>}
+
+def pins_skip(every, key, own, tl, one, ne):
+  %Equal.sym(Bool, String.eq(M.dep.name(own), key), False{}, ne)
+    : {Sp.pins.put(Bool.or(every, _), Sp.pin(M.source.dep(own)), Sp.pins(every, key, tl)) == Sp.pins(every, key, tl)
+      : List<&2, String>}
+  %Equal.sym(Bool, every, False{}, one)
+    : {Sp.pins.put(Bool.or(_, False{}), Sp.pin(M.source.dep(own)), Sp.pins(every, key, tl)) == Sp.pins(every, key, tl)
+      : List<&2, String>}
+  {==}
+
+def Laws.plain_replaces_every_version(key, pre, own, tl):
+  pins_hold(pre, True{}, key, own, tl, {==})
+
+def Laws.every_add_replaces_its_key(rename, several, pre, own, tl):
+  +every = Bool.and(String.is_empty(rename), Bool.not(several))
+  pins_hold(pre, every, M.dep.name(own), own, tl,
+    Equal.trans(Bool, Bool.or(every, String.eq(M.dep.name(own), M.dep.name(own))), Bool.or(every, True{}), True{},
+      Equal.cong(Bool, Bool, b => Bool.or(every, b), String.eq(M.dep.name(own), M.dep.name(own)), True{},
+        Eq.string_eq_self(M.dep.name(own))), or_true(every)))
+
+def Laws.rename_replaces_no_other(rename, key, several, own, tl, given, ne):
+  pins_skip(Bool.and(String.is_empty(rename), Bool.not(several)), key, own, tl,
+    Equal.cong(Bool, Bool, b => Bool.and(b, Bool.not(several)), String.is_empty(rename), False{}, given), ne)
+
+def Laws.several_replace_no_other(rename, key, own, tl, ne):
+  pins_skip(Bool.and(String.is_empty(rename), False{}), key, own, tl, Str.and_false(String.is_empty(rename)), ne)
+
+# LAW: a version another than this one is found whatever comes before it
+law differs_after:
+  for mid: List<&2, M.Dep>
+  for +part: String
+  for +kb: String
+  for +hb: String
+  for +eb: String
+  for +vb: String
+  for +tl: List<&2, M.Dep>
+  for +va: String
+  for +pb: {Sp.part.eq(Named.hub.part(vb), part) == True{} : Bool}
+  for +ne: {String.eq(vb, va) == False{} : Bool}
+  {Sp.differs(Sp.versions(List.append(&2, M.Dep, mid, M.Dep{kb, hb, eb, M.Hub{vb}} <> tl), part), va) == True{} : Bool}
+
+# LAW: and whatever an entry before it adds
+law differs_behind:
+  for src: M.Source
+  for +part: String
+  for +rest: List<&2, String>
+  for +va: String
+  for +yes: {Sp.differs(rest, va) == True{} : Bool}
+  {Sp.differs(List.append(&2, String, Sp.version(src, part), rest), va) == True{} : Bool}
+
+# LAW: whether or not it is a version of the package
+law differs_put:
+  for hit: Bool
+  for +nv: String
+  for +rest: List<&2, String>
+  for +va: String
+  for +yes: {Sp.differs(rest, va) == True{} : Bool}
+  {Sp.differs(List.append(&2, String, Bool.pick(List<&2, String>, hit, [nv], []), rest), va) == True{} : Bool}
+
+def differs_put(hit, nv, rest, va, yes):
+  match hit:
+    case True{}:
+      %Equal.sym(Bool, Sp.differs(rest, va), True{}, yes)
+        : {Bool.or(Bool.not(String.eq(nv, va)), _) == True{} : Bool}
+      or_true(Bool.not(String.eq(nv, va)))
+    case False{}:
+      yes
+
+def differs_behind(src, part, rest, va, yes):
+  match src:
+    case M.Hub{+nv}:
+      differs_put(Sp.part.eq(Named.hub.part(nv), part), nv, rest, va, yes)
+    case M.Git{_u, _r, _t, _o, _n, _v}:
+      yes
+    case M.Member{_p, _n}:
+      yes
+
+def differs_after(mid, part, kb, hb, eb, vb, tl, va, pb, ne):
+  match mid:
+    case []:
+      %Equal.sym(Bool, Sp.part.eq(Named.hub.part(vb), part), True{}, pb)
+        : {Sp.differs(List.append(&2, String, Bool.pick(List<&2, String>, _, [vb], []), Sp.versions(tl, part)), va)
+          == True{} : Bool}
+      %Equal.sym(Bool, String.eq(vb, va), False{}, ne)
+        : {Bool.or(Bool.not(_), Sp.differs(Sp.versions(tl, part), va)) == True{} : Bool}
+      {==}
+    case hd <> +mt:
+      match hd:
+        case M.Dep{_k, _h, _e, src}:
+          differs_behind(src, part, Sp.versions(List.append(&2, M.Dep, mt, M.Dep{kb, hb, eb, M.Hub{vb}} <> tl), part),
+            va, differs_after(mt, part, kb, hb, eb, vb, tl, va, pb, ne))
+
+def Laws.two_versions_are_several(nv, _ka, _ha, _ea, va, mid, kb, hb, eb, vb, tl, pa, pb, ne):
+  %Equal.sym(Bool, Sp.part.eq(Named.hub.part(va), Named.hub.part(nv)), True{}, pa)
+    : {Sp.apart(List.append(&2, String, Bool.pick(List<&2, String>, _, [va], []),
+        Sp.versions(List.append(&2, M.Dep, mid, M.Dep{kb, hb, eb, M.Hub{vb}} <> tl), Named.hub.part(nv)))) == True{}
+      : Bool}
+  differs_after(mid, Named.hub.part(nv), kb, hb, eb, vb, tl, va, pb, ne)
+
+def Laws.repin_other_pin(dir, olds, own, dep, other):
+  %Equal.sym(Bool, Sp.held(olds, Sp.pin(M.source.dep(own))), False{}, other)
+    : {Sp.repin.at(_, dir, own, dep) == own : M.Dep}
+  {==}
+
+# LAW: a hub entry's source, once it is known whether it takes the add's, is
+# told by the two sources alone
+law put_source:
+  for hit: Bool
+  for +ka: String
+  for +ha: String
+  for +ea: String
+  for +kb: String
+  for +hb: String
+  for +eb: String
+  for +nv: String
+  for +nn: String
+  for dep: M.Dep
+  {M.source.dep(Sp.repin.put(hit, M.Dep{ka, ha, ea, M.Hub{nv}}, M.Hub{nn}, dep))
+    == M.source.dep(Sp.repin.put(hit, M.Dep{kb, hb, eb, M.Hub{nv}}, M.Hub{nn}, dep)) : M.Source}
+
+def put_source(hit, _ka, _ha, _ea, _kb, _hb, _eb, _nv, _nn, dep):
+  match hit:
+    case True{}:
+      match dep:
+        case M.Dep{_n, _h, _e, _s}:
+          {==}
+    case False{}:
+      {==}
+
+# LAW: whatever the source the add records
+law hub_source:
+  for src: M.Source
+  for +ka: String
+  for +ha: String
+  for +ea: String
+  for +kb: String
+  for +hb: String
+  for +eb: String
+  for +nv: String
+  for +dep: M.Dep
+  {M.source.dep(Sp.repin.hub(src, nv, M.Dep{ka, ha, ea, M.Hub{nv}}, dep))
+    == M.source.dep(Sp.repin.hub(src, nv, M.Dep{kb, hb, eb, M.Hub{nv}}, dep)) : M.Source}
+
+def hub_source(src, ka, ha, ea, kb, hb, eb, nv, dep):
+  match src:
+    case M.Hub{+nn}:
+      put_source(Sp.part.eq(Named.hub.part(nv), Named.hub.part(nn)), ka, ha, ea, kb, hb, eb, nv, nn, dep)
+    case M.Git{_u, _r, _t, _o, _n, _v}:
+      {==}
+    case M.Member{_p, _n}:
+      {==}
+
+# LAW: and whether or not the add replaces that version
+law at_source:
+  for hit: Bool
+  for +da: String
+  for +ka: String
+  for +ha: String
+  for +ea: String
+  for +db: String
+  for +kb: String
+  for +hb: String
+  for +eb: String
+  for +nv: String
+  for +dep: M.Dep
+  {M.source.dep(Sp.repin.at(hit, da, M.Dep{ka, ha, ea, M.Hub{nv}}, dep))
+    == M.source.dep(Sp.repin.at(hit, db, M.Dep{kb, hb, eb, M.Hub{nv}}, dep)) : M.Source}
+
+def at_source(hit, _da, ka, ha, ea, _db, kb, hb, eb, nv, dep):
+  match hit:
+    case True{}:
+      hub_source(M.source.dep(dep), ka, ha, ea, kb, hb, eb, nv, dep)
+    case False{}:
+      {==}
+
+def Laws.one_version_stays_one(mv, nv, da, ka, ha, ea, db, kb, hb, eb):
+  match mv:
+    case Sp.Moving{+olds, +dep}:
+      at_source(Sp.held(olds, nv), da, ka, ha, ea, db, kb, hb, eb, nv, dep)
+
+def Laws.repin_hub(dir, olds, key, oh, oe, on, name, nh, ne, nn, pick, full, part):
+  %Equal.sym(Bool, Sp.held(olds, on), True{}, pick)
+    : {Sp.repin.at(_, dir, M.Dep{key, oh, oe, M.Hub{on}}, M.Dep{name, nh, ne, M.Hub{nn}})
+      == M.Dep{key, nh, ne, M.Hub{nn}} : M.Dep}
   %Equal.sym(Bool, String.is_empty(Named.hub.part(nn)), False{}, full)
     : {Sp.repin.put(Bool.and(Bool.not(_), String.eq(Named.hub.part(on), Named.hub.part(nn))),
         M.Dep{key, oh, oe, M.Hub{on}}, M.Hub{nn}, M.Dep{name, nh, ne, M.Hub{nn}}) == M.Dep{key, nh, ne, M.Hub{nn}}
@@ -31,7 +278,38 @@ def Laws.repin_hub(_dir, key, oh, oe, on, name, nh, ne, nn, full, part):
       == M.Dep{key, nh, ne, M.Hub{nn}} : M.Dep}
   {==}
 
-def Laws.repin_other_hub(_dir, key, oh, oe, on, name, nh, ne, nn, part):
+# LAW: an entry its source keeps as it was is so whatever the add replaces
+law at_keeps:
+  for hit: Bool
+  for +dir: String
+  for +own: M.Dep
+  for +dep: M.Dep
+  for kept: {Sp.repin.src(M.source.dep(own), dir, own, dep) == own : M.Dep}
+  {Sp.repin.at(hit, dir, own, dep) == own : M.Dep}
+
+def at_keeps(hit, _dir, _own, _dep, kept):
+  match hit:
+    case True{}:
+      kept
+    case False{}:
+      {==}
+
+# LAW: a hub package of another name part keeps its entry as it was
+law src_other_hub:
+  for +dir: String
+  for +key: String
+  for +oh: String
+  for +oe: String
+  for +on: String
+  for name: String
+  for +nh: String
+  for +ne: String
+  for +nn: String
+  for part: {String.eq(Named.hub.part(on), Named.hub.part(nn)) == False{} : Bool}
+  {Sp.repin.src(M.Hub{on}, dir, M.Dep{key, oh, oe, M.Hub{on}}, M.Dep{name, nh, ne, M.Hub{nn}})
+    == M.Dep{key, oh, oe, M.Hub{on}} : M.Dep}
+
+def src_other_hub(_dir, key, oh, oe, on, name, nh, ne, nn, part):
   %Equal.sym(Bool, Sp.part.eq(Named.hub.part(on), Named.hub.part(nn)), False{},
     Equal.trans(Bool, Sp.part.eq(Named.hub.part(on), Named.hub.part(nn)),
       Bool.and(Bool.not(String.is_empty(Named.hub.part(nn))), False{}), False{},
@@ -42,8 +320,13 @@ def Laws.repin_other_hub(_dir, key, oh, oe, on, name, nh, ne, nn, part):
       == M.Dep{key, oh, oe, M.Hub{on}} : M.Dep}
   {==}
 
+def Laws.repin_other_hub(dir, olds, key, oh, oe, on, name, nh, ne, nn, part):
+  at_keeps(Sp.held(olds, on), dir, M.Dep{key, oh, oe, M.Hub{on}}, M.Dep{name, nh, ne, M.Hub{nn}},
+    src_other_hub(dir, key, oh, oe, on, name, nh, ne, nn, part))
+
 def Laws.repin_git(
   dir,
+  olds,
   key,
   oh,
   entry,
@@ -61,8 +344,13 @@ def Laws.repin_git(
   nroot,
   nnar,
   nvend,
+  pick,
   same
 ):
+  %Equal.sym(Bool, Sp.held(olds, rev), True{}, pick)
+    : {Sp.repin.at(_, dir, M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}},
+        M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}})
+      == M.Dep{key, nh, entry, M.Git{url, nrev, ntag, nroot, nnar, vend}} : M.Dep}
   %Equal.sym(Bool, String.eq(Path.anchor(dir, url), nu), True{}, same)
     : {Sp.repin.put(Bool.and(_, String.eq(entry, entry)), M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}},
         M.Git{url, nrev, ntag, nroot, nnar, vend}, M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}})
@@ -73,7 +361,33 @@ def Laws.repin_git(
       == M.Dep{key, nh, entry, M.Git{url, nrev, ntag, nroot, nnar, vend}} : M.Dep}
   {==}
 
-def Laws.repin_other_git(
+# LAW: and so does a git source of another url
+law src_other_git:
+  for +dir: String
+  for +key: String
+  for +oh: String
+  for +oe: String
+  for +url: String
+  for +rev: String
+  for +tag: String
+  for +root: String
+  for +nar: String
+  for +vend: Bool
+  for name: String
+  for +nh: String
+  for +ne: String
+  for +nu: String
+  for +nrev: String
+  for +ntag: String
+  for +nroot: String
+  for +nnar: String
+  for +nvend: Bool
+  for other: {String.eq(Path.anchor(dir, url), nu) == False{} : Bool}
+  {Sp.repin.src(M.Git{url, rev, tag, root, nar, vend}, dir, M.Dep{key, oh, oe, M.Git{url, rev, tag, root, nar, vend}},
+    M.Dep{name, nh, ne, M.Git{nu, nrev, ntag, nroot, nnar, nvend}})
+    == M.Dep{key, oh, oe, M.Git{url, rev, tag, root, nar, vend}} : M.Dep}
+
+def src_other_git(
   dir,
   key,
   oh,
@@ -101,8 +415,38 @@ def Laws.repin_other_git(
       == M.Dep{key, oh, oe, M.Git{url, rev, tag, root, nar, vend}} : M.Dep}
   {==}
 
-def Laws.repin_member(_dir, _key, _oh, _oe, _path, _named, _dep):
-  {==}
+def Laws.repin_other_git(
+  dir,
+  olds,
+  key,
+  oh,
+  oe,
+  url,
+  rev,
+  tag,
+  root,
+  nar,
+  vend,
+  name,
+  nh,
+  ne,
+  nu,
+  nrev,
+  ntag,
+  nroot,
+  nnar,
+  nvend,
+  other
+):
+  at_keeps(Sp.held(olds, rev), dir, M.Dep{key, oh, oe, M.Git{url, rev, tag, root, nar, vend}},
+    M.Dep{name, nh, ne, M.Git{nu, nrev, ntag, nroot, nnar, nvend}},
+    src_other_git(dir, key, oh, oe, url, rev, tag, root, nar, vend, name, nh, ne, nu, nrev, ntag, nroot,
+      nnar, nvend, other))
+
+def Laws.repin_member(dir, key, oh, oe, path, named, mv):
+  match mv:
+    case Sp.Moving{+olds, +dep}:
+      at_keeps(Sp.held(olds, ""), dir, M.Dep{key, oh, oe, M.Member{path, named}}, dep, {==})
 
 # LAW: an entry keeps its key whether or not it takes what the add records
 law put_key:
@@ -175,8 +519,25 @@ def src_key(src, dir, own, dep):
     case M.Member{_p, _n}:
       {==}
 
-def Laws.repin_keeps_key(dir, own, dep):
-  src_key(M.source.dep(own), dir, own, dep)
+# LAW: whether or not the add replaces its pin
+law at_key:
+  for hit: Bool
+  for +dir: String
+  for +own: M.Dep
+  for +dep: M.Dep
+  {M.dep.name(Sp.repin.at(hit, dir, own, dep)) == M.dep.name(own) : String}
+
+def at_key(hit, dir, own, dep):
+  match hit:
+    case True{}:
+      src_key(M.source.dep(own), dir, own, dep)
+    case False{}:
+      {==}
+
+def Laws.repin_keeps_key(dir, own, mv):
+  match mv:
+    case Sp.Moving{+olds, +dep}:
+      at_key(Sp.held(olds, Sp.pin(M.source.dep(own))), dir, own, dep)
 
 # ---------------------------------------------------------------------------
 # one ledger
@@ -211,15 +572,26 @@ def blank_stays(src, dep):
     case M.Member{_p, _n}:
       {==}
 
+# LAW: whatever the add replaces
+law blank_repin:
+  for +dir: String
+  for mv: Sp.Moving
+  {Sp.repin(dir, M.Dep{"", "", "", M.Hub{""}}, mv) == M.Dep{"", "", "", M.Hub{""}} : M.Dep}
+
+def blank_repin(dir, mv):
+  match mv:
+    case Sp.Moving{+olds, +dep}:
+      at_keeps(Sp.held(olds, ""), dir, M.Dep{"", "", "", M.Hub{""}}, dep, blank_stays(M.source.dep(dep), dep))
+
 # LAW: the entry a search picks, moved, is the moved one it picks
 law pick_repin:
   for hit: Bool
   for +dir: String
   for +own: M.Dep
   for +rest: M.Dep
-  for +dep: M.Dep
-  {M.find.pick(hit, Sp.repin(dir, own, dep), Sp.repin(dir, rest, dep))
-    == Sp.repin(dir, M.find.pick(hit, own, rest), dep) : M.Dep}
+  for +mv: Sp.Moving
+  {M.find.pick(hit, Sp.repin(dir, own, mv), Sp.repin(dir, rest, mv))
+    == Sp.repin(dir, M.find.pick(hit, own, rest), mv) : M.Dep}
 
 def pick_repin(hit, _dir, _own, _rest, _dep):
   match hit:
@@ -228,74 +600,74 @@ def pick_repin(hit, _dir, _own, _rest, _dep):
     case False{}:
       {==}
 
-def Laws.ledger_repins_each(dir, ds, dep, key):
+def Laws.ledger_repins_each(dir, ds, mv, key):
   match ds:
     case []:
-      Equal.sym(M.Dep, Sp.repin(dir, M.Dep{"", "", "", M.Hub{""}}, dep), M.Dep{"", "", "", M.Hub{""}},
-        blank_stays(M.source.dep(dep), dep))
+      Equal.sym(M.Dep, Sp.repin(dir, M.Dep{"", "", "", M.Hub{""}}, mv), M.Dep{"", "", "", M.Hub{""}},
+        blank_repin(dir, mv))
     case +hd <> +tl:
       %Equal.sym(M.Dep, M.find.at(hd, M.find(tl, key), key),
         M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), M9.find_at(hd, M.find(tl, key), key))
-        : {M.find.at(Sp.repin(dir, hd, dep), M.find(Sp.repins(dir, tl, dep), key), key) == Sp.repin(dir, _, dep)
+        : {M.find.at(Sp.repin(dir, hd, mv), M.find(Sp.repins(dir, tl, mv), key), key) == Sp.repin(dir, _, mv)
           : M.Dep}
-      %Equal.sym(M.Dep, M.find.at(Sp.repin(dir, hd, dep), M.find(Sp.repins(dir, tl, dep), key), key),
-        M.find.pick(String.eq(M.dep.name(Sp.repin(dir, hd, dep)), key), Sp.repin(dir, hd, dep),
-          M.find(Sp.repins(dir, tl, dep), key)),
-        M9.find_at(Sp.repin(dir, hd, dep), M.find(Sp.repins(dir, tl, dep), key), key))
-        : {_ == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), dep) : M.Dep}
-      %Equal.sym(String, M.dep.name(Sp.repin(dir, hd, dep)), M.dep.name(hd), Laws.repin_keeps_key(dir, hd, dep))
-        : {M.find.pick(String.eq(_, key), Sp.repin(dir, hd, dep), M.find(Sp.repins(dir, tl, dep), key))
-          == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), dep) : M.Dep}
-      %Equal.sym(M.Dep, M.find(Sp.repins(dir, tl, dep), key), Sp.repin(dir, M.find(tl, key), dep),
-        Laws.ledger_repins_each(dir, tl, dep, key))
-        : {M.find.pick(String.eq(M.dep.name(hd), key), Sp.repin(dir, hd, dep), _)
-          == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), dep) : M.Dep}
-      pick_repin(String.eq(M.dep.name(hd), key), dir, hd, M.find(tl, key), dep)
+      %Equal.sym(M.Dep, M.find.at(Sp.repin(dir, hd, mv), M.find(Sp.repins(dir, tl, mv), key), key),
+        M.find.pick(String.eq(M.dep.name(Sp.repin(dir, hd, mv)), key), Sp.repin(dir, hd, mv),
+          M.find(Sp.repins(dir, tl, mv), key)),
+        M9.find_at(Sp.repin(dir, hd, mv), M.find(Sp.repins(dir, tl, mv), key), key))
+        : {_ == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), mv) : M.Dep}
+      %Equal.sym(String, M.dep.name(Sp.repin(dir, hd, mv)), M.dep.name(hd), Laws.repin_keeps_key(dir, hd, mv))
+        : {M.find.pick(String.eq(_, key), Sp.repin(dir, hd, mv), M.find(Sp.repins(dir, tl, mv), key))
+          == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), mv) : M.Dep}
+      %Equal.sym(M.Dep, M.find(Sp.repins(dir, tl, mv), key), Sp.repin(dir, M.find(tl, key), mv),
+        Laws.ledger_repins_each(dir, tl, mv, key))
+        : {M.find.pick(String.eq(M.dep.name(hd), key), Sp.repin(dir, hd, mv), _)
+          == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), mv) : M.Dep}
+      pick_repin(String.eq(M.dep.name(hd), key), dir, hd, M.find(tl, key), mv)
 
 def Laws.ledger_keeps_rest(_dir, _name, _entry, _bin, _hub, _pubas, _pubver, _ds, _ts, _dep):
   {==}
 
-def Laws.member_same_keeps_bytes(dir, book, dep, mm, rd, same):
+def Laws.member_same_keeps_bytes(dir, book, mv, mm, rd, same):
   %Equal.sym(M.Read, Book.read(book), M.Good{mm}, rd)
-    : {Sp.book.read(_, dir, book, dep, m => Rend.show(m)) == book : Book.Book}
-  %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)), True{}, same)
-    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, dep)),
-      Sp.repin.ledger(dir, mm, dep))) == book : Book.Book}
+    : {Sp.book.read(_, dir, book, mv, m => Rend.show(m)) == book : Book.Book}
+  %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, mv)), Rend.show(mm)), True{}, same)
+    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, mv)),
+      Sp.repin.ledger(dir, mm, mv))) == book : Book.Book}
   {==}
 
-def Laws.member_moved_rendered(dir, book, dep, mm, rd, moved):
+def Laws.member_moved_rendered(dir, book, mv, mm, rd, moved):
   %Equal.sym(M.Read, Book.read(book), M.Good{mm}, rd)
-    : {Sp.book.read(_, dir, book, dep, m => Rend.show(m))
-      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, dep)),
-      Sp.repin.ledger(dir, mm, dep)) : Book.Book}
-  %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, dep)), Rend.show(mm)), False{}, moved)
-    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, dep)),
-      Sp.repin.ledger(dir, mm, dep)))
-      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, dep)),
-      Sp.repin.ledger(dir, mm, dep)) : Book.Book}
+    : {Sp.book.read(_, dir, book, mv, m => Rend.show(m))
+      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, mv)),
+      Sp.repin.ledger(dir, mm, mv)) : Book.Book}
+  %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, mv)), Rend.show(mm)), False{}, moved)
+    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, mv)),
+      Sp.repin.ledger(dir, mm, mv)))
+      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, mv)),
+      Sp.repin.ledger(dir, mm, mv)) : Book.Book}
   {==}
 
 # ---------------------------------------------------------------------------
 # every ledger under the root
 
-def Laws.found_member(dirs, at, book, tl, dep, ledger, own, yes):
+def Laws.found_member(dirs, at, book, tl, mv, ledger, own, yes):
   %Equal.sym(Maybe<&2, WWorkspace.Ledger>, WWorkspace.ledger.of(at, Book.text(book)), Some{ledger}, own)
-    : {Sp.found.at(_, dirs, at, book, dep) <> Sp.founds(tl, dirs, dep)
-      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, dep)}
-        <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
+    : {Sp.found.at(_, dirs, at, book, mv) <> Sp.founds(tl, dirs, mv)
+      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, mv)}
+        <> Sp.founds(tl, dirs, mv) : List<&2, J.Found>}
   %Equal.sym(Bool, WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)), True{}, yes)
-    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, dep) <> Sp.founds(tl, dirs, dep)
-      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, dep)}
-        <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
+    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, mv) <> Sp.founds(tl, dirs, mv)
+      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, mv)}
+        <> Sp.founds(tl, dirs, mv) : List<&2, J.Found>}
   {==}
 
-def Laws.found_other(dirs, at, book, tl, dep, ledger, own, no):
+def Laws.found_other(dirs, at, book, tl, mv, ledger, own, no):
   %Equal.sym(Maybe<&2, WWorkspace.Ledger>, WWorkspace.ledger.of(at, Book.text(book)), Some{ledger}, own)
-    : {Sp.found.at(_, dirs, at, book, dep) <> Sp.founds(tl, dirs, dep)
-      == J.Found{at, book} <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
+    : {Sp.found.at(_, dirs, at, book, mv) <> Sp.founds(tl, dirs, mv)
+      == J.Found{at, book} <> Sp.founds(tl, dirs, mv) : List<&2, J.Found>}
   %Equal.sym(Bool, WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)), False{}, no)
-    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, dep) <> Sp.founds(tl, dirs, dep)
-      == J.Found{at, book} <> Sp.founds(tl, dirs, dep) : List<&2, J.Found>}
+    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, mv) <> Sp.founds(tl, dirs, mv)
+      == J.Found{at, book} <> Sp.founds(tl, dirs, mv) : List<&2, J.Found>}
   {==}
 
 def Laws.ledger_written(name, at, old, new, rest, ne):
@@ -317,18 +689,6 @@ def Laws.founds_written(_name, _at, _old, _new, _os, _ns):
 
 def Laws.ledger_moves_imports(_dir, _own, _tl, _dep):
   {==}
-
-# LAW: an `or` with a half that answered True is True
-law or_true:
-  for a: Bool
-  {Bool.or(a, True{}) == True{} : Bool}
-
-def or_true(a):
-  match a:
-    case True{}:
-      {==}
-    case False{}:
-      {==}
 
 # LAW: a move put in front of others, or not, keeps every one of them
 law put_keeps:

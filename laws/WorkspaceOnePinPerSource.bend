@@ -4,7 +4,9 @@
 # pins, takes with no ref the tag it is pinned at, or its commit when it has
 # no tag. A ref that is given goes on as given, and when it names another
 # commit the add moves the source in every ledger that records it, so there is
-# still one pin (laws/WorkspaceAddMovesMembers.bend). A hub package added by
+# still one pin (laws/WorkspaceAddMovesMembers.bend). An add given `--rename`
+# moves only the commit that key records, so under a new key, when another
+# records the source, the pins differ, and the add refuses as `ez lock` does. A hub package added by
 # its `<name>@<version>` takes no ref. `ez lock --upgrade` at a workspace root
 # is planned on the joint ledger, so it moves a source once for every ledger
 # that records it; each such ledger's dependency or tool takes the new hash,
@@ -154,11 +156,12 @@ law ref_moves_other:
   for +rt: String
   {Pin.ref.at(src, SCon{rc, rt}) == SCon{rc, rt} : String}
 
-# LAW: and then every other entry for that source and entry file, in any
-# ledger of the workspace, is pinned as the add pins it, so a member never
-# adds a second commit of one source
+# LAW: and then every other entry the add moves for that source and entry
+# file, in any ledger of the workspace, is pinned as the add pins it, so a
+# member never adds a second commit of one source
 law add_keeps_one_pin:
   for +dir: String
+  for +olds: List<&2, String>
   for +key: String
   for +oh: String
   for +entry: String
@@ -176,10 +179,11 @@ law add_keeps_one_pin:
   for +nroot: String
   for +nnar: String
   for +nvend: Bool
+  for +pick: {Sp.held(olds, rev) == True{} : Bool}
   for +same: {String.eq(Path.anchor(dir, url), nu) == True{} : Bool}
   {J.pin.same(J.source.at(dir, M.source.dep(Sp.repin(dir,
     M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}},
-    M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}))),
+    Sp.Moving{olds, M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}}))),
     M.Git{nu, nrev, ntag, nroot, nnar, nvend}) == True{} : Bool}
 
 # LAW: a hub package added by its `<name>@<version>` has no ref to take
