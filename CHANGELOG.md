@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.0](https://github.com/Emerging-Patterns/ez/compare/v1.23.0...v1.24.0) (2026-12-25)
+
+
+### Features
+
+* **ledger:** write ez.toml as what was asked for ([#190](https://github.com/Emerging-Patterns/ez/issues/190)) ([577c6cd](https://github.com/Emerging-Patterns/ez/commit/577c6cdc5d70241030ebd62f9cb44ce132bb8c24))
+
 ## [1.23.0](https://github.com/Emerging-Patterns/ez/compare/v1.22.0...v1.23.0) (2026-12-25)
 
 
