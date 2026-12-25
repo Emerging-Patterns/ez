@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.22.0](https://github.com/Emerging-Patterns/ez/compare/v1.21.0...v1.22.0) (2026-12-25)
+
+
+### Features
+
+* **lock:** resolve what ez.toml asks for and the lock has no pin for ([#186](https://github.com/Emerging-Patterns/ez/issues/186)) ([a76ac9f](https://github.com/Emerging-Patterns/ez/commit/a76ac9f56f079f071aff2286479c833f19d8acfe))
+
 ## [1.21.0](https://github.com/Emerging-Patterns/ez/compare/v1.20.0...v1.21.0) (2026-12-25)
 
 
