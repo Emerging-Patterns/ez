@@ -33,6 +33,7 @@
 import Base
 import ./laws/AddDependencyIdempotent.bend as AddDependencyIdempotent
 import ./laws/AddEntryChosen.bend as AddEntryChosen
+import ./laws/AddMovesImports.bend as AddMovesImports
 import ./laws/AddNotesUnlockedPackage.bend as AddNotesUnlockedPackage
 import ./laws/AddPinsChosenRef.bend as AddPinsChosenRef
 import ./laws/AddRemoveRelock.bend as AddRemoveRelock
@@ -263,6 +264,7 @@ import ./laws/Utf8OfJoinIsJoined.bend as Utf8OfJoinIsJoined
 import ./laws/VendorBitIsVendorKey.bend as VendorBitIsVendorKey
 import ./laws/WalkKeepsHashesDistinct.bend as WalkKeepsHashesDistinct
 import ./laws/WalkPinsLedgerSources.bend as WalkPinsLedgerSources
+import ./laws/WorkspaceAddMovesMembers.bend as WorkspaceAddMovesMembers
 import ./laws/WorkspaceAddRefusalWritesNothing.bend as WorkspaceAddRefusalWritesNothing
 import ./laws/WorkspaceAddRemoveRelock.bend as WorkspaceAddRemoveRelock
 import ./laws/WorkspaceDoctorPerMember.bend as WorkspaceDoctorPerMember

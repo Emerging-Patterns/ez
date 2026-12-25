@@ -9,6 +9,7 @@ import ./src/check/eq.bend as Eq
 import ./src/check/str.bend as Str
 import ./proofs/AddDependencyIdempotent.bend as PAddDependencyIdempotent
 import ./proofs/AddEntryChosen.bend as PAddEntryChosen
+import ./proofs/AddMovesImports.bend as PAddMovesImports
 import ./proofs/AddNotesUnlockedPackage.bend as PAddNotesUnlockedPackage
 import ./proofs/AddPinsChosenRef.bend as PAddPinsChosenRef
 import ./proofs/AddRemoveRelock.bend as PAddRemoveRelock
@@ -239,6 +240,7 @@ import ./proofs/Utf8OfJoinIsJoined.bend as PUtf8OfJoinIsJoined
 import ./proofs/VendorBitIsVendorKey.bend as PVendorBitIsVendorKey
 import ./proofs/WalkKeepsHashesDistinct.bend as PWalkKeepsHashesDistinct
 import ./proofs/WalkPinsLedgerSources.bend as PWalkPinsLedgerSources
+import ./proofs/WorkspaceAddMovesMembers.bend as PWorkspaceAddMovesMembers
 import ./proofs/WorkspaceAddRefusalWritesNothing.bend as PWorkspaceAddRefusalWritesNothing
 import ./proofs/WorkspaceAddRemoveRelock.bend as PWorkspaceAddRemoveRelock
 import ./proofs/WorkspaceDoctorPerMember.bend as PWorkspaceDoctorPerMember

@@ -299,7 +299,8 @@ def Laws.add_whole_refusal_writes_nothing(w, r):
   match w:
     case AR.World{+a, +listing, +locks}:
       M1.join_quiet(AP.command(a), AR.lock(AR.World{a, listing, locks}),
-        AR.notes(AR.World{a, listing, locks}), AR.tail(a), r)
+        List.append(&2, P.Effect, AR.moves(AR.World{a, listing, locks}), AR.notes(AR.World{a, listing, locks})),
+        AR.tail(), r)
 
 # LAW: a new project's plan that refuses writes nothing
 law new_quiet:

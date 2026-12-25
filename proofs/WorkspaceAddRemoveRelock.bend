@@ -11,6 +11,7 @@ import ../src/remove/relock.bend as RR
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
+import ../src/ws/spread.bend as Sp
 import ../src/ws/relock.bend as Rel
 import ../laws/WorkspaceAddRemoveRelock.bend as Laws
 import ./lemmas/AddPlanEffects.bend as M1
@@ -128,12 +129,34 @@ def Laws.lock_root_bad(at, _rel, _was, _found, listing, lock, text, fs, rs, why,
 def Laws.add_ws_locks_what_it_writes(_root, _aw, _listing, _locks):
   {==}
 
+def Laws.rooted_moved_files(_at, _rel, _text, _found, _listing, _lock, _ss):
+  {==}
+
+def Laws.add_ws_leaves_moved_ledgers(text, fs, dep, spec, ws):
+  %Equal.sym(WWorkspace.Read, WWorkspace.spec.of(text), WWorkspace.Root{spec}, ws)
+    : {Rel.spread.read(_, text, fs, dep) == Rel.Ledgers{Sp.root.text(spec, text, dep),
+        Sp.founds(fs, Sp.dirs(spec, text, fs), dep)} : Rel.Ledgers}
+  {==}
+
+def Laws.add_ws_writes_moves(_root, _aw):
+  {==}
+
+def Laws.spread_writes_root(_ot, _os, _nt, _ns, _name):
+  {==}
+
+def Laws.no_swap_moves_no_member(_lg, _listing, _lock):
+  {==}
+
+def Laws.swaps_carry_members(_sw, _ss, _text, _fs, _listing, _lock):
+  {==}
+
 def Laws.add_ws_runs_add_then_lock(root, w, ok):
   match w:
     case AR.World{+a, +listing, +locks}:
       M1.join_effects(Rel.add.edit(root, a),
         Rel.at.plan(Rel.rooted.at(root), Rel.lock.plan(Rel.add.lock(root, AR.World{a, listing, locks}))),
-        Rel.add.notes(Rel.add.lock(root, AR.World{a, listing, locks}), a), AR.tail(a), ok)
+        List.append(&2, P.Effect, Rel.add.moves(root, a),
+          Rel.add.notes(Rel.add.lock(root, AR.World{a, listing, locks}), a)), AR.tail(), ok)
 
 # LAW: the root's lock plan, from the root, refuses when the plan does
 law at_plan_refused:
@@ -156,7 +179,8 @@ def Laws.add_ws_refuses_with_lock(root, w, r):
     case AR.World{+a, +listing, +locks}:
       +lk = Rel.lock.plan(Rel.add.lock(root, AR.World{a, listing, locks}))
       M1.join_refuses_lock(Rel.add.edit(root, a), Rel.at.plan(Rel.rooted.at(root), lk),
-        Rel.add.notes(Rel.add.lock(root, AR.World{a, listing, locks}), a), AR.tail(a),
+        List.append(&2, P.Effect, Rel.add.moves(root, a),
+          Rel.add.notes(Rel.add.lock(root, AR.World{a, listing, locks}), a)), AR.tail(),
         at_plan_refused(Rel.rooted.at(root), lk, r))
 
 def Laws.add_ws_notes(_back, _world, _aw):

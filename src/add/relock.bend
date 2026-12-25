@@ -9,19 +9,26 @@
 # was given. Every other package the lock asks about is answered by the
 # lock's interpreter as `ez lock` answers it.
 #
-# The plan, when both succeed: the add's effects, a note when the lock does
-# not hold the package added (laws/AddNotesUnlockedPackage.bend), then the
-# lock's effects, the lock last. When either refuses, a refusal with no
-# effect at all.
+# An add of a package the ledger records at another version moves it, and the
+# import lines that name the old one move with it (add/moves.bend,
+# laws/AddMovesImports.bend). The lock reads the files as those moves leave
+# them.
+#
+# The plan, when both succeed: the add's effects, the files whose import
+# lines move, a note when the lock does not hold the package added
+# (laws/AddNotesUnlockedPackage.bend), then the lock's effects, the lock
+# last. When either refuses, a refusal with no effect at all.
 import Base
 import ./world.bend as A
 import ./plan.bend as AP
 import ./hub.bend as H
+import ./moves.bend as Mvs
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
 import ../lock/up.bend as Up
 import ../lock/lock.bend as L
 import ../ledger/manifest.bend as M
+import ../ledger/upgrade.bend as U
 import ../pkg/pkg.bend as K
 import ../relock/relock.bend as R
 
@@ -91,12 +98,30 @@ def seeds.of(named: Bool, +aw: A.World) -> List<&2, W.Reply>:
 def seeds(+aw: A.World) -> List<&2, W.Reply>:
   seeds.of(A.named(aw), aw)
 
+# the dependency the add records
+def dep.of(named: Bool, +aw: A.World) -> M.Dep:
+  match named:
+    case True{}:
+      H.added(aw)
+    case False{}:
+      AP.added(aw)
+
+# the dependency the add records, on the add's World
+def dep(+aw: A.World) -> M.Dep:
+  dep.of(A.named(aw), aw)
+
+# what the import lines have to stop naming, and what they name instead: the
+# entry the add replaces, moved to the one it records
+def swaps(+aw: A.World) -> List<&2, U.Swap>:
+  +new = dep(aw)
+  Mvs.of(M.find(A.deps(aw), M.dep.name(new)), new)
+
 # the World a plain `ez lock` reads once the add has run: the ledger it
-# writes, the `.bend` files git lists, and the answers it was given, the add's
-# first
+# writes, the `.bend` files git lists with their import lines moved, and the
+# answers it was given, the add's first
 def lock.world(world: World) -> W.World:
   World{+a, listing, locks} = world
-  R.world(A.here(a), R.ledger(AP.command(a), A.ledger(a)), listing,
+  R.world(A.here(a), R.ledger(AP.command(a), A.ledger(a)), Mvs.listing(swaps(a), listing),
     List.append(&2, W.Reply, seeds(a), locks))
 
 # the plan of that lock
@@ -147,41 +172,21 @@ def notes(+world: World) -> List<&2, P.Effect>:
 # the plan
 
 # what is added after the lock's reason when the lock refuses: that nothing
-# was written, and, when the add moves a dependency's hash, where the old one
-# may still be imported from
-def moved.of(moved: Bool, +name: String, +old: String, +new: String) -> String:
-  match moved:
-    case True{}:
-      "\nez: ez add moves " ++ name ++ " from " ++ old ++ " to " ++ new ++
-        "; a .bend file that imports " ++ old ++ " has to name " ++ new ++
-        " first, or `ez lock --upgrade --package " ++ name ++ "` moves it"
-    case False{}:
-      ""
+# was written
+def tail() -> String:
+  "\nez: ez add wrote nothing, since it writes ez.toml and ez.lock.toml together"
 
-def tail.dep(+dep: M.Dep, +old: M.Dep) -> String:
-  "\nez: ez add wrote nothing, since it writes ez.toml and ez.lock.toml together" ++
-    moved.of(Bool.and(Bool.not(String.is_empty(M.dep.hash(old))),
-      Bool.not(String.eq(M.dep.hash(old), M.dep.hash(dep)))),
-      M.dep.name(dep), M.dep.hash(old), M.dep.hash(dep))
+# the files the add writes for the import lines it moves
+def moves(world: World) -> List<&2, P.Effect>:
+  World{+a, listing, _locks} = world
+  Mvs.writes(swaps(a), listing, dep(a))
 
-# the dependency the add records
-def dep.of(named: Bool, +aw: A.World) -> M.Dep:
-  match named:
-    case True{}:
-      H.added(aw)
-    case False{}:
-      AP.added(aw)
-
-# what is added after the lock's reason, on the add's World
-def tail(+aw: A.World) -> String:
-  +dep = dep.of(A.named(aw), aw)
-  tail.dep(dep, M.find(A.deps(aw), M.dep.name(dep)))
-
-# `ez add` over a World: the add, then the lock over what it leaves
+# `ez add` over a World: the add, the import lines it moves, then the lock
+# over what they leave
 def plan(world: World) -> P.Plan:
   World{+a, +listing, +locks} = world
-  R.join(AP.command(a), lock(World{a, listing, locks}), notes(World{a, listing, locks}),
-    tail(a))
+  R.join(AP.command(a), lock(World{a, listing, locks}),
+    List.append(&2, P.Effect, moves(World{a, listing, locks}), notes(World{a, listing, locks})), tail())
 
 # whether `ez add` refuses on a World
 def refuses(world: World) -> Bool:

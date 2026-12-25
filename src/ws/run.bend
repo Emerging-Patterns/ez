@@ -303,21 +303,13 @@ def pins.at(+dir: String) -> IO(List<&2, M.Dep>):
     files : List<&2, K.Source> <- files.under(dir, Args.nonempty(String.lines(Sn.text(bend))))
     return pins.joint(J.joint(F.text_of(mm), fs, files))
 
-# the ref, once the workspace's pins are known
-def ref.held(rr: Pin.Ref) -> IO(String):
-  match rr:
-    case Pin.Given{ref}:
-      IO.pure(String, ref)
-    case Pin.Held{why}:
-      IO.die(String, 1, why)
-
 # the ref an add goes on with, in what the search found
 def ref.found(+top: String, found: R.Found, +home: String, +target: String, +ref: String) -> IO(String):
   match found:
     case R.Within{+root, +rel}:
       do IO<String>:
         +pins : List<&2, M.Dep> <- pins.at(P.join(top, W.segs.text(root)))
-        ref.held(Pin.ref(pins, W.segs.text(rel), home, target, ref))
+        return Pin.ref(pins, W.segs.text(rel), home, target, ref)
     case _:
       IO.pure(String, ref)
 
