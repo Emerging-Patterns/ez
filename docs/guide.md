@@ -260,11 +260,33 @@ ez: no .bend file git lists imports 0x… yet, so ez.lock.toml does not hold it.
 When the lock refuses, the add refuses too and writes nothing, so ez.toml and
 ez.lock.toml always agree. It refuses where `ez lock` would: outside a git
 repository, for a `[tools.*]` pin with no `rev` or `narHash`, and when a listed
-file imports a hash the new ledger does not name. That last is the case of
-adding a new rev of a dependency whose old hash is still imported: `ez add`
-does not rewrite import lines, so it names the new hash, and you point the
-imports at it and add again, or move the dependency with
-`ez lock --upgrade --package NAME`, which rewrites them.
+file imports a hash the new ledger does not name.
+
+### Moving a dependency to another version
+
+Adding a dependency the ledger already has, at another version or ref, moves
+it. The ledger's entry takes the new pin, and every import line that names the
+old one, by its hash or by its `<name>@<version>`, names the new one, in the
+same command:
+
+```bash
+ez add ezsys@0.2.0.0                 # was ezsys@0.1.0.0
+```
+
+```text
+import ezsys@0.2.0.0/main.bend as Main
+ezsys: imports now name ezsys@0.2.0.0
+```
+
+The files rewritten are the `.bend` files `git ls-files` lists, the ones the
+lock reads, and only the import lines that name the old version change. A file
+git does not list keeps its old import, so `git add` it first. A tree under
+`.ez/`, a vendored package, is never rewritten, since its hash covers its
+bytes. `ez lock --upgrade` moves git dependencies the same way, to what the
+remote has now; a hub dependency moves only by an add, since its version is
+the pin.
+
+In a workspace the move is for every member: see "Workspaces" below.
 
 ### What a refused add leaves
 
@@ -801,9 +823,21 @@ The lock is planned from every member's ledger joined: the root's
 declarations of one name that differ, a member naming another hub than the
 root's, and one git source pinned at two commits or tags are refused, naming
 both (EZ-WS-3, EZ-WS-4). `ez add` in a member, of a source the workspace
-already pins, takes that pin when you give no ref, and refuses any other ref,
-naming `ez lock --upgrade --package <name>`, which moves the source in every
-member's ledger at once.
+already pins, takes that pin when you give no ref.
+
+With another ref, or another version of a hub package, `ez add` moves the
+dependency everywhere in the workspace: every member that records it, and the
+root, takes the new pin under the key it already uses, and every import line
+under the root that names the old one names the new one. A member that does
+not record it is left alone, and so is a nested ez.toml that is not a member.
+A member that others import by its `0x` hash gets a new hash when its imports
+change, and the lines that name it are rewritten too. ez says which ledgers it
+moved:
+
+```text
+ezsys: moved in libs/b/ez.toml too
+ezsys: imports now name ezsys@0.2.0.0
+```
 
 `ez add` and `ez remove` in a member, or at the root, write the ledger they
 act on and then the root's lock, as a plain `ez lock` at the root would

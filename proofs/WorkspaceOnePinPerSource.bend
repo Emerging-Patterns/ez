@@ -10,7 +10,10 @@ import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
 import ../src/ws/moved.bend as Mv
 import ../src/ws/pin.bend as Pin
+import ../src/ws/spread.bend as Sp
 import ../laws/WorkspaceOnePinPerSource.bend as Laws
+import ../laws/WorkspaceAddMovesMembers.bend as L1
+import ./WorkspaceAddMovesMembers.bend as M2
 import ./lemmas/PlanEffectFacts.bend as M1
 
 def Laws.combine_needs_pins(root, ms, ev):
@@ -58,38 +61,59 @@ def Laws.tool_pin_back(nn, ee, bb, url, _rev, _tag, _root, _nar, vend, ts, jn, j
     dd => UUp.tool.back.at(M.Cli{nn, ee, bb, M.Git{url, _rev, _tag, _root, _nar, vend}}, dd),
     M.tool.find(ts, nn), M.Cli{jn, je, jb, M.Git{ju, jr, jt, jo, jnar, jv}}, ev)
 
-def Laws.ref_unpinned(_nv, _url, _ref):
+def Laws.ref_unpinned(_nv, _ref):
   {==}
 
-def Laws.ref_takes_tag(_url, _ju, _rev, _ch, _tt, _jo, _jn, _jv):
+def Laws.ref_takes_tag(_ju, _rev, _ch, _tt, _jo, _jn, _jv):
   {==}
 
-def Laws.ref_takes_rev(_url, _ju, _rev, _jo, _jn, _jv):
+def Laws.ref_takes_rev(_ju, _rev, _jo, _jn, _jv):
   {==}
 
-# the tag compares equal to itself, so it is the pin
-def Laws.ref_keeps_pin(url, _ju, rev, ch, tt, _jo, _jn, _jv):
-  Equal.cong(Bool, Pin.Ref,
-    bb => Bool.pick(Pin.Ref, bb, Pin.Given{SCon{ch, tt}},
-      Pin.Held{"ez: the workspace pins " ++ url ++ " at " ++ Pin.held(rev, SCon{ch, tt}) ++
-        "; move it for every member with ez lock --upgrade --package"}),
-    Bool.or(String.eq(SCon{ch, tt}, SCon{ch, tt}), String.eq(SCon{ch, tt}, rev)), True{},
-    Equal.cong(Bool, Bool, bb => Bool.or(bb, String.eq(SCon{ch, tt}, rev)),
-      String.eq(SCon{ch, tt}, SCon{ch, tt}), True{}, Eq.string_eq_self(SCon{ch, tt})))
+def Laws.ref_keeps_pin(_ju, _rev, _ch, _tt, _jo, _jn, _jv):
+  {==}
 
-# neither the tag nor the commit, so the ref is held
-def Laws.ref_holds_other(url, _ju, rev, tag, _jo, _jn, _jv, rc, rt, et, er):
-  Equal.cong(Bool, Pin.Ref,
-    bb => Bool.pick(Pin.Ref, bb, Pin.Given{SCon{rc, rt}},
-      Pin.Held{"ez: the workspace pins " ++ url ++ " at " ++ Pin.held(rev, tag) ++
-        "; move it for every member with ez lock --upgrade --package"}),
-    Bool.or(String.eq(SCon{rc, rt}, tag), String.eq(SCon{rc, rt}, rev)), False{},
-    Equal.trans(Bool, Bool.or(String.eq(SCon{rc, rt}, tag), String.eq(SCon{rc, rt}, rev)),
-      Bool.or(False{}, String.eq(SCon{rc, rt}, rev)), False{},
-      Equal.cong(Bool, Bool, bb => Bool.or(bb, String.eq(SCon{rc, rt}, rev)),
-        String.eq(SCon{rc, rt}, tag), False{}, et), er))
+def Laws.ref_moves_other(src, _rc, _rt):
+  match src:
+    case M.Hub{_nv}:
+      {==}
+    case M.Git{_u, _r, _t, _o, _n, _v}:
+      {==}
+    case M.Member{_p, _n}:
+      {==}
+
+def Laws.add_keeps_one_pin(
+  dir,
+  key,
+  oh,
+  entry,
+  url,
+  rev,
+  tag,
+  root,
+  nar,
+  vend,
+  name,
+  nh,
+  nu,
+  nrev,
+  ntag,
+  nroot,
+  nnar,
+  nvend,
+  same
+):
+  %Equal.sym(M.Dep, Sp.repin(dir, M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}},
+      M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}),
+    M.Dep{key, nh, entry, M.Git{url, nrev, ntag, nroot, nnar, vend}},
+    L1.repin_git(dir, key, oh, entry, url, rev, tag, root, nar, vend, name, nh, nu, nrev, ntag, nroot, nnar, nvend,
+      same))
+    : {J.pin.same(J.source.at(dir, M.source.dep(_)), M.Git{nu, nrev, ntag, nroot, nnar, nvend}) == True{} : Bool}
+  %Equal.sym(Bool, String.eq(nrev, nrev), True{}, Eq.string_eq_self(nrev))
+    : {Bool.and(_, String.eq(ntag, ntag)) == True{} : Bool}
+  Eq.string_eq_self(ntag)
 
 def Laws.ref_named_free(pins, dir, home, target, ref, ev):
-  Equal.cong(Bool, Pin.Ref,
-    bb => Bool.pick(Pin.Ref, bb, Pin.Given{ref}, Pin.ref.place(Tgt.classify(target), pins, dir, home, ref)),
+  Equal.cong(Bool, String,
+    bb => Bool.pick(String, bb, ref, Pin.ref.place(Tgt.classify(target), pins, dir, home, ref)),
     Tgt.aim.named(Tgt.aim(target)), True{}, ev)

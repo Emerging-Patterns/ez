@@ -14,22 +14,32 @@
 # A ledger the add or remove writes at the root is written through the
 # ledger model, which holds no `[workspace]` table, so it is written back with
 # the table it had (`U.root.text`), as an upgrade writes the root's.
+#
+# An add of a package other ledgers of the workspace record at another
+# version moves it in every one of them (ws/spread.bend,
+# laws/WorkspaceAddMovesMembers.bend), and the import lines under the root
+# with it (add/moves.bend, laws/AddMovesImports.bend), so the lock is planned
+# over the ledgers and the files as those moves leave them.
 import Base
 import ../lock/plan.bend as LP
 import ../lock/world.bend as LW
 import ../lock/lock.bend as L
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
+import ../ledger/upgrade.bend as Upg
 import ../pkg/path.bend as P
 import ../relock/relock.bend as R
 import ../add/world.bend as A
 import ../add/plan.bend as AP
 import ../add/relock.bend as AR
+import ../add/moves.bend as Mvs
 import ../remove/plan.bend as RP
 import ../remove/relock.bend as RR
 import ./workspace.bend as W
 import ./joint.bend as J
 import ./up.bend as U
+import ./moved.bend as Mv
+import ./spread.bend as Sp
 
 # what a command run in a workspace reads of its root: the root's directory,
 # the path from it to where the command runs, the root's ledger, every other
@@ -50,10 +60,30 @@ type Ws is Data:
   Own{}
   Inside{root: Rooted}
 
+# the root's ledger and every other ez.toml git lists under the root
+type Ledgers is Data:
+  Ledgers{text: String, found: List<&2, J.Found>}
+
 # the root's directory
 def rooted.at(root: Rooted) -> String:
   Rooted{at, _rel, _text, _found, _listing, _lock} = root
   at
+
+# the `.bend` files git lists under the root
+def rooted.listing(root: Rooted) -> LW.Listing:
+  Rooted{_at, _rel, _text, _found, listing, _lock} = root
+  listing
+
+# the root's lock
+def rooted.lock(root: Rooted) -> String:
+  Rooted{_at, _rel, _text, _found, _listing, lock} = root
+  lock
+
+# the root's ledger and every other ez.toml git lists, as the command found
+# them
+def rooted.ledgers(root: Rooted) -> Ledgers:
+  Rooted{_at, _rel, text, found, _listing, _lock} = root
+  Ledgers{text, found}
 
 # ---------------------------------------------------------------------------
 # the root's lock, run from where the command runs
@@ -174,10 +204,6 @@ def edit(root: Rooted, pl: LP.Plan) -> LP.Plan:
 
 # ---------------------------------------------------------------------------
 # the ledgers the command leaves
-
-# the root's ledger and every other ez.toml git lists under the root
-type Ledgers is Data:
-  Ledgers{text: String, found: List<&2, J.Found>}
 
 # a listed ez.toml, once it is known whether it is the one the command writes
 def put.pick(hit: Bool, +path: String, was: String, +text: String, rest: List<&2, J.Found>) -> List<&2, J.Found>:
@@ -314,23 +340,112 @@ def lock.packs(lk: Lock) -> List<&2, L.Pack>:
 def add.edit(+root: Rooted, +aw: A.World) -> LP.Plan:
   edit(root, AP.command(aw))
 
+# the ledgers a dependency added leaves, once the root's ledger is read: each
+# that records it with its entry moved
+def spread.read(rd: W.Read, +text: String, +fs: List<&2, J.Found>, +dep: M.Dep) -> Ledgers:
+  match rd:
+    case W.Root{+spec}:
+      Ledgers{Sp.root.text(spec, text, dep), Sp.founds(fs, Sp.dirs(spec, text, fs), dep)}
+    case W.Lone{}:
+      Ledgers{text, fs}
+    case W.Bad{_why}:
+      Ledgers{text, fs}
+
+# the ledgers a dependency added leaves
+def spread(lg: Ledgers, +dep: M.Dep) -> Ledgers:
+  Ledgers{+text, +fs} = lg
+  spread.read(W.spec.of(text), text, fs, dep)
+
+# the dependency the add records, as the root reads it
+def add.dep(root: Rooted, +aw: A.World) -> M.Dep:
+  Rooted{_at, rel, _text, _found, _listing, _lock} = root
+  J.dep.at(W.segs.text(rel), AR.dep(aw))
+
+# the ledgers the add's own plan leaves
+def add.own(+root: Rooted, +aw: A.World) -> Ledgers:
+  ledgers(root, add.edit(root, aw), A.ledger(aw))
+
+# the ledgers the add leaves
+def add.ledgers(+root: Rooted, +aw: A.World) -> Ledgers:
+  spread(add.own(root, aw), add.dep(root, aw))
+
+# what the import lines of a workspace have to stop naming, once the root's
+# ledger is read: what each ledger's entry for the dependency moves from
+def swaps.read(rd: W.Read, +text: String, +fs: List<&2, J.Found>, +dep: M.Dep) -> List<&2, Upg.Swap>:
+  match rd:
+    case W.Root{+spec}:
+      Mvs.join(Sp.swaps.read(M.parse(text), "", dep), Sp.swaps.founds(fs, Sp.dirs(spec, text, fs), dep))
+    case W.Lone{}:
+      []
+    case W.Bad{_why}:
+      []
+
+# what the import lines of a workspace have to stop naming, for a dependency
+# added to the ledgers a command found
+def swaps.of(lg: Ledgers, +dep: M.Dep) -> List<&2, Upg.Swap>:
+  Ledgers{+text, +fs} = lg
+  swaps.read(W.spec.of(text), text, fs, dep)
+
+# the members imported by their hash that moves of import lines move in turn:
+# one whose own import lines move has another hash (ws/moved.bend,
+# laws/HashedMemberMovesCascade.bend), against the ledgers the add leaves
+def swaps.turn(lg: Ledgers, +ss: List<&2, Upg.Swap>, +listing: LW.Listing, +lock: String) -> List<&2, Upg.Swap>:
+  Ledgers{+text, +fs} = lg
+  Mv.swaps(Mv.cascade(Mv.ctx(text, fs, J.files(Mvs.listing(ss, listing)), lock, "")))
+
+# moves with those they make in turn, once it is known whether there are any
+def swaps.on(ss: List<&2, Upg.Swap>, +lg: Ledgers, +listing: LW.Listing, +lock: String) -> List<&2, Upg.Swap>:
+  match ss:
+    case []:
+      []
+    case +hd <> +tl:
+      List.append(&2, Upg.Swap, hd <> tl, swaps.turn(lg, hd <> tl, listing, lock))
+
+# what the import lines under the root move from and to: the entry the add
+# replaces, those of every other ledger, and the members they move in turn
+def add.swaps(+root: Rooted, +aw: A.World) -> List<&2, Upg.Swap>:
+  swaps.on(Mvs.join(AR.swaps(aw), swaps.of(rooted.ledgers(root), add.dep(root, aw))),
+    add.ledgers(root, aw), rooted.listing(root), rooted.lock(root))
+
+# the root with its files as moves of their import lines leave them
+def rooted.moved(root: Rooted, +ss: List<&2, Upg.Swap>) -> Rooted:
+  Rooted{at, rel, text, found, listing, lock} = root
+  Rooted{at, rel, text, found, Mvs.listing(ss, listing), lock}
+
 # the root's lock over what the add leaves, with the answers the add has for
 # it first
 def add.lock(+root: Rooted, world: AR.World) -> Lock:
   AR.World{+aw, _listing, locks} = world
-  lock.of(ledgers(root, add.edit(root, aw), A.ledger(aw)), root,
+  lock.of(add.ledgers(root, aw), rooted.moved(root, add.swaps(root, aw)),
     List.append(&2, LW.Reply, AR.seeds(aw), locks))
+
+# the ledgers a dependency moved in, written: from what they held when the
+# add's own plan is done to what it leaves
+def spread.writes(was: Ledgers, now: Ledgers, +name: String) -> List<&2, LP.Effect>:
+  Ledgers{+ot, os} = was
+  Ledgers{+nt, ns} = now
+  Sp.write(name, R.toml(), ot, nt, Sp.writes(name, os, ns))
+
+# what the add writes under the root besides its own effects, run from where
+# it runs: every other ledger it moves the dependency in, and every file
+# whose import lines move
+def add.moves(+root: Rooted, +aw: A.World) -> List<&2, LP.Effect>:
+  at.effects(rooted.at(root), List.append(&2, LP.Effect,
+    spread.writes(add.own(root, aw), add.ledgers(root, aw), M.dep.name(AR.dep(aw))),
+    Mvs.writes(add.swaps(root, aw), rooted.listing(root), AR.dep(aw))))
 
 # the note (laws/AddNotesUnlockedPackage.bend), over the root's lock
 def add.notes(+lk: Lock, +aw: A.World) -> List<&2, LP.Effect>:
   AR.notes.of(AR.held(lock.packs(lk), AR.added(aw)), AR.added(aw))
 
-# `ez add` in a workspace: the add, then the root's lock over what it leaves,
-# run from where the add runs
+# `ez add` in a workspace: the add, what it moves in the rest of the
+# workspace, then the root's lock over what they leave, run from where the
+# add runs
 def add.plan(+root: Rooted, world: AR.World) -> LP.Plan:
   AR.World{+aw, +listing, +locks} = world
   +lk = add.lock(root, AR.World{aw, listing, locks})
-  R.join(add.edit(root, aw), at.plan(rooted.at(root), lock.plan(lk)), add.notes(lk, aw), AR.tail(aw))
+  R.join(add.edit(root, aw), at.plan(rooted.at(root), lock.plan(lk)),
+    List.append(&2, LP.Effect, add.moves(root, aw), add.notes(lk, aw)), AR.tail())
 
 # the lock's step, once the add is planned and succeeds
 def add.next.lock(st: LP.Step, +root: Rooted, +world: AR.World) -> AR.Next:

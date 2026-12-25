@@ -1,14 +1,16 @@
 # In a workspace, at its root or in a member, `ez add` and `ez remove` keep
 # the root's ez.lock.toml in step with the ledger they write, in one plan: one
 # that succeeds runs its own effects, a root's ledger keeping its
-# `[workspace]` table, and then exactly the plan a plain `ez lock` at the root
-# makes on the workspace it leaves, which is the root's ledger and every
-# member's with the one the command writes in place of its own, the `.bend`
-# files git lists under the root, and the answers the lock is given, with
-# every path that plan writes taken from the root, so no lock is written in a
-# member. When the ledgers it leaves cannot be joined, or that lock refuses,
-# the command refuses and writes nothing. Outside a workspace it runs the plan
-# laws/AddRemoveRelock.bend says.
+# `[workspace]` table, an add then writing every other ledger it moves the
+# dependency in (laws/WorkspaceAddMovesMembers.bend) and every file whose
+# import lines move (laws/AddMovesImports.bend), and then exactly the plan a
+# plain `ez lock` at the root makes on the workspace it leaves, which is the
+# root's ledger and every member's as they are after those writes, the `.bend`
+# files git lists under the root as they are after them, and the answers the
+# lock is given, with every path that plan writes taken from the root, so no
+# lock is written in a member. When the ledgers it leaves cannot be joined, or
+# that lock refuses, the command refuses and writes nothing. Outside a
+# workspace it runs the plan laws/AddRemoveRelock.bend says.
 #
 # also rests on: laws/WorkspaceAddRefusalWritesNothing.bend,
 # laws/WorkspaceRemoveRefusalWritesNothing.bend
@@ -16,9 +18,11 @@ import Base
 import ../src/pkg/path.bend as Path
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
+import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
 import ../src/add/world.bend as A
+import ../src/add/moves.bend as Mvs
 import ../src/add/relock.bend as AR
 import ../src/relock/relock.bend as R
 import ../src/remove/plan.bend as RP
@@ -26,6 +30,8 @@ import ../src/remove/relock.bend as RR
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
+import ../src/ws/moved.bend as Mv
+import ../src/ws/spread.bend as Sp
 import ../src/ws/relock.bend as Rel
 
 # ---------------------------------------------------------------------------
@@ -242,25 +248,90 @@ law lock_root_bad:
   {Rel.lock.plan(Rel.lock.of(Rel.Ledgers{text, fs}, Rel.Rooted{at, rel, was, found, listing, lock}, rs))
     == P.Plan{[], P.Refused{why}} : P.Plan}
 
-# LAW: `ez add` in a workspace locks the ledgers its own plan leaves, with the
-# answers it has for the lock ahead of the lock's own
+# LAW: `ez add` in a workspace locks the ledgers it leaves and the files its
+# moves leave, with the answers it has for the lock ahead of the lock's own
 law add_ws_locks_what_it_writes:
   for +root: Rel.Rooted
   for +aw: A.World
   for listing: W.Listing
   for locks: List<&2, W.Reply>
-  {Rel.add.lock(root, AR.World{aw, listing, locks}) == Rel.lock.of(Rel.ledgers(root, Rel.add.edit(root, aw),
-    A.ledger(aw)), root, List.append(&2, W.Reply, AR.seeds(aw), locks)) : Rel.Lock}
+  {Rel.add.lock(root, AR.World{aw, listing, locks}) == Rel.lock.of(Rel.add.ledgers(root, aw),
+    Rel.rooted.moved(root, Rel.add.swaps(root, aw)), List.append(&2, W.Reply, AR.seeds(aw), locks)) : Rel.Lock}
+
+# LAW: those files are the ones git lists under the root, as the moves leave
+# them, and nothing else read of the root changes
+law rooted_moved_files:
+  for at: String
+  for rel: List<&2, String>
+  for text: String
+  for found: List<&2, J.Found>
+  for +listing: W.Listing
+  for lock: String
+  for +ss: List<&2, U.Swap>
+  {Rel.rooted.moved(Rel.Rooted{at, rel, text, found, listing, lock}, ss)
+    == Rel.Rooted{at, rel, text, found, Mvs.listing(ss, listing), lock} : Rel.Rooted}
+
+# LAW: the ledgers it leaves are those its own plan leaves, each that records
+# the dependency with its entry moved to the one the add records
+law add_ws_leaves_moved_ledgers:
+  for +text: String
+  for +fs: List<&2, J.Found>
+  for +dep: M.Dep
+  for +spec: WWorkspace.Spec
+  for ws: {WWorkspace.spec.of(text) == WWorkspace.Root{spec} : WWorkspace.Read}
+  {Rel.spread(Rel.Ledgers{text, fs}, dep) == Rel.Ledgers{Sp.root.text(spec, text, dep),
+    Sp.founds(fs, Sp.dirs(spec, text, fs), dep)} : Rel.Ledgers}
+
+# LAW: what it writes besides its own effects is each ledger that is not what
+# its own plan left it, and each file its moves change, every path taken from
+# the root
+law add_ws_writes_moves:
+  for +root: Rel.Rooted
+  for +aw: A.World
+  {Rel.add.moves(root, aw) == Rel.at.effects(Rel.rooted.at(root), List.append(&2, P.Effect,
+    Rel.spread.writes(Rel.add.own(root, aw), Rel.add.ledgers(root, aw), M.dep.name(AR.dep(aw))),
+    Mvs.writes(Rel.add.swaps(root, aw), Rel.rooted.listing(root), AR.dep(aw)))) : List<&2, P.Effect>}
+
+# LAW: with the root's ledger among them, at its own path
+law spread_writes_root:
+  for +ot: String
+  for os: List<&2, J.Found>
+  for +nt: String
+  for ns: List<&2, J.Found>
+  for +name: String
+  {Rel.spread.writes(Rel.Ledgers{ot, os}, Rel.Ledgers{nt, ns}, name)
+    == Sp.write(name, "ez.toml", ot, nt, Sp.writes(name, os, ns)) : List<&2, P.Effect>}
+
+# LAW: with no import line to move, no member is moved in turn
+law no_swap_moves_no_member:
+  for +lg: Rel.Ledgers
+  for +listing: W.Listing
+  for +lock: String
+  {Rel.swaps.on([], lg, listing, lock) == [] : List<&2, U.Swap>}
+
+# LAW: and otherwise the moves are those of the import lines, then those of
+# each member imported by its hash that they move in turn, against the
+# ledgers the add leaves (laws/HashedMemberMovesCascade.bend)
+law swaps_carry_members:
+  for +sw: U.Swap
+  for +ss: List<&2, U.Swap>
+  for +text: String
+  for +fs: List<&2, J.Found>
+  for +listing: W.Listing
+  for +lock: String
+  {Rel.swaps.on(sw <> ss, Rel.Ledgers{text, fs}, listing, lock) == List.append(&2, U.Swap, sw <> ss,
+    Mv.swaps(Mv.cascade(Mv.ctx(text, fs, J.files(Mvs.listing(sw <> ss, listing)), lock, "")))) : List<&2, U.Swap>}
 
 # LAW: `ez add` in a workspace that succeeds runs the add's effects as the
-# workspace runs them, then the note, then exactly the effects of that lock,
-# each written from the root
+# workspace runs them, then what it moves, then the note, then exactly the
+# effects of that lock, each written from the root
 law add_ws_runs_add_then_lock:
   for +root: Rel.Rooted
   for +w: AR.World
   for ok: {R.refuses(Rel.add.plan(root, w)) == False{} : Bool}
   {P.effects(Rel.add.plan(root, w)) == List.append(&2, P.Effect, P.effects(Rel.add.edit(root, AR.add(w))),
-    List.append(&2, P.Effect, Rel.add.notes(Rel.add.lock(root, w), AR.add(w)),
+    List.append(&2, P.Effect, List.append(&2, P.Effect, Rel.add.moves(root, AR.add(w)),
+      Rel.add.notes(Rel.add.lock(root, w), AR.add(w))),
       P.effects(Rel.at.plan(Rel.rooted.at(root), Rel.lock.plan(Rel.add.lock(root, w))))))
     : List<&2, P.Effect>}
 

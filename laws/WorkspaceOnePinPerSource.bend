@@ -2,18 +2,21 @@
 # lock` refuses, writing nothing, when two declarations of it record a
 # different `rev` or `tag`. `ez add` in a workspace, of a source the workspace
 # pins, takes with no ref the tag it is pinned at, or its commit when it has
-# no tag; with that tag or commit it goes on as given; with any other ref it
-# refuses, naming the pin and `ez lock --upgrade --package`, and writes
-# nothing. A hub package added by its `<name>@<version>` takes no ref. `ez
-# lock --upgrade` at a workspace root is planned on the joint ledger, so it
-# moves a source once for every ledger that records it; each such ledger's
-# dependency or tool takes the new hash, entry, commit, tag, root and narHash
-# and keeps its own source path and vendor bit. It writes the lock the lock
-# planner plans on the joint ledger, and refused it writes nothing.
+# no tag. A ref that is given goes on as given, and when it names another
+# commit the add moves the source in every ledger that records it, so there is
+# still one pin (laws/WorkspaceAddMovesMembers.bend). A hub package added by
+# its `<name>@<version>` takes no ref. `ez lock --upgrade` at a workspace root
+# is planned on the joint ledger, so it moves a source once for every ledger
+# that records it; each such ledger's dependency or tool takes the new hash,
+# entry, commit, tag, root and narHash and keeps its own source path and
+# vendor bit. It writes the lock the lock planner plans on the joint ledger,
+# and refused it writes nothing.
 #
 # also rests on: laws/WorkspaceUpgradeRefusalWritesNothing.bend,
-# laws/WorkspaceUpgradeWritesJointLock.bend
+# laws/WorkspaceUpgradeWritesJointLock.bend,
+# laws/WorkspaceAddMovesMembers.bend
 import Base
+import ../src/pkg/path.bend as Path
 import ../src/ledger/manifest.bend as M
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
@@ -21,6 +24,7 @@ import ../src/ez/target.bend as Tgt
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
 import ../src/ws/pin.bend as Pin
+import ../src/ws/spread.bend as Sp
 
 # LAW: and every git source, as the root reads it, is pinned at one commit
 # and one tag across the workspace
@@ -107,62 +111,76 @@ law tool_pin_back:
 # given
 law ref_unpinned:
   for nv: String
-  for +url: String
   for +ref: String
-  {Pin.ref.at(M.Hub{nv}, url, ref) == Pin.Given{ref} : Pin.Ref}
+  {Pin.ref.at(M.Hub{nv}, ref) == ref : String}
 
 # LAW: with no ref, of a source the workspace pins with a tag, it takes that
 # tag
 law ref_takes_tag:
-  for url: String
-  for +ju: String
+  for ju: String
   for +rev: String
   for +ch: Char
   for +tt: String
   for jo: String
   for jn: String
   for jv: Bool
-  {Pin.ref.at(M.Git{ju, rev, SCon{ch, tt}, jo, jn, jv}, url, "") == Pin.Given{SCon{ch, tt}} : Pin.Ref}
+  {Pin.ref.at(M.Git{ju, rev, SCon{ch, tt}, jo, jn, jv}, "") == SCon{ch, tt} : String}
 
 # LAW: and of one it pins by its commit alone, that commit
 law ref_takes_rev:
-  for url: String
-  for +ju: String
+  for ju: String
   for +rev: String
   for jo: String
   for jn: String
   for jv: Bool
-  {Pin.ref.at(M.Git{ju, rev, "", jo, jn, jv}, url, "") == Pin.Given{rev} : Pin.Ref}
+  {Pin.ref.at(M.Git{ju, rev, "", jo, jn, jv}, "") == rev : String}
 
 # LAW: a ref the workspace's pin is recorded by, its tag, goes on as given
 law ref_keeps_pin:
-  for url: String
-  for +ju: String
+  for ju: String
   for +rev: String
   for +ch: Char
   for +tt: String
   for jo: String
   for jn: String
   for jv: Bool
-  {Pin.ref.at(M.Git{ju, rev, SCon{ch, tt}, jo, jn, jv}, url, SCon{ch, tt}) == Pin.Given{SCon{ch, tt}} : Pin.Ref}
+  {Pin.ref.at(M.Git{ju, rev, SCon{ch, tt}, jo, jn, jv}, SCon{ch, tt}) == SCon{ch, tt} : String}
 
-# LAW: and any other ref is refused, naming the pin and the upgrade that moves
-# it, so a member never adds a second commit of one source
-law ref_holds_other:
-  for +url: String
-  for +ju: String
-  for +rev: String
-  for +tag: String
-  for jo: String
-  for jn: String
-  for jv: Bool
+# LAW: and any other ref goes on as given too, whatever the workspace pins the
+# source at
+law ref_moves_other:
+  for src: M.Source
   for +rc: Char
   for +rt: String
-  for et: {String.eq(SCon{rc, rt}, tag) == False{} : Bool}
-  for er: {String.eq(SCon{rc, rt}, rev) == False{} : Bool}
-  {Pin.ref.at(M.Git{ju, rev, tag, jo, jn, jv}, url, SCon{rc, rt})
-    == Pin.Held{"ez: the workspace pins " ++ url ++ " at " ++ Pin.held(rev, tag) ++
-      "; move it for every member with ez lock --upgrade --package"} : Pin.Ref}
+  {Pin.ref.at(src, SCon{rc, rt}) == SCon{rc, rt} : String}
+
+# LAW: and then every other entry for that source and entry file, in any
+# ledger of the workspace, is pinned as the add pins it, so a member never
+# adds a second commit of one source
+law add_keeps_one_pin:
+  for +dir: String
+  for +key: String
+  for +oh: String
+  for +entry: String
+  for +url: String
+  for +rev: String
+  for +tag: String
+  for +root: String
+  for +nar: String
+  for +vend: Bool
+  for name: String
+  for +nh: String
+  for +nu: String
+  for +nrev: String
+  for +ntag: String
+  for +nroot: String
+  for +nnar: String
+  for +nvend: Bool
+  for +same: {String.eq(Path.anchor(dir, url), nu) == True{} : Bool}
+  {J.pin.same(J.source.at(dir, M.source.dep(Sp.repin(dir,
+    M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}},
+    M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}))),
+    M.Git{nu, nrev, ntag, nroot, nnar, nvend}) == True{} : Bool}
 
 # LAW: a hub package added by its `<name>@<version>` has no ref to take
 law ref_named_free:
@@ -172,4 +190,4 @@ law ref_named_free:
   for +target: String
   for +ref: String
   for ev: {Tgt.aim.named(Tgt.aim(target)) == True{} : Bool}
-  {Pin.ref(pins, dir, home, target, ref) == Pin.Given{ref} : Pin.Ref}
+  {Pin.ref(pins, dir, home, target, ref) == ref : String}
