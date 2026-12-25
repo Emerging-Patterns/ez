@@ -798,6 +798,23 @@ def pack.src(package: Pack) -> Src:
   Pack{_h, s, _f} = package
   s
 
+# whether a package comes from the hub
+def src.served(source: Src) -> Bool:
+  match source:
+    case Hub{}:
+      True{}
+    case Git{_u, _r, _e, _ro, _n, _t}:
+      False{}
+    case Member{_p, _e}:
+      False{}
+
+# whether a lock records this hash as a package of this hub. A hash it does
+# not record is looked for first: an absent source table would read as the
+# hub's.
+def records.hub(+ss: List<&2, T.Sect>, +hub: String, +key: String) -> Bool:
+  Bool.and(String.eq(lock.hub(ss), hub),
+    Bool.and(seen.holds(hashes(ss), key), src.served(pack.src(pack_of(ss, key)))))
+
 # a package's files
 def pack.files(package: Pack) -> List<&2, K.Item>:
   Pack{_h, _s, f} = package

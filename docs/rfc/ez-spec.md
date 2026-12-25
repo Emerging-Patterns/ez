@@ -729,6 +729,7 @@ The rollout above ran as planned, with the command conversions split into work p
 | WP39 | Every command reads ez.toml with its lock, so a section may leave its hash, commit, root, NAR hash and entry to the lock. | laws/AskReadsWithItsPin.bend, laws/OldLedgerReadsAlone.bend, laws/LockPinsReadBack.bend, laws/RootLockAnswersMembers.bend, laws/NormIsIdempotent.bend |
 | WP40 | A plain `ez lock` resolves the asks of ez.toml that the lock holds no pin for, and writes the pins to the lock. | laws/OpenAskResolved.bend |
 | WP41 | `ez add`, `ez remove` and `ez lock --upgrade` write ez.toml as what was asked for, and leave the pins to the lock. | laws/WrittenLedgerIsAsks.bend, laws/WrittenLedgerReadsBack.bend |
+| WP42 | A lock reads a hub package from its tree under `BEND_LIB` when the lock being rewritten records it from the same hub, and asks the hub for it otherwise. | laws/LockedHubTreeRead.bend |
 
 Proving also found bugs that reading the code had missed, and each was fixed where it was found: WP6 found that WP2's upgrade read an empty refusal reason as no refusal (a case the interpreter never built, so the binary did not change), WP5b found that a tool pin with a rev and no narHash moved on the next upgrade, WP7 found the allowlist written twice for a shared tree, and WP10 found a lock that accepted a manifest `ez fetch` would then refuse. The proofs are long, as the risks below expected: `lock/PROOF.bend` grew by about 4,800 lines in WP5b alone, most of them one lemma per step of the upgrade.
 

@@ -394,7 +394,11 @@ Checks:
 - A git dependency whose tree is not under `BEND_LIB` at the ledger's `rev`
   is fetched, checked against `narHash`, and left there once the lock is
   written.
-- A hash the ledger does not name is fetched from the hub. When the hub does
+- A hub package is read from its tree under `BEND_LIB` when the lock being
+  rewritten already records it from the same hub and the tree passes the
+  checks above. Otherwise it is fetched from the hub, so relocking a project
+  whose packages are all in place needs no network for them.
+- A hash neither the ledger nor the lock names is fetched from the hub. When the hub does
   not have it, the lock says the ledger does not name it and exits 1.
 - A lock whose hashes, paths or values would not read back (a repeated hash,
   or a `"`, `\` or newline in one) is refused, and so is a package with a
