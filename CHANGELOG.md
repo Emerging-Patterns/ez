@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0](https://github.com/Emerging-Patterns/ez/compare/v1.27.0...v1.28.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **add:** resolve what ez.toml asks for when the lock holds no pin ([#200](https://github.com/Emerging-Patterns/ez/issues/200)) ([4dff167](https://github.com/Emerging-Patterns/ez/commit/4dff16716fa488abb8fbf85f758496a2fbfcaee2))
+
 ## [1.27.0](https://github.com/Emerging-Patterns/ez/compare/v1.26.0...v1.27.0) (2026-12-25)
 
 
