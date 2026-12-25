@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/Emerging-Patterns/ez/compare/v1.19.0...v1.20.0) (2026-12-25)
+
+
+### Features
+
+* **lock:** record what every dependency resolved to ([#182](https://github.com/Emerging-Patterns/ez/issues/182)) ([2fc4e0b](https://github.com/Emerging-Patterns/ez/commit/2fc4e0b57c94bf8f88b1bf90b71ee66444ec234e))
+
 ## [1.19.0](https://github.com/Emerging-Patterns/ez/compare/v1.18.0...v1.19.0) (2026-12-25)
 
 
