@@ -35,6 +35,7 @@ import ../../laws/SlashlessPathSplitsToItself.bend as L9
 import ../../laws/LedgerRemoveIdempotent.bend as L10
 import ../../laws/defs/LockInputs.bend as D1
 import ../../laws/defs/Slashless.bend as D2
+import ./PlainLockShape.bend as M8
 
 # LAW: one character of the split, with the separator test given as a
 # parameter, since a match may not scrutinise a computed value
@@ -745,17 +746,20 @@ def target(+model: M.Read, +g: String) -> Up.Next:
 # and a plain lock leaves every path but the lock's as it was, whatever was
 # decided: the one file it writes is the lock
 def made_keeps_other(
-  _led: M.Read,
+  +nx: Up.Next,
   +cs: List<&2, String>,
   +js: List<&2, W.Judged>,
   d: P.Doc,
   +path: String,
   ep: {String.eq(P.lockfile(), path) == False{} : Bool}
-) -> {P.put.plan(P.made(Up.plain(_led), cs, js, d), path) == P.Kept{} : P.Wrote}:
+) -> {P.put.plan(P.made(M8.bare(nx), cs, js, d), path) == P.Kept{} : P.Wrote}:
   match d:
     case P.Doc{+text}:
+      +lay = P.lays(cs, [], js, P.names.lay(L.names.read(text), [P.Write{P.lockfile(), text}]))
+      %Equal.sym(P.Wrote, P.put.in(P.says.of(Up.next.says(nx), lay), path), P.put.in(lay, path),
+        says_put(Up.next.says(nx), lay, path)) : {_ == P.Kept{} : P.Wrote}
       Equal.trans(P.Wrote,
-        P.put.in(P.lays(cs, [], js, P.names.lay(L.names.read(text), [P.Write{P.lockfile(), text}])), path),
+        P.put.in(lay, path),
         P.put.in([P.Write{P.lockfile(), text}], path),
         P.Kept{},
         lays_names_put(cs, [], js, L.names.read(text), [P.Write{P.lockfile(), text}], path),
@@ -766,7 +770,7 @@ def made_keeps_other(
 
 def L3.plain_lock_writes_only_lock(w, e, path, ep):
   match w:
-    case W.World{args, +ledger, listing, +replies, ups}:
+    case W.World{args, +ledger, listing, +replies, +ups}:
       match args:
         case W.Args{up, only, here}:
           match up:
@@ -774,11 +778,12 @@ def L3.plain_lock_writes_only_lock(w, e, path, ep):
               Eq.bit.absurd2(&2, {P.put(W.World{W.Args{True{}, only, here}, ledger, listing,
                 replies, ups}, path) == P.Kept{} : P.Wrote}, e)
             case False{}:
-              made_keeps_other(W.parsed(ledger),
-                P.cloned(W.replies.of(Up.plain(W.parsed(ledger)), replies)),
-                W.judged.of(Up.plain(W.parsed(ledger)), replies),
-                P.decide(W.Inputs{W.parsed(ledger), "", listing,
-                  W.judged.of(Up.plain(W.parsed(ledger)), replies)}), path, ep)
+              +nx = W.next.plain(ledger, ups)
+              +cs = P.cloned(W.replies.of(nx, replies))
+              +js = W.judged.of(nx, replies)
+              +dc = P.decide(W.inputs.of(nx, listing, replies))
+              %M8.plain_bare(ledger, ups) : {P.put.plan(P.made(_, cs, js, dc), path) == P.Kept{} : P.Wrote}
+              made_keeps_other(nx, cs, js, dc, path, ep)
 
 def wr(k: K.Walked) -> String:
   match k:

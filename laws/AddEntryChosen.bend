@@ -20,6 +20,7 @@
 import Base
 import ../src/pkg/pkg.bend as K
 import ../src/pkg/path.bend as Path
+import ../src/pkg/entry.bend as Ent
 import ../src/ledger/manifest.bend as M
 import ../src/git/git.bend as Git
 import ../src/add/world.bend as A
@@ -76,13 +77,13 @@ law add_named_entry_default:
   for +w: A.World
   for ne: {A.entry.arg(w) == "" : String}
   for nr: {A.ref(w) == "" : String}
-  {M.dep.entry(H.added(w)) == H.entry.of(H.files(w)) : String}
+  {M.dep.entry(H.added(w)) == Ent.of(H.files(w)) : String}
 
 # LAW: an entry given that the package does not hold is refused
 law add_named_entry_absent:
   for +w: A.World
   for given: {String.is_empty(H.asked(w)) == False{} : Bool}
-  for miss: {H.holds(H.files(w), Path.norm(H.asked(w))) == False{} : Bool}
+  for miss: {Ent.holds(H.files(w), Path.norm(H.asked(w))) == False{} : Bool}
   {H.refuses(w) == True{} : Bool}
 
 # LAW: an add that does not refuse and records an entry ends what it says

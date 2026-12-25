@@ -12,19 +12,23 @@ import ../laws/WalkPinsLedgerSources.bend as L1
 import ../laws/defs/LockInputs.bend as D1
 import ./lemmas/LockPlannerFacts.bend as M1
 import ./lemmas/PlanEffectFacts.bend as M2
+import ./lemmas/PlainLockShape.bend as M3
 
 # LAW: and a plain lock leaves nothing at ez.toml, whatever was decided
 law made_keeps_ledger:
-  for +led: M.Read
+  for +nx: Up.Next
   for +cs: List<&2, String>
   for +js: List<&2, W.Judged>
   for d: P.Doc
-  {P.put.plan(P.made(Up.plain(led), cs, js, d), "ez.toml") == P.Kept{} : P.Wrote}
+  {P.put.plan(P.made(M3.bare(nx), cs, js, d), "ez.toml") == P.Kept{} : P.Wrote}
 
-def made_keeps_ledger(_led, cs, js, d):
+def made_keeps_ledger(nx, cs, js, d):
   match d:
     case P.Doc{+text}:
-      M2.lays_names_put(cs, [], js, L.names.read(text), [P.Write{P.lockfile(), text}], "ez.toml")
+      +lay = P.lays(cs, [], js, P.names.lay(L.names.read(text), [P.Write{P.lockfile(), text}]))
+      Equal.trans(P.Wrote, P.put.in(P.says.of(Up.next.says(nx), lay), "ez.toml"), P.put.in(lay, "ez.toml"),
+        P.Kept{}, M2.says_put(Up.next.says(nx), lay, "ez.toml"),
+        M2.lays_names_put(cs, [], js, L.names.read(text), [P.Write{P.lockfile(), text}], "ez.toml"))
     case P.Stop{_why}:
       {==}
 
@@ -32,7 +36,7 @@ def made_keeps_ledger(_led, cs, js, d):
 # contradicts the premise.
 def Laws.plain_lock_keeps_ledger(w, e):
   match w:
-    case W.World{args, +ledger, listing, +replies, ups}:
+    case W.World{args, +ledger, listing, +replies, +ups}:
       match args:
         case W.Args{up, only, here}:
           match up:
@@ -40,37 +44,38 @@ def Laws.plain_lock_keeps_ledger(w, e):
               Eq.bit.absurd2(&2, {P.put(W.World{W.Args{True{}, only, here}, ledger, listing,
                 replies, ups}, "ez.toml") == P.Kept{} : P.Wrote}, e)
             case False{}:
-              made_keeps_ledger(W.parsed(ledger),
-                P.cloned(W.replies.of(Up.plain(W.parsed(ledger)), replies)),
-                W.judged.of(Up.plain(W.parsed(ledger)), replies),
-                P.decide(W.Inputs{W.parsed(ledger), "", listing,
-                  W.judged.of(Up.plain(W.parsed(ledger)), replies)}))
+              +nx = W.next.plain(ledger, ups)
+              +cs = P.cloned(W.replies.of(nx, replies))
+              +js = W.judged.of(nx, replies)
+              +dc = P.decide(W.inputs.of(nx, listing, replies))
+              %M3.plain_bare(ledger, ups) : {P.put.plan(P.made(_, cs, js, dc), "ez.toml") == P.Kept{} : P.Wrote}
+              made_keeps_ledger(nx, cs, js, dc)
 
 def Laws.plain_lock_pins_ledger_sources(w, e):
   match w:
-    case W.World{args, +ledger, listing, +replies, ups}:
+    case W.World{args, +ledger, listing, +replies, +ups}:
       match args:
         case W.Args{up, only, here}:
           match up:
             case True{}:
-              Eq.bit.absurd2(&2, {D1.pinned.all(W.origins(ledger),
+              Eq.bit.absurd2(&2,
+                  {D1.pinned.all(D1.origins(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
                 P.packs(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}))
                 == P.packs(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups})
                 : List<&2, L.Pack>}, e)
             case False{}:
               match listing:
-                case W.Unlisted{why}:
+                case W.Unlisted{+why}:
+                  %M3.plain_bare(ledger,
+                      ups) : {D1.pinned.all(W.next.origins(_), P.packs.of(_, W.Unlisted{why}, replies))
+                    == P.packs.of(_, W.Unlisted{why}, replies) : List<&2, L.Pack>}
                   {==}
                 case W.Listed{+fs}:
-                  L1.walk_pins_ledger_sources(
-                    P.walk.fuel(List.append(&2, String, P.roots(fs),
-                      L.name.hashes(P.table(W.parsed(ledger), W.judge(W.origins(ledger),
-                        W.ledger.hub(ledger), replies)), P.roots.named(fs))),
-                      P.table(W.parsed(ledger), W.judge(W.origins(ledger), W.ledger.hub(ledger), replies)),
-                      W.judge(W.origins(ledger), W.ledger.hub(ledger), replies)),
-                    L.ledger.read(W.parsed(ledger)),
-                    P.table(W.parsed(ledger), W.judge(W.origins(ledger), W.ledger.hub(ledger), replies)),
-                    W.judge(W.origins(ledger), W.ledger.hub(ledger), replies),
-                    P.Walk{List.append(&2, String, P.roots(fs),
-                      L.name.hashes(P.table(W.parsed(ledger), W.judge(W.origins(ledger),
-                        W.ledger.hub(ledger), replies)), P.roots.named(fs))), [], [], ""}, {==})
+                  +nx = W.next.plain(ledger, ups)
+                  +js = W.judged.of(nx, replies)
+                  +ns = P.table(Up.next.read(nx), js)
+                  +rs = List.append(&2, String, P.roots(fs), L.name.hashes(ns, P.roots.named(fs)))
+                  %M3.plain_bare(ledger, ups) : {D1.pinned.all(W.next.origins(_), P.packs.of(_, W.Listed{fs}, replies))
+                    == P.packs.of(_, W.Listed{fs}, replies) : List<&2, L.Pack>}
+                  L1.walk_pins_ledger_sources(P.walk.fuel(rs, ns, js), W.next.origins(nx), ns, js,
+                    P.Walk{rs, [], [], ""}, {==})

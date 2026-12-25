@@ -29,6 +29,11 @@ def text(book: Book) -> String:
   Book{tt, _dir, _held} = book
   tt
 
+# the directory it is in, from the lock's
+def dir(book: Book) -> String:
+  Book{_text, dd, _held} = book
+  dd
+
 # the pins beside it
 def held(book: Book) -> L.Pins:
   Book{_text, _dir, pn} = book
@@ -230,7 +235,7 @@ def settle.go(done: Bool, name: String, mm: M.Manifest) -> M.Read:
     case True{}:
       M.Good{mm}
     case False{}:
-      M.Bad{name ++ " has no hash, and ez.lock.toml holds none for what it asks"}
+      M.Bad{name ++ " has no hash, and ez.lock.toml holds none for what it asks; run `ez lock`"}
 
 # a filled ledger, once each dependency is known to have a pin
 def settle(mm: M.Manifest) -> M.Read:
@@ -252,7 +257,22 @@ def pinned(+dir: String, asks: M.Read, pn: L.Pins) -> M.Read:
     case M.Good{mm}:
       settle(fill(dir, mm, pn))
 
-# the ledger
+# asks that were read, with the pins that answer them, and the open ones as
+# they are
+def filled(+dir: String, asks: M.Read, pn: L.Pins) -> M.Read:
+  match asks:
+    case M.Bad{why}:
+      M.Bad{why}
+    case M.Good{mm}:
+      M.Good{fill(dir, mm, pn)}
+
+# ez.toml with its pins, whether or not each ask has one. `ez lock` reads
+# this, since resolving the ones that have none is its job (lock/open.bend).
+def asked(book: Book) -> M.Read:
+  Book{tt, +dir, pn} = book
+  filled(dir, M.parse(tt), pn)
+
+# the ledger, which every other command reads: an ask with no pin refuses it
 def read(book: Book) -> M.Read:
   Book{tt, +dir, pn} = book
   pinned(dir, M.parse(tt), pn)

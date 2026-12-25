@@ -696,37 +696,13 @@ def resolve(+root: M.Manifest, ms: List<&2, Member>, +files: List<&2, K.Source>)
 # ---------------------------------------------------------------------------
 # the answers the lock reads a member's package from
 
-# the text of the file at the path, or the search gone on past it
-def text.at.hit(hit: Bool, ft: String, rest: Unit -> String) -> String:
-  match hit:
-    case True{}:
-      ft
-    case False{}:
-      rest(Unit{})
-
-# a file's text in a walk's files, "" when it holds none at that path
-def text.at(fs: List<&2, K.Source>, +at: String) -> String:
-  match fs:
-    case []:
-      ""
-    case K.Source{+fa, ft} <> tl:
-      text.at.hit(String.eq(fa, at), ft, _u => text.at(tl, at))
-
-# the texts of a walk's files, in its manifest's order
-def texts(sums: List<&2, K.Item>, +fs: List<&2, K.Source>) -> List<&2, String>:
-  match sums:
-    case []:
-      []
-    case K.Item{at, _sum} <> tl:
-      text.at(fs, at) <> texts(tl, fs)
-
 # a member's package as the lock is to read it: fresh from the committed
 # tree, as a clone arrives, so the lock lays it under BEND_LIB
 def seed.walked(got: K.Walked, +hash: String, +path: String, +entry: String) -> List<&2, LW.Reply>:
   match got:
     case K.Walked{_h, _root, fs, +sums}:
       [LW.Reply{LW.Pkg{hash, L.Member{path, entry}, ""},
-        LW.Got{LW.Clone{""}, K.manifest_of(sums), texts(sums, fs)}}]
+        LW.Got{LW.Clone{""}, K.manifest_of(sums), K.texts(sums, fs)}}]
     case K.Asks{_at}:
       []
     case K.Refused{_why}:
@@ -818,7 +794,7 @@ def read.cons(+dir: List<&2, String>, rd: M.Read, rest: Read) -> Read:
 def read.pick(hit: Bool, +dir: List<&2, String>, +book: Book.Book, rest: Read) -> Read:
   match hit:
     case True{}:
-      read.cons(dir, Book.read(book), rest)
+      read.cons(dir, Book.asked(book), rest)
     case False{}:
       rest
 
@@ -873,7 +849,7 @@ def joint.members(
     case W.Refused{why}:
       Clash{why}
     case W.Members{_root, dirs}:
-      joint.root(Book.read(book), fs, dirs, files)
+      joint.root(Book.asked(book), fs, dirs, files)
 
 # what the root's `[workspace]` table says, against the ledgers git lists
 def joint.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Joint:
@@ -917,7 +893,7 @@ def resolved.members(ms: W.Members, +book: Book.Book, +fs: List<&2, Found>, +fil
     case W.Refused{why}:
       Unread{why}
     case W.Members{_root, dirs}:
-      resolved.root(Book.read(book), fs, dirs, files)
+      resolved.root(Book.asked(book), fs, dirs, files)
 
 # the members resolved, by what the root's `[workspace]` table says
 def resolved.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:

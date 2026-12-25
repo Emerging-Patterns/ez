@@ -30,6 +30,7 @@ def ups.of(world: W.World) -> List<&2, Up.Reply>:
 # it: its rev, tag, hash, and every other field
 law upgrade_one_frames_deps:
   for +w: W.World
+  for up: {W.args.upgrade(w) == True{} : Bool}
   for +n: String
   for +m: String
   for e: {W.args.only(w) == n : String}
@@ -40,6 +41,7 @@ law upgrade_one_frames_deps:
 # LAW: and every tool of another name
 law upgrade_one_frames_tools:
   for +w: W.World
+  for up: {W.args.upgrade(w) == True{} : Bool}
   for +n: String
   for +m: String
   for e: {W.args.only(w) == n : String}

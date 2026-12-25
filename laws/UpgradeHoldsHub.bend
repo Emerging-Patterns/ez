@@ -26,6 +26,7 @@ import ../src/add/world.bend as A
 # whatever the remote said. A hub package's hash is its pin.
 law upgrade_holds_hub:
   for +w: W.World
+  for up: {W.args.upgrade(w) == True{} : Bool}
   for +n: String
   for hub: {M.source.is_git(M.source.dep(W.dep(w, n))) == False{} : Bool}
   {M.dep(P.ledger.next(w), n) == W.dep(w, n) : M.Dep}

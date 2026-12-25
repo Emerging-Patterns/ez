@@ -3,6 +3,7 @@ import Base
 import ../src/check/eq.bend as Eq
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/upgrade.bend as U
+import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
 import ../src/add/world.bend as A
@@ -54,7 +55,7 @@ def hub_holds(sel, s, e):
 
 # laws/UpgradeHoldsHub.bend. A hub dependency is held whether `--package`
 # chose it or not, so the walk leaves the dependency its name finds as it
-# was, and so does the model. A plain lock's model is ez.toml's.
+# was, and so does the model.
 
 law hub_read:
   for +only: String
@@ -75,13 +76,15 @@ def hub_read(only, r, rs, n, pre):
             M1.find_walk(rs, only, M.hub.or(hb), ods, n,
               hub_holds(U.chosen(only, n), M.source.dep(M.find(ods, n)), pre)))
 
-def Laws.upgrade_holds_hub(w, n, pre):
+def Laws.upgrade_holds_hub(w, up, n, pre):
   match w:
     case W.World{args, +ledger, listing, replies, ups}:
       match args:
-        case W.Args{up, +only, +here}:
-          match up:
+        case W.Args{on, +only, +here}:
+          match on:
             case False{}:
-              {==}
+              Eq.bit.absurd(&2,
+                  {M.dep(P.ledger.next(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}), n)
+                == M.dep(W.parsed(ledger), n) : M.Dep}, up)
             case True{}:
               hub_read(only, W.parsed(ledger), ups, n, pre)

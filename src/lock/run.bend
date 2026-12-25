@@ -360,6 +360,22 @@ def answer.hubhas(+hub: String, +hash: String) -> IO(Up.Answer):
     g : Web.Got <- Net.fetch(L.url_of(hub, hash, "manifest"), L.want(hash))
     return Up.HubSaid{g}
 
+# what the hub said a name names, as it was said
+def hubname.of(got: Web.Got) -> Up.Answer:
+  match got:
+    case Web.Miss{why}:
+      Up.Miss{why}
+    case Web.Have{body}:
+      Up.Plain{body}
+
+# the hash the hub gives a name
+def answer.hubname(+hub: String, +nv: String) -> IO(Up.Answer):
+  do IO<Up.Answer>:
+    +s : Say.Spin <- Spin.hold(Say.dep.hub(nv))
+    g : Web.Got <- Net.fetch(hub ++ "/name/" ++ nv, "")
+    Spin.done(s)
+    return hubname.of(g)
+
 # the ignore file, "" when it is missing
 def answer.ignore() -> IO(Up.Answer):
   do IO<Up.Answer>:
@@ -515,6 +531,8 @@ def answer.up(+lib: String, ask: Up.Ask) -> IO(Up.Answer):
       answer.weigh(url, rev)
     case Up.HubHas{hub, hash}:
       answer.hubhas(hub, hash)
+    case Up.HubName{hub, nv}:
+      answer.hubname(hub, nv)
     case Up.Ignore{}:
       answer.ignore()
     case Up.Sources{}:

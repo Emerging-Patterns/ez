@@ -37,9 +37,9 @@ law lock_refuses_unread:
   for +s: Book.Book
   for listing: W.Listing
   for rs: List<&2, W.Reply>
-  for us: List<&2, Up.Reply>
-  for why: String
-  for bad: {M.Bad{why} == Book.read(s) : M.Read}
+  for +us: List<&2, Up.Reply>
+  for +why: String
+  for +bad: {M.Bad{why} == M.parse(Book.text(s)) : M.Read}
   {P.refuses(W.World{W.Args{up, only, here}, Some{s}, listing, rs, us}) == True{} : Bool}
 
 # LAW: a ledger that does not parse is refused, so `ez add` writes no guess

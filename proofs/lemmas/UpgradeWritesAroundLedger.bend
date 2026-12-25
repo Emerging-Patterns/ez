@@ -17,6 +17,7 @@ import ../../laws/defs/LockInputs.bend as D1
 import ../../laws/defs/WorldAfterLock.bend as D2
 import ./AllowlistBlock.bend as M1
 import ./NewlineFreeLines.bend as M2
+import ./PlainLockShape.bend as M8
 
 # LAW: a line the project wrote goes in front whatever follows it
 law others_put_app:
@@ -642,6 +643,7 @@ def ok_world(args, ledger, ups):
     case W.Args{up, +only, +here}:
       match up:
         case False{}:
+          %M8.plain_bare(ledger, ups) : ok.next(_, D2.ignore.said(Up.text.said(ups, Up.Ignore{})))
           Unit{}
         case True{}:
           ok_next(only, W.parsed(ledger), ups)

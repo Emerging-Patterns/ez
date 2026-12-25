@@ -192,14 +192,15 @@ def ig.read(+ups: List<&2, Up.Reply>) -> String:
   ig.said(Up.text.said(ups, Up.Ignore{}))
 
 # the World after a lock that succeeded: the same flags and listing, ez.toml
-# as it was beside the lock it wrote, and every tree it laid read from
-# BEND_LIB. The trees are judged against the ledger the lock was made from,
-# which for a plain lock is ez.toml.
+# as it was beside the lock it wrote, and every tree it read, including the
+# ones it checked out to resolve an open ask, read from BEND_LIB when it was
+# laid. The trees are judged against the ledger the lock was made from, which
+# is ez.toml with its pins.
 def after.laid(world: W.World) -> W.World:
   W.World{+args, +ledger, listing, replies, +ups} = world
-  W.World{args, ledger.after(W.next(args, ledger, ups), ledger), listing,
-    after.all(W.next.origins(W.next(args, ledger, ups)),
-      W.next.hub(W.next(args, ledger, ups)), replies), ups}
+  +nx = W.next(args, ledger, ups)
+  W.World{args, ledger.after(nx, ledger), listing,
+    after.all(W.next.origins(nx), W.next.hub(nx), W.replies.of(nx, replies)), ups}
 
 # a refused lock writes and lays nothing, so it leaves the World it read
 def after.pick(refused: Bool, world: W.World) -> W.World:
