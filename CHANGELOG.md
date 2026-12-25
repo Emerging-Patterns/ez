@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.0](https://github.com/Emerging-Patterns/ez/compare/v1.20.0...v1.21.0) (2026-12-25)
+
+
+### Features
+
+* **ledger:** read ez.toml with the pins its lock holds ([#184](https://github.com/Emerging-Patterns/ez/issues/184)) ([f2f7ea7](https://github.com/Emerging-Patterns/ez/commit/f2f7ea7c639c3c0812b5bcf60896de8bedad5804))
+
 ## [1.20.0](https://github.com/Emerging-Patterns/ez/compare/v1.19.0...v1.20.0) (2026-12-25)
 
 
