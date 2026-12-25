@@ -9,7 +9,8 @@
 # no pin (laws/PlainLockKeepsLedger.bend), so every dependency and tool the
 # command did not touch keeps the pin it had. When that lock refuses, the
 # command refuses, and so writes nothing: not ez.toml, not `.gitignore`, no
-# tree and not the lock.
+# tree and not the lock. A section of ez.toml the lock holds no pin for is
+# such a refusal: `ez lock` resolves it first (laws/OpenAskResolved.bend).
 #
 # This guarantee and laws/AddNotesUnlockedPackage.bend are proved over the
 # plans `ez add` and `ez remove` run (`src/add/relock.bend`,
@@ -40,6 +41,7 @@ import Base
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
 import ../src/lock/book.bend as Book
+import ../src/lock/up.bend as Up
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/moves.bend as Mvs
@@ -93,6 +95,21 @@ law add_refuses_with_lock:
   for r: {R.refuses(P.plan(AR.lock.world(w))) == True{} : Bool}
   {AR.refuses(w) == True{} : Bool}
 
+# LAW: a section of ez.toml whose question for a git remote is still open,
+# since the lock holds no pin for it, refuses the command
+law add_refuses_open_ask:
+  for +w: AR.World
+  for left: {List.is_empty(&2, Up.Ask, P.wants.up(AR.lock.world(w))) == False{} : Bool}
+  {AR.refuses(w) == True{} : Bool}
+
+# LAW: a round of questions for the lock is never empty, so every round
+# brings an answer and `ez add` ends
+law add_asks_something:
+  for +w: AR.World
+  for +asks: List<&2, W.Ask>
+  for round: {AR.next(w) == AR.AskLock{asks} : AR.Next}
+  {List.is_empty(&2, W.Ask, asks) == False{} : Bool}
+
 # ---------------------------------------------------------------------------
 # the remove and the lock as one plan (`RR.plan`, remove/relock.bend), which
 # is the plan the interpreter runs. The laws above are about the remove's own
@@ -126,3 +143,17 @@ law remove_refuses_with_lock:
   for +w: RR.World
   for r: {R.refuses(P.plan(RR.lock.world(w))) == True{} : Bool}
   {RR.refuses(w) == True{} : Bool}
+
+# LAW: a section of ez.toml whose question for a git remote is still open
+# refuses the command
+law remove_refuses_open_ask:
+  for +w: RR.World
+  for left: {List.is_empty(&2, Up.Ask, P.wants.up(RR.lock.world(w))) == False{} : Bool}
+  {RR.refuses(w) == True{} : Bool}
+
+# LAW: a round of questions for the lock is never empty, so `ez remove` ends
+law remove_asks_something:
+  for +w: RR.World
+  for +asks: List<&2, W.Ask>
+  for round: {RR.next(w) == RR.AskLock{asks} : RR.Next}
+  {List.is_empty(&2, W.Ask, asks) == False{} : Bool}

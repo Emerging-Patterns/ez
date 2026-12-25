@@ -59,13 +59,18 @@ type Next is Data:
   AskLock{asks: List<&2, W.Ask>}
   Planned{plan: P.Plan}
 
+# a round of the lock's questions, or the plan when there are none, since a
+# round with no question brings no answer and would be asked again
+def next.asks(asks: List<&2, W.Ask>, pl: Unit -> P.Plan) -> Next:
+  match asks:
+    case []:
+      Planned{pl(Unit{})}
+    case hd <> tl:
+      AskLock{hd <> tl}
+
 # the lock's step, once the remove succeeds
 def next.lock(st: P.Step, +world: World) -> Next:
-  match st:
-    case P.Asking{as, ups, ns}:
-      AskLock{R.asks(P.Asking{as, ups, ns})}
-    case P.Run{_pl}:
-      Planned{plan(world)}
+  next.asks(R.asks(st), _u => plan(world))
 
 # the remove refused is the plan; otherwise the lock is next
 def next.made(refused: Bool, +world: World) -> Next:

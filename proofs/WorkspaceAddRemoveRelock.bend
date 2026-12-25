@@ -7,7 +7,9 @@ import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/lock/world.bend as W
 import ../src/lock/book.bend as Book
+import ../src/add/plan.bend as AP
 import ../src/add/relock.bend as AR
+import ../src/remove/plan.bend as RP
 import ../src/remove/relock.bend as RR
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
@@ -15,6 +17,7 @@ import ../src/ws/up.bend as UUp
 import ../src/ws/spread.bend as Sp
 import ../src/ws/relock.bend as Rel
 import ../laws/WorkspaceAddRemoveRelock.bend as Laws
+import ./lemmas/RoundsAskSomething.bend as M9
 import ./lemmas/AddPlanEffects.bend as M1
 
 # ---------------------------------------------------------------------------
@@ -223,3 +226,14 @@ def Laws.remove_own_next(_w):
 
 def Laws.remove_inside(_root, _w):
   {==}
+
+# ---------------------------------------------------------------------------
+# a round of questions for the root's lock is never empty
+
+def Laws.add_ws_asks_something(root, w, _asks, round):
+  %round : {M9.add.idle(_) == False{} : Bool}
+  M9.add_ws_next(AP.next(AR.add(w)), root, w)
+
+def Laws.remove_ws_asks_something(root, w, _asks, round):
+  %round : {M9.remove.idle(_) == False{} : Bool}
+  M9.remove_ws_made(R.refuses(RP.plan(RR.remove(w))), root, w)

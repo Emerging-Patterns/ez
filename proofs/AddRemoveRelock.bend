@@ -10,6 +10,8 @@ import ../src/remove/plan.bend as RP
 import ../src/remove/relock.bend as RR
 import ../laws/AddRemoveRelock.bend as Laws
 import ./lemmas/AddPlanEffects.bend as M1
+import ./lemmas/RoundsAskSomething.bend as M2
+import ./lemmas/PlainLockAnswered.bend as M3
 
 # ---------------------------------------------------------------------------
 # laws/AddRemoveRelock.bend and laws/AddNotesUnlockedPackage.bend: the add
@@ -69,3 +71,23 @@ def Laws.remove_refuses_with_lock(w, r):
     case RR.World{+rm, +here, +listing, +locks}:
       M1.join_refuses_lock(RP.plan(rm), RR.lock(RR.World{rm, here, listing, locks}), [],
         RR.tail(), r)
+
+# ---------------------------------------------------------------------------
+# a round of questions for the lock is never empty
+
+def Laws.add_asks_something(w, _asks, round):
+  %round : {M2.add.idle(_) == False{} : Bool}
+  M2.add_next(AP.next(AR.add(w)), w)
+
+def Laws.remove_asks_something(w, _asks, round):
+  %round : {M2.remove.idle(_) == False{} : Bool}
+  M2.remove_made(R.refuses(RP.plan(RR.remove(w))), w)
+
+# ---------------------------------------------------------------------------
+# an open ask refuses the lock, and so the command
+
+def Laws.add_refuses_open_ask(w, left):
+  Laws.add_refuses_with_lock(w, M3.plain_open(AR.lock.world(w), Laws.add_relock_is_plain(w), left))
+
+def Laws.remove_refuses_open_ask(w, left):
+  Laws.remove_refuses_with_lock(w, M3.plain_open(RR.lock.world(w), Laws.remove_relock_is_plain(w), left))
