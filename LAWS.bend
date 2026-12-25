@@ -64,6 +64,7 @@ import ./laws/DoctorRefusesUnread.bend as DoctorRefusesUnread
 import ./laws/DoctorReportsDrift.bend as DoctorReportsDrift
 import ./laws/DoctorWritesNothing.bend as DoctorWritesNothing
 import ./laws/DottedNameIsNoBareKey.bend as DottedNameIsNoBareKey
+import ./laws/EditResolvesOpenAsks.bend as EditResolvesOpenAsks
 import ./laws/EmptyLedgerClashesWithNone.bend as EmptyLedgerClashesWithNone
 import ./laws/EmptyLedgerTakesSourceName.bend as EmptyLedgerTakesSourceName
 import ./laws/EmptyLockWithDepsFails.bend as EmptyLockWithDepsFails

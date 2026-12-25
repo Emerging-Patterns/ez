@@ -678,15 +678,6 @@ def Laws.found_tool_reads(dir, tool, rs, _pin, _says, got):
 # ---------------------------------------------------------------------------
 # the ledger a lock that goes on is made from
 
-# the records found for dependencies, and those found for tools
-def of.deps(found: Open.Found) -> List<&2, M.Dep>:
-  Open.Found{ds, _ts, _says, _trees, _asks, _bad} = found
-  ds
-
-def of.tools(found: Open.Found) -> List<&2, M.Cli>:
-  Open.Found{_ds, ts, _says, _trees, _asks, _bad} = found
-  ts
-
 # LAW: a refusal gives a reason
 law halt_said:
   for why: String
@@ -781,7 +772,8 @@ law settled_goes:
   for found: Open.Found
   for +book: Book.Book
   for go: {String.is_empty(Up.next.stop(Open.settled(none, bad, found, book))) == True{} : Bool}
-  Goes(Open.settled(none, bad, found, book), Book.asked(Open.with(book, of.deps(found), of.tools(found))))
+  Goes(Open.settled(none, bad, found, book),
+    Book.asked(Open.with(book, Open.found.deps(found), Open.found.tools(found))))
 
 def settled_goes(none, bad, found, book, go):
   match none:
@@ -791,22 +783,14 @@ def settled_goes(none, bad, found, book, go):
           waits_goes(asks, book, ds, ts, says, trees, go)
     case False{}:
       Eq.bit.absurd(&2, Goes(Up.stopped(Book.read(book), bad, []),
-          Book.asked(Open.with(book, of.deps(found), of.tools(found)))),
+          Book.asked(Open.with(book, Open.found.deps(found), Open.found.tools(found)))),
         Equal.trans(Bool, False{}, String.is_empty(Up.halt.why(bad)), True{},
           Equal.sym(Bool, String.is_empty(Up.halt.why(bad)), False{}, halt_said(bad)), go))
 
-# what a ledger's asks were resolved to
-def found.of(asks: M.Read, +dir: String, +rs: List<&2, Up.Reply>) -> Open.Found:
-  match asks:
-    case M.Bad{_why}:
-      Open.Found{[], [], [], [], [], ""}
-    case M.Good{M.Manifest{_n, _e, _b, +hub, _pa, _pv, ds, ts}}:
-      Open.deps.walk(ds, dir, M.hub.or(hub), rs, Open.tools.walk(ts, dir, rs))
-
 # ez.toml with the pins the lock holds behind the ones that were found
 def full(+book: Book.Book, +rs: List<&2, Up.Reply>) -> Book.Book:
-  +found = found.of(Book.asked(book), Book.dir(book), rs)
-  Open.with(book, of.deps(found), of.tools(found))
+  +found = Open.found.of(Book.asked(book), Book.dir(book), rs)
+  Open.with(book, Open.found.deps(found), Open.found.tools(found))
 
 # LAW: so at this step
 law resolve_goes:
@@ -816,7 +800,8 @@ law resolve_goes:
   for open: {Open.closed(asks) == False{} : Bool}
   for go: {String.is_empty(Up.next.stop(Open.resolve(asks, book, rs))) == True{} : Bool}
   Goes(Open.resolve(asks, book, rs), Book.asked(Open.with(book,
-    of.deps(found.of(asks, Book.dir(book), rs)), of.tools(found.of(asks, Book.dir(book), rs)))))
+    Open.found.deps(Open.found.of(asks, Book.dir(book), rs)), Open.found.tools(Open.found.of(asks, Book.dir(book),
+      rs)))))
 
 def resolve_goes(asks, book, rs, open, go):
   match asks:
@@ -838,7 +823,8 @@ law open_goes:
 def open_goes(book, rs, open, go):
   +asks = Book.asked(book)
   +same = Equal.cong(Bool, Up.Next, b => Open.next.at(b, asks, book, rs), Open.closed(asks), False{}, open)
-  %Equal.sym(Up.Next, Open.next(book, rs), Open.resolve(asks, book, rs), same) : Goes(_, Book.asked(full(book, rs)))
+  %Equal.sym(Up.Next, Open.next(book, rs), Open.resolve(asks, book, rs), same) : Goes(_,
+    Book.asked(full(book, rs)))
   resolve_goes(asks, book, rs, open,
     Equal.trans(Bool, String.is_empty(Up.next.stop(Open.resolve(asks, book, rs))),
       String.is_empty(Up.next.stop(Open.next(book, rs))), True{},
@@ -887,7 +873,8 @@ def none_open(shut, book, rs, es, go):
       +none = goes.none(Open.next(book, rs), Book.asked(full(book, rs)), open_goes(book, rs, es, go))
       Equal.trans(Bool, Open.closed(Up.next.model(Open.next(book, rs))), Open.closed(Book.asked(full(book, rs))),
           True{},
-        Equal.cong(M.Read, Bool, r => Open.closed(r), Up.next.model(Open.next(book, rs)), Book.asked(full(book, rs)),
+        Equal.cong(M.Read, Bool, r => Open.closed(r), Up.next.model(Open.next(book, rs)),
+          Book.asked(full(book, rs)),
           made), none)
 
 def Laws.resolved_leaves_none_open(book, rs, go):
@@ -904,7 +891,8 @@ law put_got:
   for +trees: List<&2, Up.Laid>
   for +name: String
   for rest: Open.Found
-  {of.deps(Open.dep.put(Open.Got{rec, says, trees}, name, rest)) == Open.named(rec, name) <> of.deps(rest)
+  {Open.found.deps(Open.dep.put(Open.Got{rec, says, trees}, name, rest)) == Open.named(rec,
+    name) <> Open.found.deps(rest)
     : List<&2, M.Dep>}
 
 def put_got(_rec, _says, _trees, _name, rest):
@@ -951,8 +939,8 @@ law put_passes:
   for +rds: List<&2, M.Dep>
   for +name: String
   for ne: {String.eq(nn, name) == False{} : Bool}
-  {M.find(List.append(&2, M.Dep, of.deps(Open.dep.put(res, nn, rest)), rds), name)
-    == M.find(List.append(&2, M.Dep, of.deps(rest), rds), name) : M.Dep}
+  {M.find(List.append(&2, M.Dep, Open.found.deps(Open.dep.put(res, nn, rest)), rds), name)
+    == M.find(List.append(&2, M.Dep, Open.found.deps(rest), rds), name) : M.Dep}
 
 def put_passes(res, nn, rest, rds, name, ne):
   match res rest:
@@ -982,8 +970,9 @@ law walk_got.hit:
   for +eh: {String.eq(M.dep.name(hd), name) == hit : Bool}
   for got: {Open.dep.one(dir, hub, M.find.pick(hit, hd, later), rs) == Open.Got{rec, says, trees} : Open.Res}
   for ih: @e:{Open.dep.one(dir, hub, later, rs) == Open.Got{rec, says, trees} : Open.Res}
-    -> {M.find(List.append(&2, M.Dep, of.deps(rest), rds), name) == Open.named(rec, name) : M.Dep}
-  {M.find(List.append(&2, M.Dep, of.deps(Open.dep.put(Open.dep.one(dir, hub, hd, rs), M.dep.name(hd), rest)), rds),
+    -> {M.find(List.append(&2, M.Dep, Open.found.deps(rest), rds), name) == Open.named(rec, name) : M.Dep}
+  {M.find(List.append(&2, M.Dep, Open.found.deps(Open.dep.put(Open.dep.one(dir, hub, hd, rs), M.dep.name(hd), rest)),
+    rds),
       name)
     == Open.named(rec, name) : M.Dep}
 
@@ -991,20 +980,21 @@ def walk_got.hit(hit, hd, rest, _later, dir, hub, rs, rds, name, rec, says, tree
   match hit:
     case True{}:
       %Equal.sym(Open.Res, Open.dep.one(dir, hub, hd, rs), Open.Got{rec, says, trees}, got)
-        : {M.find(List.append(&2, M.Dep, of.deps(Open.dep.put(_, M.dep.name(hd), rest)), rds), name)
+        : {M.find(List.append(&2, M.Dep, Open.found.deps(Open.dep.put(_, M.dep.name(hd), rest)), rds), name)
           == Open.named(rec, name) : M.Dep}
       %Equal.sym(String, M.dep.name(hd), name, Str.string_eq_true(M.dep.name(hd), name, eh))
-        : {M.find(List.append(&2, M.Dep, of.deps(Open.dep.put(Open.Got{rec, says, trees}, _, rest)), rds), name)
+        : {M.find(List.append(&2, M.Dep, Open.found.deps(Open.dep.put(Open.Got{rec, says, trees}, _, rest)), rds), name)
           == Open.named(rec, name) : M.Dep}
-      %Equal.sym(List<&2, M.Dep>, of.deps(Open.dep.put(Open.Got{rec, says, trees}, name, rest)),
-        Open.named(rec, name) <> of.deps(rest), put_got(rec, says, trees, name, rest))
+      %Equal.sym(List<&2, M.Dep>, Open.found.deps(Open.dep.put(Open.Got{rec, says, trees}, name, rest)),
+        Open.named(rec, name) <> Open.found.deps(rest), put_got(rec, says, trees, name, rest))
         : {M.find(List.append(&2, M.Dep, _, rds), name) == Open.named(rec, name) : M.Dep}
-      find_takes(rec, name, List.append(&2, M.Dep, of.deps(rest), rds))
+      find_takes(rec, name, List.append(&2, M.Dep, Open.found.deps(rest), rds))
     case False{}:
       Equal.trans(M.Dep,
-        M.find(List.append(&2, M.Dep, of.deps(Open.dep.put(Open.dep.one(dir, hub, hd, rs), M.dep.name(hd), rest)), rds),
+        M.find(List.append(&2, M.Dep,
+          Open.found.deps(Open.dep.put(Open.dep.one(dir, hub, hd, rs), M.dep.name(hd), rest)), rds),
           name),
-        M.find(List.append(&2, M.Dep, of.deps(rest), rds), name), Open.named(rec, name),
+        M.find(List.append(&2, M.Dep, Open.found.deps(rest), rds), name), Open.named(rec, name),
         put_passes(Open.dep.one(dir, hub, hd, rs), M.dep.name(hd), rest, rds, name, eh), ih(got))
 
 # LAW: so of a whole ledger
@@ -1020,13 +1010,15 @@ law walk_got:
   for +says: List<&2, String>
   for +trees: List<&2, Up.Laid>
   for got: {Open.dep.one(dir, hub, M.find(ds, name), rs) == Open.Got{rec, says, trees} : Open.Res}
-  {M.find(List.append(&2, M.Dep, of.deps(Open.deps.walk(ds, dir, hub, rs, base)), rds), name) == Open.named(rec, name)
+  {M.find(List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(ds, dir, hub, rs, base)), rds),
+    name) == Open.named(rec, name)
     : M.Dep}
 
 def walk_got(ds, dir, hub, rs, base, rds, name, rec, says, trees, got):
   match ds:
     case []:
-      Eq.bit.absurd(&2, {M.find(List.append(&2, M.Dep, of.deps(base), rds), name) == Open.named(rec, name) : M.Dep},
+      Eq.bit.absurd(&2,
+        {M.find(List.append(&2, M.Dep, Open.found.deps(base), rds), name) == Open.named(rec, name) : M.Dep},
         Equal.cong(Open.Res, Bool, r => Laws.found(r), Open.dep.one(dir, hub, M.find([], name), rs),
           Open.Got{rec, says, trees}, got))
     case M.Dep{+nn, +hh, +ee, +ss} <> +tl:
@@ -1074,8 +1066,8 @@ law walk_misses:
   for +rds: List<&2, M.Dep>
   for +name: String
   for +off: {D1.deps.miss(ds, name) == True{} : Bool}
-  {M.find(List.append(&2, M.Dep, of.deps(Open.deps.walk(ds, dir, hub, rs, base)), rds), name)
-    == M.find(List.append(&2, M.Dep, of.deps(base), rds), name) : M.Dep}
+  {M.find(List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(ds, dir, hub, rs, base)), rds), name)
+    == M.find(List.append(&2, M.Dep, Open.found.deps(base), rds), name) : M.Dep}
 
 def walk_misses(ds, dir, hub, rs, base, rds, name, off):
   match ds:
@@ -1084,9 +1076,9 @@ def walk_misses(ds, dir, hub, rs, base, rds, name, off):
     case +hd <> +tl:
       +far = Bool.not(String.eq(name, M.dep.name(hd)))
       Equal.trans(M.Dep,
-        M.find(List.append(&2, M.Dep, of.deps(Open.deps.walk(hd <> tl, dir, hub, rs, base)), rds), name),
-        M.find(List.append(&2, M.Dep, of.deps(Open.deps.walk(tl, dir, hub, rs, base)), rds), name),
-        M.find(List.append(&2, M.Dep, of.deps(base), rds), name),
+        M.find(List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(hd <> tl, dir, hub, rs, base)), rds), name),
+        M.find(List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(tl, dir, hub, rs, base)), rds), name),
+        M.find(List.append(&2, M.Dep, Open.found.deps(base), rds), name),
         put_passes(Open.dep.one(dir, hub, hd, rs), M.dep.name(hd), Open.deps.walk(tl, dir, hub, rs, base), rds, name,
           differ_sym(name, M.dep.name(hd),
             Eq.not.true(String.eq(name, M.dep.name(hd)), Eq.and.left(far, D1.deps.miss(tl, name), off)))),
@@ -1108,10 +1100,10 @@ law walk_idle.hit:
   for +eh: {String.eq(M.dep.name(hd), name) == hit : Bool}
   for whole: {Book.dep.whole(M.find.pick(hit, hd, M.find(tl, name))) == True{} : Bool}
   for ih: @e:{Book.dep.whole(M.find(tl, name)) == True{} : Bool}
-    -> {M.find(List.append(&2, M.Dep, of.deps(Open.deps.walk(tl, dir, hub, rs, base)), rds), name)
-      == M.find(List.append(&2, M.Dep, of.deps(base), rds), name) : M.Dep}
-  {M.find(List.append(&2, M.Dep, of.deps(Open.deps.walk(hd <> tl, dir, hub, rs, base)), rds), name)
-    == M.find(List.append(&2, M.Dep, of.deps(base), rds), name) : M.Dep}
+    -> {M.find(List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(tl, dir, hub, rs, base)), rds), name)
+      == M.find(List.append(&2, M.Dep, Open.found.deps(base), rds), name) : M.Dep}
+  {M.find(List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(hd <> tl, dir, hub, rs, base)), rds), name)
+    == M.find(List.append(&2, M.Dep, Open.found.deps(base), rds), name) : M.Dep}
 
 def walk_idle.hit(hit, hd, tl, dir, hub, rs, base, rds, name, off, eh, whole, ih):
   match hit:
@@ -1119,17 +1111,17 @@ def walk_idle.hit(hit, hd, tl, dir, hub, rs, base, rds, name, off, eh, whole, ih
       +rest = Open.deps.walk(tl, dir, hub, rs, base)
       %Equal.sym(Open.Res, Open.dep.one(dir, hub, hd, rs), Open.Idle{},
           Laws.pinned_not_resolved(dir, hub, hd, rs, whole))
-        : {M.find(List.append(&2, M.Dep, of.deps(Open.dep.put(_, M.dep.name(hd), rest)), rds), name)
-          == M.find(List.append(&2, M.Dep, of.deps(base), rds), name) : M.Dep}
+        : {M.find(List.append(&2, M.Dep, Open.found.deps(Open.dep.put(_, M.dep.name(hd), rest)), rds), name)
+          == M.find(List.append(&2, M.Dep, Open.found.deps(base), rds), name) : M.Dep}
       walk_misses(tl, dir, hub, rs, base, rds, name,
         Equal.trans(Bool, D1.deps.miss(tl, name), D1.deps.miss(tl, M.dep.name(hd)), True{},
           Equal.cong(String, Bool, x => D1.deps.miss(tl, x), name, M.dep.name(hd),
             Equal.sym(String, M.dep.name(hd), name, Str.string_eq_true(M.dep.name(hd), name, eh))), off))
     case False{}:
       Equal.trans(M.Dep,
-        M.find(List.append(&2, M.Dep, of.deps(Open.deps.walk(hd <> tl, dir, hub, rs, base)), rds), name),
-        M.find(List.append(&2, M.Dep, of.deps(Open.deps.walk(tl, dir, hub, rs, base)), rds), name),
-        M.find(List.append(&2, M.Dep, of.deps(base), rds), name),
+        M.find(List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(hd <> tl, dir, hub, rs, base)), rds), name),
+        M.find(List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(tl, dir, hub, rs, base)), rds), name),
+        M.find(List.append(&2, M.Dep, Open.found.deps(base), rds), name),
         put_passes(Open.dep.one(dir, hub, hd, rs), M.dep.name(hd), Open.deps.walk(tl, dir, hub, rs, base), rds, name,
             eh),
         ih(whole))
@@ -1145,8 +1137,8 @@ law walk_idle:
   for +name: String
   for +once: {D1.deps.once(ds) == True{} : Bool}
   for whole: {Book.dep.whole(M.find(ds, name)) == True{} : Bool}
-  {M.find(List.append(&2, M.Dep, of.deps(Open.deps.walk(ds, dir, hub, rs, base)), rds), name)
-    == M.find(List.append(&2, M.Dep, of.deps(base), rds), name) : M.Dep}
+  {M.find(List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(ds, dir, hub, rs, base)), rds), name)
+    == M.find(List.append(&2, M.Dep, Open.found.deps(base), rds), name) : M.Dep}
 
 def walk_idle(ds, dir, hub, rs, base, rds, name, once, whole):
   match ds:
@@ -1163,14 +1155,14 @@ law tools_no_dep:
   for ts: List<&2, M.Cli>
   for +dir: String
   for +rs: List<&2, Up.Reply>
-  {of.deps(Open.tools.walk(ts, dir, rs)) == [] : List<&2, M.Dep>}
+  {Open.found.deps(Open.tools.walk(ts, dir, rs)) == [] : List<&2, M.Dep>}
 
 # LAW: nor does one of them
 law tool_put_no_dep:
   for got: Open.Fill
   for +name: String
   for rest: Open.Found
-  {of.deps(Open.tool.put(got, name, rest)) == of.deps(rest) : List<&2, M.Dep>}
+  {Open.found.deps(Open.tool.put(got, name, rest)) == Open.found.deps(rest) : List<&2, M.Dep>}
 
 def tool_put_no_dep(got, _name, rest):
   match got rest:
@@ -1188,7 +1180,8 @@ def tools_no_dep(ts, dir, rs):
     case []:
       {==}
     case +hd <> +tl:
-      Equal.trans(List<&2, M.Dep>, of.deps(Open.tools.walk(hd <> tl, dir, rs)), of.deps(Open.tools.walk(tl, dir, rs)),
+      Equal.trans(List<&2, M.Dep>, Open.found.deps(Open.tools.walk(hd <> tl, dir, rs)),
+        Open.found.deps(Open.tools.walk(tl, dir, rs)),
           [],
         tool_put_no_dep(Open.tool.one(dir, hd, rs), M.tool.name(hd), Open.tools.walk(tl, dir, rs)),
         tools_no_dep(tl, dir, rs))
@@ -1465,9 +1458,9 @@ def refilled(
   +rts: List<&2, M.Cli>,
   +rs: List<&2, Up.Reply>
 ) -> M.Read:
-  +found = found.of(Book.filled(dir, asks, L.Pins{rds, rts}), dir, rs)
-  Book.filled(dir, asks, L.Pins{List.append(&2, M.Dep, of.deps(found), rds),
-    List.append(&2, M.Cli, of.tools(found), rts)})
+  +found = Open.found.of(Book.filled(dir, asks, L.Pins{rds, rts}), dir, rs)
+  Book.filled(dir, asks, L.Pins{List.append(&2, M.Dep, Open.found.deps(found), rds),
+    List.append(&2, M.Cli, Open.found.tools(found), rts)})
 
 # LAW: in them, a dependency that something was found for reads with it
 law refilled_got:
@@ -1496,7 +1489,7 @@ def refilled_got(dir, asks, rds, rts, rs, name, rec, says, trees, got):
     case M.Good{M.Manifest{_n, _e, _b, +hub, _pa, _pv, +ds, +ts}}:
       +fds = Book.deps.fill(dir, ds, rds)
       +base = Open.tools.walk(Book.tools.fill(dir, ts, rts), dir, rs)
-      +recs = List.append(&2, M.Dep, of.deps(Open.deps.walk(fds, dir, M.hub.or(hub), rs, base)), rds)
+      +recs = List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(fds, dir, M.hub.or(hub), rs, base)), rds)
       +ask = M.find(ds, name)
       +was = M.find(rds, name)
       %Equal.sym(M.Dep, M.find(Book.deps.fill(dir, ds, recs), name), Book.dep.fill(dir, ask, M.find(recs, name)),
@@ -1533,16 +1526,16 @@ def refilled_stays(dir, asks, rds, rts, rs, name, once, whole):
       +fds = Book.deps.fill(dir, ds, rds)
       +fts = Book.tools.fill(dir, ts, rts)
       +base = Open.tools.walk(fts, dir, rs)
-      +recs = List.append(&2, M.Dep, of.deps(Open.deps.walk(fds, dir, M.hub.or(hub), rs, base)), rds)
+      +recs = List.append(&2, M.Dep, Open.found.deps(Open.deps.walk(fds, dir, M.hub.or(hub), rs, base)), rds)
       +ask = M.find(ds, name)
       %Equal.sym(M.Dep, M.find(Book.deps.fill(dir, ds, recs), name), Book.dep.fill(dir, ask, M.find(recs, name)),
         find_fill(ds, dir, recs, name)) : {_ == M.find(fds, name) : M.Dep}
-      %Equal.sym(M.Dep, M.find(recs, name), M.find(List.append(&2, M.Dep, of.deps(base), rds), name),
+      %Equal.sym(M.Dep, M.find(recs, name), M.find(List.append(&2, M.Dep, Open.found.deps(base), rds), name),
         walk_idle(fds, dir, M.hub.or(hub), rs, base, rds, name,
           Equal.trans(Bool, D1.deps.once(fds), D1.deps.once(ds), True{}, fill_once(ds, dir, rds),
             Eq.and.left(D1.deps.once(ds), D1.tools.once(ts), once)), whole))
         : {Book.dep.fill(dir, ask, _) == M.find(fds, name) : M.Dep}
-      %Equal.sym(List<&2, M.Dep>, of.deps(base), [], tools_no_dep(fts, dir, rs))
+      %Equal.sym(List<&2, M.Dep>, Open.found.deps(base), [], tools_no_dep(fts, dir, rs))
         : {Book.dep.fill(dir, ask, M.find(List.append(&2, M.Dep, _, rds), name)) == M.find(fds, name) : M.Dep}
       Equal.sym(M.Dep, M.find(fds, name), Book.dep.fill(dir, ask, M.find(rds, name)), find_fill(ds, dir, rds, name))
 
@@ -1604,7 +1597,8 @@ def stays_either(shut, book, rs, name, es, once, go, whole):
     case False{}:
       Equal.trans(M.Dep, M.dep(Up.next.model(Open.next(book, rs)), name), M.dep(Book.asked(full(book, rs)), name),
         M.dep(Book.asked(book), name),
-        Equal.cong(M.Read, M.Dep, r => M.dep(r, name), Up.next.model(Open.next(book, rs)), Book.asked(full(book, rs)),
+        Equal.cong(M.Read, M.Dep, r => M.dep(r, name), Up.next.model(Open.next(book, rs)),
+          Book.asked(full(book, rs)),
           goes.made(Open.next(book, rs), Book.asked(full(book, rs)), open_goes(book, rs, es, go))),
         full_stays(book, rs, name, once, whole))
 
@@ -1624,7 +1618,7 @@ law tput_got:
   for +says: List<&2, String>
   for +name: String
   for rest: Open.Found
-  {of.tools(Open.tool.put(Open.Filled{pin, says}, name, rest)) == rec.of(name, pin) <> of.tools(rest)
+  {Open.found.tools(Open.tool.put(Open.Filled{pin, says}, name, rest)) == rec.of(name, pin) <> Open.found.tools(rest)
     : List<&2, M.Cli>}
 
 def tput_got(_pin, _says, _name, rest):
@@ -1641,8 +1635,8 @@ law tput_passes:
   for +rts: List<&2, M.Cli>
   for +name: String
   for ne: {String.eq(nn, name) == False{} : Bool}
-  {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tool.put(got, nn, rest)), rts), name)
-    == M.tool.find(List.append(&2, M.Cli, of.tools(rest), rts), name) : M.Cli}
+  {M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tool.put(got, nn, rest)), rts), name)
+    == M.tool.find(List.append(&2, M.Cli, Open.found.tools(rest), rts), name) : M.Cli}
 
 def tput_passes(got, nn, rest, rts, name, ne):
   match got rest:
@@ -1672,31 +1666,35 @@ law twalk_got.hit:
   for +eh: {String.eq(M.tool.name(hd), name) == hit : Bool}
   for got: {Open.tool.one(dir, M.tool.find.pick(hit, hd, later), rs) == Open.Filled{pin, says} : Open.Fill}
   for ih: @e:{Open.tool.one(dir, later, rs) == Open.Filled{pin, says} : Open.Fill}
-    -> {M.tool.find(List.append(&2, M.Cli, of.tools(rest), rts), name) == rec.of(name, pin) : M.Cli}
-  {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tool.put(Open.tool.one(dir, hd, rs), M.tool.name(hd), rest)), rts),
+    -> {M.tool.find(List.append(&2, M.Cli, Open.found.tools(rest), rts), name) == rec.of(name, pin) : M.Cli}
+  {M.tool.find(List.append(&2, M.Cli,
+    Open.found.tools(Open.tool.put(Open.tool.one(dir, hd, rs), M.tool.name(hd), rest)), rts),
       name) == rec.of(name, pin) : M.Cli}
 
 def twalk_got.hit(hit, hd, rest, _later, dir, rs, rts, name, pin, says, eh, got, ih):
   match hit:
     case True{}:
       %Equal.sym(Open.Fill, Open.tool.one(dir, hd, rs), Open.Filled{pin, says}, got)
-        : {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tool.put(_, M.tool.name(hd), rest)), rts), name)
+        : {M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tool.put(_, M.tool.name(hd), rest)), rts), name)
           == rec.of(name, pin) : M.Cli}
       %Equal.sym(String, M.tool.name(hd), name, Str.string_eq_true(M.tool.name(hd), name, eh))
-        : {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tool.put(Open.Filled{pin, says}, _, rest)), rts), name)
+        : {M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tool.put(Open.Filled{pin, says}, _, rest)), rts),
+          name)
           == rec.of(name, pin) : M.Cli}
-      %Equal.sym(List<&2, M.Cli>, of.tools(Open.tool.put(Open.Filled{pin, says}, name, rest)),
-        rec.of(name, pin) <> of.tools(rest), tput_got(pin, says, name, rest))
+      %Equal.sym(List<&2, M.Cli>, Open.found.tools(Open.tool.put(Open.Filled{pin, says}, name, rest)),
+        rec.of(name, pin) <> Open.found.tools(rest), tput_got(pin, says, name, rest))
         : {M.tool.find(List.append(&2, M.Cli, _, rts), name) == rec.of(name, pin) : M.Cli}
       %Equal.sym(Bool, String.eq(name, name), True{}, Eq.string_eq_self(name))
-        : {M.tool.find.pick(_, rec.of(name, pin), M.tool.find(List.append(&2, M.Cli, of.tools(rest), rts), name))
+        : {M.tool.find.pick(_, rec.of(name, pin),
+          M.tool.find(List.append(&2, M.Cli, Open.found.tools(rest), rts), name))
           == rec.of(name, pin) : M.Cli}
       {==}
     case False{}:
       Equal.trans(M.Cli,
-        M.tool.find(List.append(&2, M.Cli, of.tools(Open.tool.put(Open.tool.one(dir, hd, rs), M.tool.name(hd), rest)),
+        M.tool.find(List.append(&2, M.Cli,
+          Open.found.tools(Open.tool.put(Open.tool.one(dir, hd, rs), M.tool.name(hd), rest)),
           rts), name),
-        M.tool.find(List.append(&2, M.Cli, of.tools(rest), rts), name), rec.of(name, pin),
+        M.tool.find(List.append(&2, M.Cli, Open.found.tools(rest), rts), name), rec.of(name, pin),
         tput_passes(Open.tool.one(dir, hd, rs), M.tool.name(hd), rest, rts, name, eh), ih(got))
 
 # whether something was found
@@ -1721,7 +1719,8 @@ law twalk_got:
   for +pin: M.Source
   for +says: List<&2, String>
   for got: {Open.tool.one(dir, M.tool.find(ts, name), rs) == Open.Filled{pin, says} : Open.Fill}
-  {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tools.walk(ts, dir, rs)), rts), name) == rec.of(name, pin) : M.Cli}
+  {M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tools.walk(ts, dir, rs)), rts), name)
+    == rec.of(name, pin) : M.Cli}
 
 def twalk_got(ts, dir, rs, rts, name, pin, says, got):
   match ts:
@@ -1741,7 +1740,8 @@ law twalk_misses:
   for +rts: List<&2, M.Cli>
   for +name: String
   for +off: {D1.tools.miss(ts, name) == True{} : Bool}
-  {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tools.walk(ts, dir, rs)), rts), name) == M.tool.find(rts, name)
+  {M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tools.walk(ts, dir, rs)), rts), name)
+    == M.tool.find(rts, name)
     : M.Cli}
 
 def twalk_misses(ts, dir, rs, rts, name, off):
@@ -1752,8 +1752,8 @@ def twalk_misses(ts, dir, rs, rts, name, off):
       +far = Bool.not(String.eq(name, M.tool.name(hd)))
       +rest = Open.tools.walk(tl, dir, rs)
       Equal.trans(M.Cli,
-        M.tool.find(List.append(&2, M.Cli, of.tools(Open.tools.walk(hd <> tl, dir, rs)), rts), name),
-        M.tool.find(List.append(&2, M.Cli, of.tools(rest), rts), name), M.tool.find(rts, name),
+        M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tools.walk(hd <> tl, dir, rs)), rts), name),
+        M.tool.find(List.append(&2, M.Cli, Open.found.tools(rest), rts), name), M.tool.find(rts, name),
         tput_passes(Open.tool.one(dir, hd, rs), M.tool.name(hd), rest, rts, name,
           differ_sym(name, M.tool.name(hd),
             Eq.not.true(String.eq(name, M.tool.name(hd)), Eq.and.left(far, D1.tools.miss(tl, name), off)))),
@@ -1773,9 +1773,9 @@ law twalk_kept.hit:
   for +eh: {String.eq(M.tool.name(hd), name) == hit : Bool}
   for shut: {Open.tool.open(M.tool.source(M.tool.find.pick(hit, hd, M.tool.find(tl, name)))) == False{} : Bool}
   for ih: @e:{Open.tool.open(M.tool.source(M.tool.find(tl, name))) == False{} : Bool}
-    -> {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tools.walk(tl, dir, rs)), rts), name)
+    -> {M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tools.walk(tl, dir, rs)), rts), name)
       == M.tool.find(rts, name) : M.Cli}
-  {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tools.walk(hd <> tl, dir, rs)), rts), name)
+  {M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tools.walk(hd <> tl, dir, rs)), rts), name)
     == M.tool.find(rts, name) : M.Cli}
 
 def twalk_kept.hit(hit, hd, tl, dir, rs, rts, name, off, eh, shut, ih):
@@ -1783,7 +1783,7 @@ def twalk_kept.hit(hit, hd, tl, dir, rs, rts, name, off, eh, shut, ih):
     case True{}:
       +rest = Open.tools.walk(tl, dir, rs)
       %Equal.sym(Open.Fill, Open.tool.one(dir, hd, rs), Open.Kept{}, Laws.pinned_tool_not_resolved(dir, hd, rs, shut))
-        : {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tool.put(_, M.tool.name(hd), rest)), rts), name)
+        : {M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tool.put(_, M.tool.name(hd), rest)), rts), name)
           == M.tool.find(rts, name) : M.Cli}
       twalk_misses(tl, dir, rs, rts, name,
         Equal.trans(Bool, D1.tools.miss(tl, name), D1.tools.miss(tl, M.tool.name(hd)), True{},
@@ -1791,8 +1791,9 @@ def twalk_kept.hit(hit, hd, tl, dir, rs, rts, name, off, eh, shut, ih):
             Equal.sym(String, M.tool.name(hd), name, Str.string_eq_true(M.tool.name(hd), name, eh))), off))
     case False{}:
       Equal.trans(M.Cli,
-        M.tool.find(List.append(&2, M.Cli, of.tools(Open.tools.walk(hd <> tl, dir, rs)), rts), name),
-        M.tool.find(List.append(&2, M.Cli, of.tools(Open.tools.walk(tl, dir, rs)), rts), name), M.tool.find(rts, name),
+        M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tools.walk(hd <> tl, dir, rs)), rts), name),
+        M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tools.walk(tl, dir, rs)), rts),
+          name), M.tool.find(rts, name),
         tput_passes(Open.tool.one(dir, hd, rs), M.tool.name(hd), Open.tools.walk(tl, dir, rs), rts, name, eh), ih(shut))
 
 # LAW: so of a whole ledger
@@ -1804,7 +1805,8 @@ law twalk_kept:
   for +name: String
   for +once: {D1.tools.once(ts) == True{} : Bool}
   for shut: {Open.tool.open(M.tool.source(M.tool.find(ts, name))) == False{} : Bool}
-  {M.tool.find(List.append(&2, M.Cli, of.tools(Open.tools.walk(ts, dir, rs)), rts), name) == M.tool.find(rts, name)
+  {M.tool.find(List.append(&2, M.Cli, Open.found.tools(Open.tools.walk(ts, dir, rs)), rts), name)
+    == M.tool.find(rts, name)
     : M.Cli}
 
 def twalk_kept(ts, dir, rs, rts, name, once, shut):
@@ -1824,14 +1826,14 @@ law deps_no_tool:
   for +hub: String
   for +rs: List<&2, Up.Reply>
   for +base: Open.Found
-  {of.tools(Open.deps.walk(ds, dir, hub, rs, base)) == of.tools(base) : List<&2, M.Cli>}
+  {Open.found.tools(Open.deps.walk(ds, dir, hub, rs, base)) == Open.found.tools(base) : List<&2, M.Cli>}
 
 # LAW: nor does one of them
 law put_no_tool:
   for res: Open.Res
   for +name: String
   for rest: Open.Found
-  {of.tools(Open.dep.put(res, name, rest)) == of.tools(rest) : List<&2, M.Cli>}
+  {Open.found.tools(Open.dep.put(res, name, rest)) == Open.found.tools(rest) : List<&2, M.Cli>}
 
 def put_no_tool(res, _name, rest):
   match res rest:
@@ -1849,8 +1851,8 @@ def deps_no_tool(ds, dir, hub, rs, base):
     case []:
       {==}
     case +hd <> +tl:
-      Equal.trans(List<&2, M.Cli>, of.tools(Open.deps.walk(hd <> tl, dir, hub, rs, base)),
-        of.tools(Open.deps.walk(tl, dir, hub, rs, base)), of.tools(base),
+      Equal.trans(List<&2, M.Cli>, Open.found.tools(Open.deps.walk(hd <> tl, dir, hub, rs, base)),
+        Open.found.tools(Open.deps.walk(tl, dir, hub, rs, base)), Open.found.tools(base),
         put_no_tool(Open.dep.one(dir, hub, hd, rs), M.dep.name(hd), Open.deps.walk(tl, dir, hub, rs, base)),
         deps_no_tool(tl, dir, hub, rs, base))
 
@@ -2092,11 +2094,12 @@ def trefilled_got(dir, asks, rds, rts, rs, name, pin, says, got):
       +ask = M.tool.find(ts, name)
       +was = M.tool.find(rts, name)
       +same = tfind_fill(ts, dir, rts, name)
-      %Equal.sym(List<&2, M.Cli>, of.tools(Open.deps.walk(fds, dir, M.hub.or(hub), rs, base)), of.tools(base),
+      %Equal.sym(List<&2, M.Cli>, Open.found.tools(Open.deps.walk(fds, dir, M.hub.or(hub), rs, base)),
+        Open.found.tools(base),
         deps_no_tool(fds, dir, M.hub.or(hub), rs, base))
         : {M.tool.find(Book.tools.fill(dir, ts, List.append(&2, M.Cli, _, rts)), name)
           == Laws.tool.with(M.tool.find(fts, name), pin) : M.Cli}
-      +recs = List.append(&2, M.Cli, of.tools(base), rts)
+      +recs = List.append(&2, M.Cli, Open.found.tools(base), rts)
       %Equal.sym(M.Cli, M.tool.find(Book.tools.fill(dir, ts, recs), name),
         Book.tool.fill(dir, ask, M.tool.find(recs, name)), tfind_fill(ts, dir, recs, name))
         : {_ == Laws.tool.with(M.tool.find(fts, name), pin) : M.Cli}
@@ -2134,8 +2137,9 @@ def trefilled_stays(dir, asks, rds, rts, rs, name, once, shut):
       +fts = Book.tools.fill(dir, ts, rts)
       +base = Open.tools.walk(fts, dir, rs)
       +ask = M.tool.find(ts, name)
-      +recs = List.append(&2, M.Cli, of.tools(base), rts)
-      %Equal.sym(List<&2, M.Cli>, of.tools(Open.deps.walk(fds, dir, M.hub.or(hub), rs, base)), of.tools(base),
+      +recs = List.append(&2, M.Cli, Open.found.tools(base), rts)
+      %Equal.sym(List<&2, M.Cli>, Open.found.tools(Open.deps.walk(fds, dir, M.hub.or(hub), rs, base)),
+        Open.found.tools(base),
         deps_no_tool(fds, dir, M.hub.or(hub), rs, base))
         : {M.tool.find(Book.tools.fill(dir, ts, List.append(&2, M.Cli, _, rts)), name) == M.tool.find(fts, name)
           : M.Cli}
@@ -2175,7 +2179,8 @@ law tfull_stays:
   for +name: String
   for +once: {D1.once(M.parse(Book.text(book))) == True{} : Bool}
   for +shut: {Open.tool.open(M.tool.source(M.tool.find(M.tools_of(Book.asked(book)), name))) == False{} : Bool}
-  {M.tool.find(M.tools_of(Book.asked(full(book, rs))), name) == M.tool.find(M.tools_of(Book.asked(book)), name) : M.Cli}
+  {M.tool.find(M.tools_of(Book.asked(full(book, rs))), name)
+    == M.tool.find(M.tools_of(Book.asked(book)), name) : M.Cli}
 
 def tfull_stays(book, rs, name, once, shut):
   match book:

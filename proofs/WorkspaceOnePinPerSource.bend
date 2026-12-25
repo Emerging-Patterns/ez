@@ -12,6 +12,7 @@ import ../src/ws/up.bend as UUp
 import ../src/ws/moved.bend as Mv
 import ../src/ws/pin.bend as Pin
 import ../src/ws/spread.bend as Sp
+import ../src/ws/opened.bend as O
 import ../laws/WorkspaceOnePinPerSource.bend as Laws
 import ../laws/WorkspaceAddMovesMembers.bend as L1
 import ./WorkspaceAddMovesMembers.bend as M2
@@ -120,3 +121,29 @@ def Laws.ref_named_free(pins, dir, home, target, ref, ev):
   Equal.cong(Bool, String,
     bb => Bool.pick(String, bb, ref, Pin.ref.place(Tgt.classify(target), pins, dir, home, ref)),
     Tgt.aim.named(Tgt.aim(target)), True{}, ev)
+
+def Laws.ref_from_workspace(
+  _at,
+  rel,
+  book,
+  found,
+  listing,
+  _lock,
+  name,
+  entry,
+  bin,
+  hub,
+  pubas,
+  pubver,
+  ds,
+  ts,
+  home,
+  target,
+  ref,
+  joint
+):
+  Equal.cong(J.Joint, String, jj => Pin.ref(O.joint.deps(jj), WWorkspace.segs.text(rel), home, target, ref),
+    J.joint(book, found, J.files(listing)), J.Joint{M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}}, joint)
+
+def Laws.ref_alone(_home, _target, _ref):
+  {==}

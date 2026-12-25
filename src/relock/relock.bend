@@ -82,10 +82,10 @@ def join(+edit: P.Plan, lock: P.Plan, notes: List<&2, P.Effect>, +tail: String) 
 
 # what the lock still asks that these commands answer, as one list: the
 # packages, then the names. A question for a git remote is not among them. It
-# is about a section of ez.toml the lock holds no pin for, which `ez lock`
-# resolves, and the lock's plan refuses while it is open
-# (laws/OpenAskResolved.bend), so with nothing else to ask the command ends
-# on that plan.
+# is about a section of ez.toml the lock holds no pin for, and those are
+# resolved before the edit is planned (ws/opened.bend), so there is none.
+# Were there one, the lock's plan refuses while it is open
+# (laws/OpenAskResolved.bend), and the command ends on that plan.
 def asks(st: P.Step) -> List<&2, W.Ask>:
   match st:
     case P.Asking{as, _ups, ns}:
