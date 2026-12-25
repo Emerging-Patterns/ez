@@ -76,6 +76,8 @@ Two sections of one name are answered by one record, so reading back what a lock
 
 `ez check`, `ez build` and `ez run` read only `[package]`, so an open ask does not stop them. Every other command that needs the pin refuses, naming the ask and `ez lock`. That includes `ez add`, `ez remove` and `ez lock --upgrade`: each works from pins, so an open ask is locked first.
 
+**Update (editing without a lock):** `ez add` and `ez remove` no longer refuse an open ask. They resolve it as `ez lock` does and then do their own work on the ledger that gives, and write every pin to the lock in the same step (`laws/EditResolvesOpenAsks.bend`). Sending a person to `ez lock` first was a dead end when a file imported a package ez.toml did not record yet: `ez lock` stops there and says to run `ez add`. In a workspace the open asks are the joint ledger's, so an open ask in one member does not stop an add in another. An ask that cannot be resolved still stops the command, with the reason `ez lock` gives, so a section naming a package the hub does not have is taken out of ez.toml by hand.
+
 A git section with neither a tag nor a commit asks for nothing in particular, and is refused. uv and cargo take the default branch there. We refuse because `ez add` already picks one and writes down which, and ez.toml would otherwise not say what the project follows.
 
 With no lock every ask but an old full section is open. A hub name resolves to what it did before, and so does a commit, unless the package was pinned under an older hash rule (see [Known gaps](#known-gaps)). A tag resolves to the commit it names now, which is the cost the maintainer accepted.

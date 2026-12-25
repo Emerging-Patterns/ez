@@ -3,7 +3,8 @@
 # (lock/book.bend). An ask with no pin of its own that the lock holds none for
 # is open: it was just written, or its version, tag or repo was edited. `ez
 # lock` resolves each one the way `ez add` would from the command line, and no
-# other, and the lock it then writes holds the pin.
+# other, and the lock it then writes holds the pin. `ez add` and `ez remove`
+# resolve them here too, before they plan their edit (ws/opened.bend).
 #
 # What an ask resolves to is a record like the lock's. It is put in front of
 # the records the lock holds, and ez.toml is read with the whole list, so an
@@ -484,11 +485,46 @@ def deps.walk(ds: List<&2, M.Dep>, +dir: String, +hub: String, +rs: List<&2, Up.
 # ---------------------------------------------------------------------------
 # the ledger the lock is made from
 
+# records just found, ahead of the pins a lock holds
+def ahead(ds: List<&2, M.Dep>, ts: List<&2, M.Cli>, held: L.Pins) -> L.Pins:
+  L.Pins{hds, hts} = held
+  L.Pins{List.append(&2, M.Dep, ds, hds), List.append(&2, M.Cli, ts, hts)}
+
 # ez.toml read with what was found ahead of what the lock held
 def with(book: Book.Book, ds: List<&2, M.Dep>, ts: List<&2, M.Cli>) -> Book.Book:
   Book.Book{text, dir, held} = book
-  L.Pins{hds, hts} = held
-  Book.Book{text, dir, L.Pins{List.append(&2, M.Dep, ds, hds), List.append(&2, M.Cli, ts, hts)}}
+  Book.Book{text, dir, ahead(ds, ts, held)}
+
+# the records found for dependencies, and those found for tools
+def found.deps(found: Found) -> List<&2, M.Dep>:
+  Found{ds, _ts, _says, _trees, _asks, _bad} = found
+  ds
+
+def found.tools(found: Found) -> List<&2, M.Cli>:
+  Found{_ds, ts, _says, _trees, _asks, _bad} = found
+  ts
+
+# what a ledger's asks were resolved to
+def found.of(asks: M.Read, +dir: String, +rs: List<&2, Up.Reply>) -> Found:
+  match asks:
+    case M.Bad{_why}:
+      Found{[], [], [], [], [], ""}
+    case M.Good{M.Manifest{_n, _e, _b, +hub, _pa, _pv, ds, ts}}:
+      deps.walk(ds, dir, M.hub.or(hub), rs, tools.walk(ts, dir, rs))
+
+def pins.at(shut: Bool, held: L.Pins, found: Unit -> Found) -> L.Pins:
+  match shut:
+    case True{}:
+      held
+    case False{}:
+      +got = found(Unit{})
+      ahead(found.deps(got), found.tools(got), held)
+
+# the pins a command that edits a ledger reads it with (ws/opened.bend): the
+# ones its lock holds, behind what the open asks were resolved to
+def pins(+book: Book.Book, held: L.Pins, +rs: List<&2, Up.Reply>) -> L.Pins:
+  +asks = Book.asked(book)
+  pins.at(closed(asks), held, _u => found.of(asks, Book.dir(book), rs))
 
 # every ask resolved: the ledger, with the trees checked out for it and what a
 # person is told. ez.toml stays as it is, so nothing is written around the
@@ -501,7 +537,7 @@ def ready(shut: Bool, +read: M.Read, says: List<&2, String>, trees: List<&2, Up.
       Up.stopped(read, "ez: a section of ez.toml does not read with what it resolved to", [])
 
 # the questions still open: the lock waits for them. A command that locks and
-# does not ask them, as `ez add` is, ends on the reason instead.
+# does not ask them ends on the reason instead.
 def waits(
   asks: List<&2, Up.Ask>,
   +book: Book.Book,

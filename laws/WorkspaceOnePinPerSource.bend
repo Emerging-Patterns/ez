@@ -27,6 +27,10 @@ import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
 import ../src/ws/pin.bend as Pin
 import ../src/ws/spread.bend as Sp
+import ../src/ws/opened.bend as O
+import ../src/ws/relock.bend as Rel
+import ../src/ws/workspace.bend as WWorkspace
+import ../src/lock/book.bend as Book
 
 # LAW: and every git source, as the root reads it, is pinned at one commit
 # and one tag across the workspace
@@ -195,3 +199,35 @@ law ref_named_free:
   for +ref: String
   for ev: {Tgt.aim.named(Tgt.aim(target)) == True{} : Bool}
   {Pin.ref(pins, dir, home, target, ref) == ref : String}
+
+# LAW: the pins an add's ref is taken from are the joint ledger's of the
+# workspace it is in
+law ref_from_workspace:
+  for at: String
+  for +rel: List<&2, String>
+  for +book: Book.Book
+  for +found: List<&2, J.Found>
+  for +listing: W.Listing
+  for lock: String
+  for name: String
+  for entry: String
+  for bin: String
+  for hub: String
+  for pubas: String
+  for pubver: String
+  for +ds: List<&2, M.Dep>
+  for ts: List<&2, M.Cli>
+  for +home: String
+  for +target: String
+  for +ref: String
+  for joint: {J.joint(book, found, J.files(listing))
+    == J.Joint{M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}} : J.Joint}
+  {O.ref(Rel.Inside{Rel.Rooted{at, rel, book, found, listing, lock}}, home, target, ref)
+    == Pin.ref(ds, WWorkspace.segs.text(rel), home, target, ref) : String}
+
+# LAW: and in a project of its own the ref goes on as given
+law ref_alone:
+  for +home: String
+  for +target: String
+  for ref: String
+  {O.ref(Rel.Own{}, home, target, ref) == ref : String}

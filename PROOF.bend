@@ -40,6 +40,7 @@ import ./proofs/DoctorRefusesUnread.bend as PDoctorRefusesUnread
 import ./proofs/DoctorReportsDrift.bend as PDoctorReportsDrift
 import ./proofs/DoctorWritesNothing.bend as PDoctorWritesNothing
 import ./proofs/DottedNameIsNoBareKey.bend as PDottedNameIsNoBareKey
+import ./proofs/EditResolvesOpenAsks.bend as PEditResolvesOpenAsks
 import ./proofs/EmptyLedgerClashesWithNone.bend as PEmptyLedgerClashesWithNone
 import ./proofs/EmptyLedgerTakesSourceName.bend as PEmptyLedgerTakesSourceName
 import ./proofs/EmptyLockWithDepsFails.bend as PEmptyLockWithDepsFails

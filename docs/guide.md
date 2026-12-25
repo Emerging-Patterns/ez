@@ -441,8 +441,10 @@ A `[deps.*]` or `[tools.*]` section may leave out what the lock holds for it:
 the hash, the commit a tag names, the root, the NAR hash and a dependency's
 entry. Every command reads the two files together. If you edit the version,
 tag or repo of such a section, the lock no longer answers it. `ez lock`
-resolves it again, and every other command stops, names it and says to run
-`ez lock`.
+resolves it again, and so do `ez add` and `ez remove` before they do their own
+work, so they run in a project that has no lock yet
+(`laws/EditResolvesOpenAsks.bend`). Every other command stops, names it and
+says to run `ez lock`.
 
 Every ez.toml that `ez add`, `ez remove` and `ez lock --upgrade` write leaves
 them out (`laws/WrittenLedgerIsAsks.bend`). An older ez wrote them all, and

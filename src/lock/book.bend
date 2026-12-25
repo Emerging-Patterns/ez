@@ -39,6 +39,11 @@ def held(book: Book) -> L.Pins:
   Book{_text, _dir, pn} = book
   pn
 
+# the same ez.toml, read with other pins
+def pin(book: Book, pins: L.Pins) -> Book:
+  Book{tt, dd, _held} = book
+  Book{tt, dd, pins}
+
 # no pins, which is what a project with no lock holds
 def none() -> L.Pins:
   L.Pins{[], []}
@@ -272,7 +277,9 @@ def asked(book: Book) -> M.Read:
   Book{tt, +dir, pn} = book
   filled(dir, M.parse(tt), pn)
 
-# the ledger, which every other command reads: an ask with no pin refuses it
+# the ledger, which every other command reads: an ask with no pin refuses it.
+# `ez add` and `ez remove` resolve theirs first (ws/opened.bend), and read it
+# with what that found.
 def read(book: Book) -> M.Read:
   Book{tt, +dir, pn} = book
   pinned(dir, M.parse(tt), pn)

@@ -16,8 +16,6 @@ import ./root.bend as R
 import ./hop.bend as H
 import ./joint.bend as J
 import ./up.bend as U
-import ./pin.bend as Pin
-import ../ledger/manifest.bend as M
 import ../pkg/path.bend as P
 import ../pkg/pkg.bend as K
 import ../lock/world.bend as LW
@@ -274,15 +272,6 @@ def read.under(+dir: String, ps: List<&2, String>, +pn: L.Pins) -> IO(List<&2, J
         rest : List<&2, J.Found> <- read.under(dir, tl, pn)
         return J.found(hd, F.text_of(mm), pn) <> rest
 
-# the joint ledger's dependencies, or none when it has none
-def pins.joint(jj: J.Joint) -> List<&2, M.Dep>:
-  match jj:
-    case J.Joint{mm}:
-      M.Manifest{_n, _e, _b, _h, _pa, _pv, ds, _ts} = mm
-      ds
-    case _:
-      []
-
 # every listed file under a directory, read, as the walk takes it
 def files.under(+dir: String, ps: List<&2, String>) -> IO(List<&2, K.Source>):
   match ps:
@@ -293,41 +282,6 @@ def files.under(+dir: String, ps: List<&2, String>) -> IO(List<&2, K.Source>):
         mm : Maybe<&2, String> <- F.read(dir ++ "/" ++ hd)
         rest : List<&2, K.Source> <- files.under(dir, tl)
         return K.Source{hd, F.text_of(mm)} <> rest
-
-# every dependency of the workspace a directory is in, as its root reads them
-def pins.at(+dir: String) -> IO(List<&2, M.Dep>):
-  do IO<List<&2, M.Dep>>:
-    mm : Maybe<&2, String> <- F.read(dir ++ "/ez.toml")
-    lk : Maybe<&2, String> <- F.read(dir ++ "/ez.lock.toml")
-    +pn : L.Pins <- IO.pure(L.Pins, Book.pins.read(F.text_of(lk)))
-    +out : String <- Sn.exec(["git", "-C", dir, "-c", "core.quotepath=off", "ls-files", "--",
-      ":(glob)**/ez.toml"])
-    fs : List<&2, J.Found> <- read.under(dir, Args.nonempty(String.lines(Sn.text(out))), pn)
-    +bend : String <- Sn.exec(["git", "-C", dir, "-c", "core.quotepath=off", "ls-files", "--", "*.bend"])
-    files : List<&2, K.Source> <- files.under(dir, Args.nonempty(String.lines(Sn.text(bend))))
-    return pins.joint(J.joint(Book.Book{F.text_of(mm), "", pn}, fs, files))
-
-# the ref an add goes on with, in what the search found
-def ref.found(+top: String, found: R.Found, +home: String, +target: String, +ref: String) -> IO(String):
-  match found:
-    case R.Within{+root, +rel}:
-      do IO<String>:
-        +pins : List<&2, M.Dep> <- pins.at(P.join(top, W.segs.text(root)))
-        return Pin.ref(pins, W.segs.text(rel), home, target, ref)
-    case _:
-      IO.pure(String, ref)
-
-# and once the search was made
-def add.searched(st: Searched, +home: String, +target: String, +ref: String) -> IO(String):
-  Searched{+top, found} = st
-  ref.found(top, found, home, target, ref)
-# the ref `ez add <target> [ref]` goes on with: in a workspace, the pin the
-# workspace already records for the source (laws/WorkspaceOnePinPerSource.bend)
-def add.ref(+home: String, +target: String, +ref: String) -> IO(String):
-  do IO<String>:
-    st : Searched <- search()
-    add.searched(st, home, target, ref)
-
 
 # ---------------------------------------------------------------------------
 # what `ez add` and `ez remove` read of the root
