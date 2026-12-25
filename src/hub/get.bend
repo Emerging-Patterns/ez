@@ -24,20 +24,40 @@ import snap@1.6.0.0/main.bend as R
 import ../io/file.bend as F
 import ./hub.bend as Hub
 
-# what ezhttp answered. It folds a socket that would not open and a reply that
-# came apart into one Err, so both are 6.
-def get.reply(response: Client.Response) -> String:
+# what ezhttp answered, and whether it ran out of time. It folds a socket that
+# would not open and a reply that came apart into one Err, so both are 6.
+def get.reply(response: Client.Response) -> Bool & String:
   match response:
-    case Client.Err{why}:
-      "6\n" ++ why
+    case Client.Err{+why}:
+      (Http.http.timed_out(Client.Err{why}), "6\n" ++ why)
     case Client.Response{+status, _headers, _reason, bytes}:
-      Hub.get.status(U32.is_eq(status, 200), status, Http.body_text(bytes))
+      (False{}, Hub.get.status(U32.is_eq(status, 200), status, Http.body_text(bytes)))
 
-# a url fetched over a socket
-def get.http(url: String) -> IO(String):
-  do IO<String>:
-    r : Client.Response <- Http.http.get(url)
+# a url asked for once, each step of it bounded by a wait in milliseconds
+def get.once(+url: String, +ms: U32) -> IO(Bool & String):
+  do IO<Bool & String>:
+    r : Client.Response <- Http.http.get_opts(url, [], ms, False{})
     return get.reply(r)
+
+# an answer that ran out of time asked for again, and any other as it is
+def get.late(got: Bool & String, again: Unit -> IO(Bool & String)) -> IO(String):
+  (late, text) = got
+  match late:
+    case True{}:
+      do IO<String>:
+        r : Bool & String <- again(Unit{})
+        return Pair.snd(Bool, String, r)
+    case False{}:
+      IO.pure(String, text)
+
+# a url fetched over a socket. The hub now and then takes a connection and
+# never answers on it, while the next one is answered at once. So the first
+# try waits ten seconds, and one that ran out of time is made once more, with
+# the minute a slow line may need. Asking twice is safe: a GET changes nothing.
+def get.http(+url: String) -> IO(String):
+  do IO<String>:
+    first : Bool & String <- get.once(url, 10000)
+    get.late(first, _u => get.once(url, 60000))
 
 # a file url read off the disk
 def get.file(+path: String) -> IO(String):
