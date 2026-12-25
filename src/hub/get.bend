@@ -70,3 +70,18 @@ def fetch(+url: String, want: String) -> IO(Hub.Got):  # noqa: L001 IO: fetches 
   do IO<Hub.Got>:
     +out : String <- get(url)
     return Hub.judge(R.ok(out), Hub.matches(want, R.text(out)), url, R.text(out))
+
+# a line for requests to wait in, with room for eight. A package is a dozen or
+# more small files and most of a request is the wait, so they go side by side,
+# but never more than that many at a time.
+def fetch.line() -> IO(Chan(Unit)):
+  Chan.new(Unit, 8)
+
+# the same file, once there is room in the line for its request. A place in
+# the line is taken by a send, which waits while the line is full.
+def fetch.in(+slots: Chan(Unit), +url: String, want: String) -> IO(Hub.Got):
+  do IO<Hub.Got>:
+    _in : Result<&1, &1, Unit, Unit> <- Chan.send(Unit, slots, Unit{})
+    got : Hub.Got <- fetch(url, want)
+    _out : Maybe<&1, Unit> <- Chan.recv(Unit, slots)
+    return got

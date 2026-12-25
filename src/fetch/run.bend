@@ -17,6 +17,7 @@ import Base
 import snap@1.6.0.0/main.bend as R
 import ../io/file.bend as F
 import ../lock/run.bend as Run
+import ../hub/get.bend as Net
 import ../lock/world.bend as W
 import ../lock/up.bend as Up
 import ./world.bend as FW
@@ -42,43 +43,77 @@ def laid(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/a
     m : Maybe<&2, String> <- F.read(dir ++ "/manifest")
     laid.seen(m, dir)
 
-# one question, answered
+# a package's answer, as this planner reads it
+def answer.read(a: IO(W.Answer)) -> IO(FW.Answer):
+  do IO<FW.Answer>:
+    x : W.Answer <- a
+    return FW.Read{x}
+
+# a checkout's
+def answer.said(a: IO(Up.Answer)) -> IO(FW.Answer):
+  do IO<FW.Answer>:
+    x : Up.Answer <- a
+    return FW.Said{x}
+
+# a name's file, as it is
+def answer.held(+at: String) -> IO(FW.Answer):
+  do IO<FW.Answer>:
+    m : Maybe<&2, String> <- F.read(at)
+    return FW.Held{m}
+
+# the files git lists
+def answer.seen() -> IO(FW.Answer):
+  do IO<FW.Answer>:
+    l : W.Listing <- Run.read.listing()
+    return FW.Seen{l}
+
+# one question, answered in the lock interpreter's two steps: what the hub is
+# asked for is put on its way, and then waited for
 def answer(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/app.bend)
   +lib: String,
+  +slots: Chan(Unit),
   ask: FW.Ask
-) -> IO(FW.Answer):
+) -> IO(IO(FW.Answer)):
   match ask:
     case FW.Laid{hash}:
-      do IO<FW.Answer>:
-        a : W.Answer <- laid(lib, hash)
-        return FW.Read{a}
+      IO.pure(IO(FW.Answer), answer.read(laid(lib, hash)))
     case FW.Git{_hash, q}:
-      do IO<FW.Answer>:
-        a : Up.Answer <- Run.answer.up(lib, q)
-        return FW.Said{a}
+      do IO<IO(FW.Answer)>:
+        a : IO(Up.Answer) <- Run.answer.up(lib, slots, q)
+        return answer.said(a)
     case FW.Hub{q}:
-      do IO<FW.Answer>:
-        a : W.Answer <- Run.answer(lib, q)
-        return FW.Read{a}
+      do IO<IO(FW.Answer)>:
+        a : IO(W.Answer) <- Run.answer(lib, slots, q)
+        return answer.read(a)
     case FW.Named{nv}:
-      do IO<FW.Answer>:
-        m : Maybe<&2, String> <- F.read(lib ++ "/names/" ++ nv)
-        return FW.Held{m}
+      IO.pure(IO(FW.Answer), answer.held(lib ++ "/names/" ++ nv))
     case FW.Tree{_hash, _entry}:
-      do IO<FW.Answer>:
-        l : W.Listing <- Run.read.listing()
-        return FW.Seen{l}
+      IO.pure(IO(FW.Answer), answer.seen())
+
+# a question's answer, then the rest's
+def reply.then(+ask: FW.Ask, a: IO(FW.Answer), rest: IO(List<&2, FW.Reply>)) -> IO(List<&2, FW.Reply>):
+  do IO<List<&2, FW.Reply>>:
+    x : FW.Answer <- a
+    xs : List<&2, FW.Reply> <- rest
+    return FW.Reply{ask, x} <> xs
+
+# every question on its way, and then every answer
+def answer.each(+lib: String, +slots: Chan(Unit), asks: List<&2, FW.Ask>) -> IO(IO(List<&2, FW.Reply>)):
+  match asks:
+    case []:
+      IO.pure(IO(List<&2, FW.Reply>), IO.pure(List<&2, FW.Reply>, []))
+    case +h <> t:
+      do IO<IO(List<&2, FW.Reply>)>:
+        a : IO(FW.Answer) <- answer(lib, slots, h)
+        rest : IO(List<&2, FW.Reply>) <- answer.each(lib, slots, t)
+        return reply.then(h, a, rest)
 
 # every question, answered
 def answer.all(+lib: String, asks: List<&2, FW.Ask>) -> IO(List<&2, FW.Reply>):
-  match asks:
-    case []:
-      IO.pure(List<&2, FW.Reply>, [])
-    case +h <> t:
-      do IO<List<&2, FW.Reply>>:
-        a : FW.Answer <- answer(lib, h)
-        rest : List<&2, FW.Reply> <- answer.all(lib, t)
-        return FW.Reply{h, a} <> rest
+  do IO<List<&2, FW.Reply>>:
+    +slots : Chan(Unit) <- Net.fetch.line()
+    go : IO(List<&2, FW.Reply>) <- answer.each(lib, slots, asks)
+    go
 
 # the planner's step: its questions answered and the loop gone round again,
 # or its plan run
