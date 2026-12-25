@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.26.0](https://github.com/Emerging-Patterns/ez/compare/v1.25.0...v1.26.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **lint:** bolt 1.88.0, shorter ez.toml ([#197](https://github.com/Emerging-Patterns/ez/issues/197)) ([81cc53d](https://github.com/Emerging-Patterns/ez/commit/81cc53dab5db7ec582295d1b93c9f7d9383535b2))
+* **lock:** keep the name a git package is imported by when the lock is lost ([#195](https://github.com/Emerging-Patterns/ez/issues/195)) ([a654979](https://github.com/Emerging-Patterns/ez/commit/a654979ca9515a5192a87524064fa883ad736faf))
+
 ## [1.25.0](https://github.com/Emerging-Patterns/ez/compare/v1.24.0...v1.25.0) (2026-12-25)
 
 
