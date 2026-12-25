@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.0](https://github.com/Emerging-Patterns/ez/compare/v1.18.0...v1.19.0) (2026-12-25)
+
+
+### Features
+
+* **add:** move a dependency everywhere it is used ([#180](https://github.com/Emerging-Patterns/ez/issues/180)) ([a8db843](https://github.com/Emerging-Patterns/ez/commit/a8db8436a5ba222df28eac363e0d74cc813ddc98))
+
 ## [1.18.0](https://github.com/Emerging-Patterns/ez/compare/v1.17.0...v1.18.0) (2026-11-16)
 
 
