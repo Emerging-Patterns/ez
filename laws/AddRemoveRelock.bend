@@ -41,6 +41,7 @@ import Base
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/lock/up.bend as Up
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
@@ -67,12 +68,14 @@ law add_runs_add_then_lock:
     List.append(&2, P.Effect, List.append(&2, P.Effect, AR.moves(w), AR.notes(w)),
       P.effects(P.plan(AR.lock.world(w))))) : List<&2, P.Effect>}
 
-# LAW: the World that lock reads holds the ledger the add writes to ez.toml
+# LAW: the World that lock reads holds the ledger the add writes to ez.toml,
+# beside the pins of the ledger it leaves, which is that ledger again
+# (`asks_read_back`, laws/WrittenLedgerReadsBack.bend)
 law add_locks_what_it_writes:
   for +w: AR.World
   for +text: String
   for put: {P.put.plan(AP.command(AR.add(w)), "ez.toml") == P.Put{text} : P.Wrote}
-  {W.ledger.of(AR.lock.world(w)) == Some{Book.alone(text)} : Maybe<&2, Book.Book>}
+  {W.ledger.of(AR.lock.world(w)) == Some{Asks.book(text, AR.left(AR.add(w)))} : Maybe<&2, Book.Book>}
 
 # LAW: and the files git lists, as the add's moves leave them, with the
 # answers it has for the lock ahead of the lock's own
@@ -80,7 +83,7 @@ law add_locks_moved_files:
   for +a: A.World
   for +listing: W.Listing
   for locks: List<&2, W.Reply>
-  {AR.lock.world(AR.World{a, listing, locks}) == R.world(A.here(a), R.ledger(AP.command(a), A.ledger(a)),
+  {AR.lock.world(AR.World{a, listing, locks}) == R.world(A.here(a), R.ledger(AP.command(a), AR.left(a), A.ledger(a)),
     Mvs.listing(AR.swaps(a), listing), List.append(&2, W.Reply, AR.seeds(a), locks)) : W.World}
 
 # LAW: and is a plain lock's, which moves no pin
@@ -130,7 +133,7 @@ law remove_locks_what_it_writes:
   for +w: RR.World
   for +text: String
   for put: {P.put.plan(RP.plan(RR.remove(w)), "ez.toml") == P.Put{text} : P.Wrote}
-  {W.ledger.of(RR.lock.world(w)) == Some{Book.alone(text)} : Maybe<&2, Book.Book>}
+  {W.ledger.of(RR.lock.world(w)) == Some{Asks.book(text, RP.left(RR.remove(w)))} : Maybe<&2, Book.Book>}
 
 # LAW: and is a plain lock's, which moves no pin
 # (laws/PlainLockKeepsLedger.bend)

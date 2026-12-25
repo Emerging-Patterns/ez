@@ -2,6 +2,7 @@
 import Base
 import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
+import ../src/lock/asks.bend as Asks
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/pub/world.bend as PW
@@ -338,16 +339,17 @@ def Laws.init_refusal_writes_nothing(w, r):
 # absent, and ends in success when it is there
 law refused_has:
   for h: Bool
+  for +was: List<&2, M.Dep>
   for +m: M.Manifest
   for +name: String
   for +ignore: String
-  for r: {RP.refuses.plan(RP.plan.has(h, m, name, ignore)) == True{} : Bool}
-  {P.writes(RP.plan.has(h, m, name, ignore)) == False{} : Bool}
+  for r: {RP.refuses.plan(RP.plan.has(h, was, m, name, ignore)) == True{} : Bool}
+  {P.writes(RP.plan.has(h, was, m, name, ignore)) == False{} : Bool}
 
-def refused_has(h, m, name, ignore, r):
+def refused_has(h, was, m, name, ignore, r):
   match h:
     case True{}:
-      Eq.bit.absurd(&2, {P.writes(RP.plan.has(True{}, m, name, ignore)) == False{}
+      Eq.bit.absurd(&2, {P.writes(RP.plan.has(True{}, was, m, name, ignore)) == False{}
         : Bool}, r)
     case False{}:
       {==}
@@ -355,22 +357,24 @@ def refused_has(h, m, name, ignore, r):
 # LAW: the same for any read of the ledger
 law refused_read:
   for led: M.Read
+  for +was: List<&2, M.Dep>
   for +name: String
   for +ignore: String
-  for r: {RP.refuses.plan(RP.plan.read(led, name, ignore)) == True{} : Bool}
-  {P.writes(RP.plan.read(led, name, ignore)) == False{} : Bool}
+  for r: {RP.refuses.plan(RP.plan.read(led, was, name, ignore)) == True{} : Bool}
+  {P.writes(RP.plan.read(led, was, name, ignore)) == False{} : Bool}
 
-def refused_read(led, name, ignore, r):
+def refused_read(led, was, name, ignore, r):
   match led:
     case M.Bad{_why}:
       {==}
     case M.Good{+m}:
-      refused_has(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))), m, name, ignore, r)
+      refused_has(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))), was, m, name,
+        ignore, r)
 
 def Laws.remove_refusal_writes_nothing(w, r):
   match w:
-    case RP.World{+n, l, +ig}:
-      refused_read(RP.read.of(l), n, ig, r)
+    case RP.World{+n, +l, +ig}:
+      refused_read(RP.read.of(l), Asks.written(l), n, ig, r)
 
 def Laws.remove_whole_refusal_writes_nothing(w, r):
   match w:

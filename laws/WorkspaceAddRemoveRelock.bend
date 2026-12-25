@@ -22,6 +22,7 @@ import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/add/world.bend as A
 import ../src/add/moves.bend as Mvs
 import ../src/add/relock.bend as AR
@@ -98,7 +99,7 @@ law keep_root:
   for +spec: WWorkspace.Spec
   for +mm: M.Manifest
   for ws: {WWorkspace.spec.of(old) == WWorkspace.Root{spec} : WWorkspace.Read}
-  for rd: {Book.read(Book.alone(text)) == M.Good{mm} : M.Read}
+  for rd: {M.parse(text) == M.Good{mm} : M.Read}
   {Rel.keep(old, text) == UUp.root.text(mm, spec, WWorkspace.root.of(old)) : String}
 
 # LAW: and a root with no `[workspace]` table is written as it is
@@ -177,7 +178,8 @@ law put_found_miss:
   {Rel.put.found(J.Found{fp, was} <> tl, path, book) == J.Found{fp, was} <> Rel.put.found(tl, path, book)
     : List<&2, J.Found>}
 
-# LAW: the ledger the command writes is the one those ledgers hold
+# LAW: the ledger the command writes is the one those ledgers hold, beside the
+# pins of the ledger it leaves
 law ledgers_write:
   for at: String
   for rel: List<&2, String>
@@ -186,11 +188,12 @@ law ledgers_write:
   for listing: W.Listing
   for lock: String
   for pl: P.Plan
+  for next: M.Manifest
   for was: Maybe<&2, Book.Book>
   for +new: String
   for put: {P.put.plan(pl, "ez.toml") == P.Put{new} : P.Wrote}
-  {Rel.ledgers(Rel.Rooted{at, rel, book, fs, listing, lock}, pl, was) == Rel.ledgers.at(rel, Book.alone(new), book, fs)
-    : Rel.Ledgers}
+  {Rel.ledgers(Rel.Rooted{at, rel, book, fs, listing, lock}, pl, next, was)
+    == Rel.ledgers.at(rel, Asks.book(new, next), book, fs) : Rel.Ledgers}
 
 # LAW: the lock over those ledgers is exactly the plan a plain `ez lock` at the
 # root makes: on the joint ledger, with what an upgrade needs to write each
@@ -385,7 +388,7 @@ law remove_ws_locks_what_it_writes:
   for listing: W.Listing
   for locks: List<&2, W.Reply>
   {Rel.remove.lock(root, RR.World{rw, here, listing, locks}) == Rel.lock.of(Rel.ledgers(root,
-    Rel.remove.edit(root, rw), RR.ledger.was(rw)), root, locks) : Rel.Lock}
+    Rel.remove.edit(root, rw), RP.left(rw), RR.ledger.was(rw)), root, locks) : Rel.Lock}
 
 # LAW: `ez remove` in a workspace that succeeds runs the remove's effects as
 # the workspace runs them, then exactly the effects of that lock, each

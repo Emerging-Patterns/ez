@@ -3,6 +3,7 @@ import Base
 import ../src/relock/relock.bend as R
 import ../src/lock/plan.bend as P
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/relock.bend as AR
@@ -28,7 +29,7 @@ def Laws.add_locks_what_it_writes(w, text, put):
   match w:
     case AR.World{+a, _listing, _locks}:
       %Equal.sym(P.Wrote, P.put.plan(AP.command(a), "ez.toml"), P.Put{text}, put)
-        : {R.ledger.of(_, A.ledger(a)) == Some{Book.alone(text)} : Maybe<&2, Book.Book>}
+        : {R.ledger.of(_, AR.left(a), A.ledger(a)) == Some{Asks.book(text, AR.left(a))} : Maybe<&2, Book.Book>}
       {==}
 
 def Laws.add_locks_moved_files(_a, _listing, _locks):
@@ -58,7 +59,7 @@ def Laws.remove_locks_what_it_writes(w, text, put):
   match w:
     case RR.World{+r, +here, _listing, _locks}:
       %Equal.sym(P.Wrote, P.put.plan(RP.plan(r), "ez.toml"), P.Put{text}, put)
-        : {R.ledger.of(_, RR.ledger.was(r)) == Some{Book.alone(text)} : Maybe<&2, Book.Book>}
+        : {R.ledger.of(_, RP.left(r), RR.ledger.was(r)) == Some{Asks.book(text, RP.left(r))} : Maybe<&2, Book.Book>}
       {==}
 
 def Laws.remove_relock_is_plain(w):

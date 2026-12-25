@@ -6,7 +6,8 @@
 # replaced by a write of every ledger that declares a moved name, the root's
 # and each member's, each dependency and tool taking its new pin from the
 # joint ledger the upgrade leaves while keeping the source as that ledger
-# records it, relative to its own directory. Every other effect of the plan
+# records it, relative to its own directory, and every section written as
+# what was asked for (lock/asks.bend). Every other effect of the plan
 # is kept as it was.
 import Base
 import ../ledger/manifest.bend as M
@@ -15,6 +16,7 @@ import ../toml/toml.bend as T
 import ../lock/world.bend as LW
 import ../lock/plan.bend as LP
 import ../lock/book.bend as Book
+import ../lock/asks.bend as Asks
 import ../pkg/pkg.bend as K
 import ./workspace.bend as W
 import ./joint.bend as J
@@ -155,18 +157,23 @@ def write.if(+mm: M.Manifest, +joint: M.Manifest, +at: String, +text: String) ->
     [], [LP.Write{at, text}])
 
 # a member's ledger, written back at its directory's ez.toml
-def member.write(rd: M.Read, +ds: List<&2, String>, +joint: M.Manifest) -> List<&2, LP.Effect>:
+def member.write(
+  rd: M.Read,
+  +was: List<&2, M.Dep>,
+  +ds: List<&2, String>,
+  +joint: M.Manifest
+) -> List<&2, LP.Effect>:
   match rd:
     case M.Bad{_why}:
       []
     case M.Good{+mm}:
-      write.if(mm, joint, W.segs.text(ds) ++ "/ez.toml", Rend.show(ledger.back(mm, joint)))
+      write.if(mm, joint, W.segs.text(ds) ++ "/ez.toml", Asks.show(was, ledger.back(mm, joint)))
 
 # a member's ledger written back, or, for another's, nothing
 def found.pick(hit: Bool, +book: Book.Book, +ds: List<&2, String>, +joint: M.Manifest) -> List<&2, LP.Effect>:
   match hit:
     case True{}:
-      member.write(Book.read(book), ds, joint)
+      member.write(Book.read(book), Asks.written(Some{book}), ds, joint)
     case False{}:
       []
 
@@ -198,12 +205,18 @@ def members.write(
         members.write(tl, dirs, joint))
 
 # the root's ledger, written back when the upgrade changed it
-def root.write(rd: M.Read, +spec: W.Spec, +root: W.Root, +joint: M.Manifest) -> List<&2, LP.Effect>:
+def root.write(
+  rd: M.Read,
+  +was: List<&2, M.Dep>,
+  +spec: W.Spec,
+  +root: W.Root,
+  +joint: M.Manifest
+) -> List<&2, LP.Effect>:
   match rd:
     case M.Bad{_why}:
       []
     case M.Good{+mm}:
-      write.if(mm, joint, "ez.toml", root.text(ledger.back(mm, joint), spec, root))
+      write.if(mm, joint, "ez.toml", root.text(Asks.ledger(was, ledger.back(mm, joint)), spec, root))
 
 # every ledger the upgrade changed, the root's first, once the member set is
 # known
@@ -218,7 +231,8 @@ def writes.members(
     case W.Refused{_why}:
       []
     case W.Members{_root, +dirs}:
-      List.append(&2, LP.Effect, root.write(Book.read(book), spec, W.root.of(Book.text(book)), joint),
+      List.append(&2, LP.Effect, root.write(Book.read(book), Asks.written(Some{book}), spec,
+        W.root.of(Book.text(book)), joint),
         members.write(fs, dirs, joint))
 
 # every ledger the upgrade changed, once the joint ledger it leaves was read

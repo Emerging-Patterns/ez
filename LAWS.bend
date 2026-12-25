@@ -284,4 +284,5 @@ import ./laws/WorkspaceRemoveRefusalWritesNothing.bend as WorkspaceRemoveRefusal
 import ./laws/WorkspaceRootFound.bend as WorkspaceRootFound
 import ./laws/WorkspaceUpgradeRefusalWritesNothing.bend as WorkspaceUpgradeRefusalWritesNothing
 import ./laws/WorkspaceUpgradeWritesJointLock.bend as WorkspaceUpgradeWritesJointLock
+import ./laws/WrittenLedgerIsAsks.bend as WrittenLedgerIsAsks
 import ./laws/WrittenLedgerReadsBack.bend as WrittenLedgerReadsBack

@@ -81,12 +81,16 @@ the vendoring allowlist needs (see [Fetch and vendoring](#fetch-and-vendoring)).
 
 ## The ledger
 
-`ez.toml` is the ledger. It lists each direct dependency and tool pinned to
-one exact source and hash. Reading it never picks a version: only `ez add`,
-`ez remove` and `ez lock --upgrade` change a pin, and Bend imports what the
-pin names.
+`ez.toml` is the ledger. It says what the project asks for: each direct
+dependency and tool, by its version on the hub, or by a git repository and a
+tag or commit. `ez.lock.toml` holds what each of those resolved to, its hash
+and its commit among them, as uv's and cargo's locks do. Every command reads
+the two together, so commit both. Reading them never picks a version: only
+`ez add` and `ez lock --upgrade` move a pin, and Bend imports what the pin
+names.
 
-A ledger, and a dependency vendored from a repo that never published:
+A ledger with a hub package, and a dependency vendored from a repo that never
+published:
 
 ```toml
 [package]
@@ -94,32 +98,33 @@ name = "myapp"
 entry = "src/main.bend"
 bin = "src/main.bend"
 [deps]
+[deps.snap]
+hub = "snap@1.6.0.0"
 [deps.wire]
-hash = "0x7e63a5b990a375c304ed462c071214a6"
 git = "https://github.com/owner/repo"
-rev = "16773c0aa9914b5f04d062469d50100111eb9c9c"
 tag = "v1.0"
-root = "."
-narHash = "sha256-..."
 entry = "src/lib.bend"
 ```
 
 - `[deps.*]` is a package. It is imported, and `ez fetch` puts it on
   `BEND_LIB`.
 - A dependency with no `git` key lives on the hub.
+- `entry` is there when you chose the file, on `ez add`'s command line or by
+  hand. Without it the package's own is used.
 - A CLI is a `[tools.*]` pin. It is not imported and not put on `BEND_LIB`
   (see [Tools](#tools)).
 - `bin` is the file the tool commands build. With no `bin`, that is the entry.
 - `publish-as` and `version` name the package on the hub when it is published
   (see [Publish](#publish)). `ez init` writes neither.
-- `root` and `narHash` are there so that `ez lock` never has to consult
-  anything a clone does not have (see [Lock](#lock)).
 
 Paths in the ledger use forward slashes, on every system: write
 `src/main.bend`, not `src\main.bend`.
 
-The ledger is enough on its own: no command writes or reads a record of
-origins beside it (there is no `.ez/origins.toml`).
+A project whose lock is gone can be locked again from the ledger. A hub name
+and a commit then resolve to what they did before, and a tag to the commit it
+names now. The exception is a git package pinned before bend 2.0.40 that has a
+README: it gets the hash it would have today, which its import lines do not
+name (see [Adding a dependency](#adding-a-dependency)).
 
 [formats.md](formats.md) defines every key of `ez.toml` and `ez.lock.toml`.
 
@@ -130,7 +135,7 @@ that reads back as what they meant to write (EZ-LED-4). Each refuses, with
 exit 1 and nothing written, a ledger where:
 
 - a name or value holds `"`, `\` or a newline;
-- a dependency has no hash;
+- a dependency was resolved to no hash;
 - a git source names no repo or no root.
 
 So `ez init 'my"app'` refuses, and so does `ez remove` on a hand-edited
@@ -213,8 +218,9 @@ checksum they recorded: when the full manifest does not match the name,
 and, when that does not match either, without its README and its `LICENSE`
 files. Only a new `ez add` takes the new rule. A package published to the
 hub by a bend before 2.0.40 is named without its README, so to depend on it
-by the name the hub serves, write that hash into ez.toml after `ez add` and
-run `ez lock`, which judges the checkout by the older rule.
+by the name the hub serves, run `ez add`, copy the section `ez.lock.toml` has
+for it over the one in ez.toml with that hash in place of its own, and run
+`ez lock`, which judges the checkout by the older rule.
 
 ### Naming
 
@@ -248,13 +254,13 @@ is new. Trees already under `BEND_LIB` are read from there, and the package the
 add fetched is not fetched again. So a nix build from the lock (`mkPackage`,
 `bendLib`) needs no `ez lock` after `ez add`.
 
-`ez lock` reads only the `.bend` files `git ls-files` lists, so the lock holds
-the new package only when a listed file imports it. When none does, because
-the file that imports it is untracked or not written yet, `ez add` says so
-(EZ-DOC-7):
+`ez lock` reads only the `.bend` files `git ls-files` lists, so the lock pins
+the new package at once, but lists its files only when a listed file imports
+it. When none does, because the file that imports it is untracked or not
+written yet, `ez add` says so (EZ-DOC-7):
 
 ```text
-ez: no .bend file git lists imports 0x… yet, so ez.lock.toml does not hold it. Import it, `git add` the file, and run `ez lock`.
+ez: no .bend file git lists imports 0x… yet, so ez.lock.toml does not list its files. Import it, `git add` the file, and run `ez lock`.
 ```
 
 When the lock refuses, the add refuses too and writes nothing, so ez.toml and
@@ -407,7 +413,16 @@ the hash, the commit a tag names, the root, the NAR hash and a dependency's
 entry. Every command reads the two files together. If you edit the version,
 tag or repo of such a section, the lock no longer answers it. `ez lock`
 resolves it again, and every other command stops, names it and says to run
-`ez lock`. `ez add` and `ez lock --upgrade` still write every key.
+`ez lock`.
+
+Every ez.toml that `ez add`, `ez remove` and `ez lock --upgrade` write leaves
+them out (`laws/WrittenLedgerIsAsks.bend`). An older ez wrote them all, and
+such a file keeps working as it is. The first of these commands that writes it
+trims every section at once, in the same step that writes the pins to the
+lock. It keeps a git dependency's `entry`, since the file does not say whether
+you chose it. Delete the line if you did not. An older ez cannot read a
+trimmed ez.toml: it stops at a section with no hash, so move everyone who
+works on the project to this one first.
 
 Tool pins: `ez lock` records each `[tools.*]` pin in `ez.lock.toml`
 (`[tools.bolt]`, say), with the `rev` and `narHash` of the ledger's pin, or the
@@ -443,7 +458,9 @@ When a hash moves:
 - An import line that starts `import <old>/`, at column 0, is rewritten to
   start `import <new>/`, and no other line changes (EZ-VEN-2, EZ-VEN-3).
 
-The upgrade and the lock are one plan: `ez.toml` is written once, then
+A tag that moved changes the lock and the import lines, and ez.toml still names
+the tag. A dependency pinned by its commit alone has the new `rev` written into
+ez.toml. The upgrade and the lock are one plan: `ez.toml` is written once, then
 `.gitignore`, the rewritten sources and the lock. An upgrade that stops, or a
 lock after it that stops, writes nothing at all.
 
@@ -544,14 +561,12 @@ A tool the project uses is a `[tools.*]` pin in the ledger:
 [tools.bolt]
 git = "https://github.com/Emerging-Patterns/bolt"
 tag = "v0.4.0"
-rev = "24b497e294a08f6a83e0b08ece3795f813421b87"
-root = "."
-narHash = "sha256-…"
 entry = "bolt/main.bend"
 ```
 
-A pin needs no `hash` and is never a dependency (EZ-LED-5). `ez lock` copies
-it into the lock and `ez lock --upgrade` moves it (see [Lock](#lock) and
+A tool has no `hash` and is never a dependency (EZ-LED-5). `ez lock` records
+the commit its `tag` or `rev` names, and that checkout's `narHash`, in the
+lock, and `ez lock --upgrade` moves it (see [Lock](#lock) and
 [Upgrade](#upgrade)). `ez tool sync` checks every pin against the lock before
 it installs any, then builds and links each at the lock rev. It runs one
 install per pin, so a later install that refuses leaves the earlier ones
@@ -663,25 +678,25 @@ ez add bend-tensors@0.0.0.2          # or: ez add bend-tensors@0.0.0.2 lib.bend
 It asks the hub the ledger names (`[package] hub`) for the hash the name
 names, fetches that package, checks its manifest hashes to that name, lays
 it under `BEND_LIB` with the name's file beside it, and records a dependency
-with `hub = "<name>@<version>"` and its `hash`:
+with `hub = "<name>@<version>"`, its hash and entry in the lock:
 
 ```toml
 [deps.bend-tensors]
-hash = "0x39d8166231e68361eb37e8bef9287b8a"
 hub = "bend-tensors@0.0.0.2"
-entry = "tensors.bend"
 ```
 
-Then it prints the hash and the line to import it by,
-`import bend-tensors@0.0.0.2/tensors.bend as Tensors`. The key is
-`--rename NAME` when given, else the key ez.toml already gives that name at
-any version, so adding another version replaces it, else the name before the
-`@`. A key ez.toml gives any other dependency is refused. The word after the
-name is the entry, since the version is already pinned. With none, the entry
-is the package's `main.bend`, else its first top-level `.bend` file, else none
-is recorded and no import line is printed. A name the hub does not have, a
-package that does not hash to it, and an entry the package lacks are refused,
-and a refused add writes nothing. You can also write the section by hand.
+Then it prints the hash and the line to import it by, `import
+bend-tensors@0.0.0.2/tensors.bend as Tensors`. The key is `--rename NAME` when
+given, else the key ez.toml already gives that name at any version, so adding
+another version replaces it, else the name before the `@`. A key ez.toml gives
+any other dependency is refused. The word after the name is the entry, since
+the version is already pinned. With none, the entry is the package's
+`main.bend`, else its first top-level `.bend` file, else none is recorded and
+no import line is printed. The entry only picks the import line ez prints,
+since the hash covers the whole package, so only the lock records it. A name
+the hub does not have, a package that does not hash to it, and an entry the
+package lacks are refused, and a refused add writes nothing. You can also write
+the section by hand.
 
 `ez lock` pins every name to its hash under `[names]` in ez.lock.toml. It asks
 the hub only for a name that neither ez.toml nor the lock already records,

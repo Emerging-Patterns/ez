@@ -16,7 +16,6 @@ import ../../src/git/git.bend as Git
 import ../../src/lock/lock.bend as L
 import ../../src/lock/world.bend as W
 import ../../src/lock/up.bend as Up
-import ../../src/lock/book.bend as Book
 import ../../src/add/world.bend as A
 import ../../src/add/plan.bend as AP
 import ../../src/add/hub.bend as H
@@ -32,7 +31,6 @@ import ../../laws/NormKeepsRootFlag.bend as L7
 import ../../laws/WalkPinsLedgerSources.bend as L8
 import ../../laws/LedgerRemoveIdempotent.bend as L9
 import ../../laws/defs/LockInputs.bend as D1
-import ../../laws/defs/WorldAfterLock.bend as D2
 import ./PlanEffectFacts.bend as M1
 
 # The order-independence of `manifest_of` begins here. The road is: the
@@ -4946,43 +4944,10 @@ def view(nx: Up.Next) -> Up.Next:
   Up.Next{mo, rd, st, ak, tr, vs, _sy, ed, fd, dr, sw} = nx
   Up.Next{mo, rd, st, ak, tr, vs, [], ed, fd, dr, sw}
 
-# the second upgrade's decision, and the ledger the first one's lock was made
-# from
-def core.lhs(+nx: Up.Next, +only: String, +g: String, +rs: List<&2, Up.Reply>) -> Up.Next & M.Read:
-  (view(Up.next(only, Up.next.model(nx), re(g, rs))), Up.next.read(nx))
-
-# what they are: the target, and the ledger the first one wrote, read
-def core.rhs(+nx: Up.Next, +g: String, ledger: Maybe<&2, Book.Book>) -> Up.Next & M.Read:
-  (M1.target(Up.next.model(nx), g), W.parsed(D2.ledger.left(Up.next.edits(nx), ledger)))
-
-# LAW: a pair of equals
-law pair_eq:
-  for a1: Up.Next
-  for a2: Up.Next
-  for b1: M.Read
-  for b2: M.Read
-  for e1: {a1 == a2 : Up.Next}
-  for e2: {b1 == b2 : M.Read}
-  {(a1, b1) == (a2, b2) : Up.Next & M.Read}
-
-def pair_eq(a1, a2, b1, b2, e1, e2):
-  Equal.trans(Up.Next & M.Read, (a1, b1), (a2, b1), (a2, b2),
-    Equal.cong(Up.Next, Up.Next & M.Read, x => (x, b1), a1, a2, e1),
-    Equal.cong(M.Read, Up.Next & M.Read, y => (a2, y), b1, b2, e2))
-
-# LAW: an upgrade that writes at most `.gitignore` leaves ez.toml as it was
-law li:
-  for b: Bool
-  for +allow: String
-  for +ledger: Maybe<&2, Book.Book>
-  {D2.ledger.left(Up.edit.if(b, ".gitignore", allow, []), ledger) == ledger : Maybe<&2, Book.Book>}
-
-def li(b, _allow, _ledger):
-  match b:
-    case True{}:
-      {==}
-    case False{}:
-      {==}
+# whether an upgrade of the ledger a decision leaves, against the same remote,
+# decides the target
+def core.same(+nx: Up.Next, +only: String, +g: String, +rs: List<&2, Up.Reply>) -> Data:
+  {view(Up.next(only, Up.next.model(nx), re(g, rs))) == M1.target(Up.next.model(nx), g) : Up.Next}
 
 # LAW: an upgrade of a ledger whose every pin is at its tip, against the same
 # remote, decides the target: the ledger as it is, and nothing moved
@@ -5083,7 +5048,6 @@ law c.done:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5101,7 +5065,6 @@ law c.done:
   for +tsy: List<&2, String>
   for +ig: String
   for +fs: List<&2, Up.Found>
-  for eq: {W.parsed(ledger) == M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}} : M.Read}
   for ek: {Bool.or(U.known(only, ds), M.tool.known(only, ts)) == True{} : Bool}
   for hw: {Up.deps.walk(re(g, rs), only, M.hub.or(hub), dds) == dsettle(dds, dd.says(Up.deps.walk(re(g, rs), only,
       M.hub.or(hub), dds))) : Up.Deps}
@@ -5110,11 +5073,8 @@ law c.done:
   for tw: {Up.tools.walk(re(g, rs), only, tts) == tsettle(tts, tt.says(Up.tools.walk(re(g, rs), only, tts))) : Up.Tools}
   for tk: {M.tool.known(only, tts) == M.tool.known(only, ts) : Bool}
   for tq: {Bool.pick(List<&2, M.Cli>, tm, ts, tts) == ts : List<&2, M.Cli>}
-  {core.lhs(Up.done(M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""},
-    Up.Tools{tts, tm, tsy, [], ""}, ig, fs), only, g, rs) == core.rhs(Up.done(M.Manifest{name, entry, bin, hub, hubpa,
-      hubpv, ds,
-      ts}, Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig, fs), g,
-        ledger) : Up.Next & M.Read}
+  core.same(Up.done(M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""},
+    Up.Tools{tts, tm, tsy, [], ""}, ig, fs), only, g, rs)
 
 def c.done(
   dm,
@@ -5122,7 +5082,6 @@ def c.done(
   g,
   rs,
   only,
-  ledger,
   name,
   entry,
   bin,
@@ -5138,9 +5097,8 @@ def c.done(
   _dtr,
   tts,
   _tsy,
-  ig,
+  _ig,
   _fs,
-  eq,
   ek,
   hw,
   hk,
@@ -5151,41 +5109,16 @@ def c.done(
 ):
   match dm:
     case True{}:
-      Equal.cong(Up.Next, Up.Next & M.Read, x => (x, Book.read(Book.alone(Rend.show(M.Manifest{name, entry, bin,
-        hub, hubpa, hubpv, dds, tts})))),
-        view(Up.next(only, M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, re(g, rs))),
-          M1.target(M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, g),
-        c.second(g, rs, only, name, entry, bin, hub, hubpa, hubpv, dds, tts, hw, tw, c.kn(only, ds, ts, dds, tts, ek,
-          hk, tk)))
+      c.second(g, rs, only, name, entry, bin, hub, hubpa, hubpv, dds, tts, hw, tw,
+        c.kn(only, ds, ts, dds, tts, ek, hk, tk))
     case False{}:
       match tm:
         case True{}:
-          Equal.cong(Up.Next, Up.Next & M.Read, x => (x, Book.read(Book.alone(Rend.show(M.Manifest{name, entry,
-            bin, hub, hubpa, hubpv, dds, tts})))),
-            view(Up.next(only, M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, re(g, rs))),
-              M1.target(M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, g),
-            c.second(g, rs, only, name, entry, bin, hub, hubpa, hubpv, dds, tts, hw, tw,
-              c.kn(only, ds, ts, dds, tts, ek, hk, tk)))
+          c.second(g, rs, only, name, entry, bin, hub, hubpa, hubpv, dds, tts, hw, tw,
+            c.kn(only, ds, ts, dds, tts, ek, hk, tk))
         case False{}:
-          pair_eq(view(Up.next(only, M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}}, re(g, rs))),
-            M1.target(M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}}, g),
-            M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}},
-            W.parsed(D2.ledger.left(Up.edit.if(String.eq(I.sync(dds, ig), ig), ".gitignore", I.sync(dds, ig), []),
-              ledger)),
-            c.same(g, rs, only, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, tts, hw, tw,
-              c.kn(only, ds, ts, dds, tts, ek, hk, tk), hq, tq),
-            Equal.sym(M.Read,
-              W.parsed(D2.ledger.left(Up.edit.if(String.eq(I.sync(dds, ig), ig), ".gitignore", I.sync(dds, ig), []),
-                ledger)),
-              M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}},
-              Equal.trans(M.Read,
-                W.parsed(D2.ledger.left(Up.edit.if(String.eq(I.sync(dds, ig), ig), ".gitignore",
-                  I.sync(dds, ig), []), ledger)),
-                W.parsed(ledger), M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}},
-                Equal.cong(Maybe<&2, Book.Book>, M.Read, x => W.parsed(x),
-                  D2.ledger.left(Up.edit.if(String.eq(I.sync(dds, ig), ig), ".gitignore", I.sync(dds, ig), []),
-                    ledger), ledger, li(String.eq(I.sync(dds, ig), ig), I.sync(dds, ig), ledger)),
-                eq)))
+          c.same(g, rs, only, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, tts, hw, tw,
+            c.kn(only, ds, ts, dds, tts, ek, hk, tk), hq, tq)
 
 # LAW: the sources, once they are known
 law c.srcs:
@@ -5195,7 +5128,6 @@ law c.srcs:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5212,7 +5144,6 @@ law c.srcs:
   for +tts: List<&2, M.Cli>
   for +tsy: List<&2, String>
   for +ig: String
-  for eq: {W.parsed(ledger) == M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}} : M.Read}
   for ek: {Bool.or(U.known(only, ds), M.tool.known(only, ts)) == True{} : Bool}
   for hw: {Up.deps.walk(re(g, rs), only, M.hub.or(hub), dds) == dsettle(dds, dd.says(Up.deps.walk(re(g, rs), only,
       M.hub.or(hub), dds))) : Up.Deps}
@@ -5224,12 +5155,9 @@ law c.srcs:
   for se: {String.is_empty(Up.next.stop(Up.got.srcs(srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
     Up.Deps{dds, ss,
       es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig))) == True{} : Bool}
-  {core.lhs(Up.got.srcs(srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds, ss, es, dm, dsy,
+  core.same(Up.got.srcs(srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds, ss, es, dm, dsy,
     dtr, [], ""},
-    Up.Tools{tts, tm, tsy, [], ""}, ig), only, g, rs) == core.rhs(Up.got.srcs(srcs, M.Manifest{name, entry, bin, hub,
-      hubpa, hubpv,
-      ds, ts}, Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig), g,
-        ledger) : Up.Next & M.Read}
+    Up.Tools{tts, tm, tsy, [], ""}, ig), only, g, rs)
 
 def c.srcs(
   srcs,
@@ -5238,7 +5166,6 @@ def c.srcs(
   g,
   rs,
   only,
-  ledger,
   name,
   entry,
   bin,
@@ -5255,7 +5182,6 @@ def c.srcs(
   tts,
   tsy,
   ig,
-  eq,
   ek,
   hw,
   hk,
@@ -5267,22 +5193,15 @@ def c.srcs(
 ):
   match srcs:
     case Up.Srcs{fs}:
-      c.done(dm, tm, g, rs, only, ledger, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, ss, es, dsy, dtr, tts, tsy,
-        ig, fs, eq,
-        ek, hw, hk, hq, tw, tk, tq)
+      c.done(dm, tm, g, rs, only, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, ss, es, dsy, dtr, tts, tsy,
+        ig, fs, ek, hw, hk, hq, tw, tk, tq)
     case Up.SrcsWait{ask}:
-      Eq.bit.absurd(&2, {core.lhs(Up.got.srcs(Up.SrcsWait{ask}, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
-        Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig), only, g, rs)
-        == core.rhs(Up.got.srcs(Up.SrcsWait{ask}, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds,
-          ss, es, dm,
-          dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig), g, ledger) : Up.Next & M.Read}, se)
+      Eq.bit.absurd(&2, core.same(Up.got.srcs(Up.SrcsWait{ask}, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
+        Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig), only, g, rs), se)
     case Up.SrcsNo{+why}:
-      Eq.bit.absurd(&2, {core.lhs(Up.got.srcs(Up.SrcsNo{why}, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
+      Eq.bit.absurd(&2, core.same(Up.got.srcs(Up.SrcsNo{why}, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
         Up.Deps{dds,
-        ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig), only, g, rs)
-        == core.rhs(Up.got.srcs(Up.SrcsNo{why}, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds,
-          ss, es, dm,
-          dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig), g, ledger) : Up.Next & M.Read},
+        ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig), only, g, rs),
         mv.halt_clash(why, se))
 
 # LAW: `.gitignore`, once it is known
@@ -5294,7 +5213,6 @@ law c.ignore:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5310,7 +5228,6 @@ law c.ignore:
   for +dtr: List<&2, Up.Laid>
   for +tts: List<&2, M.Cli>
   for +tsy: List<&2, String>
-  for eq: {W.parsed(ledger) == M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}} : M.Read}
   for ek: {Bool.or(U.known(only, ds), M.tool.known(only, ts)) == True{} : Bool}
   for hw: {Up.deps.walk(re(g, rs), only, M.hub.or(hub), dds) == dsettle(dds, dd.says(Up.deps.walk(re(g, rs), only,
       M.hub.or(hub), dds))) : Up.Deps}
@@ -5322,12 +5239,9 @@ law c.ignore:
   for se: {String.is_empty(Up.next.stop(Up.got.ignore(said, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds,
     ts},
       Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}))) == True{} : Bool}
-  {core.lhs(Up.got.ignore(said, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds, ss, es, dm,
+  core.same(Up.got.ignore(said, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds, ss, es, dm,
     dsy, dtr,
-    [], ""}, Up.Tools{tts, tm, tsy, [], ""}), only, g, rs) == core.rhs(Up.got.ignore(said, srcs, M.Manifest{name,
-      entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [],
-        ""}), g,
-        ledger) : Up.Next & M.Read}
+    [], ""}, Up.Tools{tts, tm, tsy, [], ""}), only, g, rs)
 
 def c.ignore(
   said,
@@ -5337,7 +5251,6 @@ def c.ignore(
   g,
   rs,
   only,
-  ledger,
   name,
   entry,
   bin,
@@ -5353,7 +5266,6 @@ def c.ignore(
   dtr,
   tts,
   tsy,
-  eq,
   ek,
   hw,
   hk,
@@ -5365,24 +5277,18 @@ def c.ignore(
 ):
   match said:
     case Up.Said{+ig}:
-      c.srcs(srcs, dm, tm, g, rs, only, ledger, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, ss, es, dsy, dtr,
+      c.srcs(srcs, dm, tm, g, rs, only, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, ss, es, dsy, dtr,
         tts, tsy, ig,
-        eq, ek, hw, hk, hq, tw, tk, tq, se)
+        ek, hw, hk, hq, tw, tk, tq, se)
     case Up.Unsaid{+why}:
-      Eq.bit.absurd(&2, {core.lhs(Up.got.ignore(Up.Unsaid{why}, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv,
+      Eq.bit.absurd(&2, core.same(Up.got.ignore(Up.Unsaid{why}, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv,
         ds, ts},
-        Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}), only, g, rs)
-        == core.rhs(Up.got.ignore(Up.Unsaid{why}, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
-          Up.Deps{dds, ss,
-          es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}), g, ledger) : Up.Next & M.Read},
+        Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}), only, g, rs),
         mv.halt_clash(why, se))
     case Up.Unasked{ask}:
-      Eq.bit.absurd(&2, {core.lhs(Up.got.ignore(Up.Unasked{ask}, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv,
+      Eq.bit.absurd(&2, core.same(Up.got.ignore(Up.Unasked{ask}, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv,
         ds, ts},
-        Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}), only, g, rs)
-        == core.rhs(Up.got.ignore(Up.Unasked{ask}, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
-          Up.Deps{dds, ss,
-          es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}), g, ledger) : Up.Next & M.Read}, se)
+        Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}), only, g, rs), se)
 
 # LAW: the walks, once they are done or refused
 law c.pins:
@@ -5391,7 +5297,6 @@ law c.pins:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5400,7 +5305,6 @@ law c.pins:
   for +hubpv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for eq: {W.parsed(ledger) == M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}} : M.Read}
   for ek: {Bool.or(U.known(only, ds), M.tool.known(only, ts)) == True{} : Bool}
   for hw: {Up.deps.walk(re(g, rs), only, M.hub.or(hub), dd.ds(dd)) == dsettle(dd.ds(dd), dd.says(Up.deps.walk(re(g,
       rs), only, M.hub.or(hub), dd.ds(dd)))) : Up.Deps}
@@ -5412,9 +5316,8 @@ law c.pins:
   for tq: {tstay(tt, ts) == ts : List<&2, M.Cli>}
   for se: {String.is_empty(Up.next.stop(Up.pins(dd, tt, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds,
       ts}))) == True{} : Bool}
-  {core.lhs(Up.pins(dd, tt, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), only, g,
-    rs) == core.rhs(Up.pins(dd, tt,
-    rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), g, ledger) : Up.Next & M.Read}
+  core.same(Up.pins(dd, tt, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), only, g,
+    rs)
 
 def c.pins(
   dd,
@@ -5422,7 +5325,6 @@ def c.pins(
   g,
   rs,
   only,
-  ledger,
   name,
   entry,
   bin,
@@ -5431,7 +5333,6 @@ def c.pins(
   hubpv,
   ds,
   ts,
-  eq,
   ek,
   hw,
   hk,
@@ -5443,37 +5344,25 @@ def c.pins(
 ):
   match dd tt:
     case Up.Deps{dds, ss, es, dm, dsy, dtr, dasks, SCon{c, cs}} Up.Tools{tts, tm, tsy, tasks, tbad}:
-      Eq.bit.absurd(&2, {core.lhs(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, dasks, SCon{c, cs}},
+      Eq.bit.absurd(&2, core.same(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, dasks, SCon{c, cs}},
           Up.Tools{tts, tm, tsy, tasks, tbad}, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), only, g,
-            rs)
-        == core.rhs(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, dasks, SCon{c, cs}},
-          Up.Tools{tts, tm, tsy, tasks, tbad}, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), g,
-            ledger) : Up.Next & M.Read}, se)
+            rs), se)
     case Up.Deps{dds, ss, es, dm, dsy, dtr, dasks, SNil{}} Up.Tools{tts, tm, tsy, tasks, SCon{c, cs}}:
-      Eq.bit.absurd(&2, {core.lhs(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, dasks, SNil{}},
+      Eq.bit.absurd(&2, core.same(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, dasks, SNil{}},
           Up.Tools{tts, tm, tsy, tasks, SCon{c, cs}}, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}),
-            only, g, rs)
-        == core.rhs(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, dasks, SNil{}},
-          Up.Tools{tts, tm, tsy, tasks, SCon{c, cs}}, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), g,
-            ledger) : Up.Next & M.Read}, se)
+            only, g, rs), se)
     case Up.Deps{dds, ss, es, dm, dsy, dtr, a <> as, SNil{}} Up.Tools{tts, tm, tsy, tasks, SNil{}}:
-      Eq.bit.absurd(&2, {core.lhs(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, a <> as, SNil{}},
+      Eq.bit.absurd(&2, core.same(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, a <> as, SNil{}},
           Up.Tools{tts, tm, tsy, tasks, SNil{}}, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), only, g,
-            rs)
-        == core.rhs(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, a <> as, SNil{}},
-          Up.Tools{tts, tm, tsy, tasks, SNil{}}, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), g,
-            ledger) : Up.Next & M.Read}, se)
+            rs), se)
     case Up.Deps{dds, ss, es, dm, dsy, dtr, [], SNil{}} Up.Tools{tts, tm, tsy, a <> as, SNil{}}:
-      Eq.bit.absurd(&2, {core.lhs(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, [], SNil{}},
+      Eq.bit.absurd(&2, core.same(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, [], SNil{}},
           Up.Tools{tts, tm, tsy, a <> as, SNil{}}, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), only,
-            g, rs)
-        == core.rhs(Up.pins(Up.Deps{dds, ss, es, dm, dsy, dtr, [], SNil{}},
-          Up.Tools{tts, tm, tsy, a <> as, SNil{}}, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), g,
-            ledger) : Up.Next & M.Read}, se)
+            g, rs), se)
     case Up.Deps{+dds, +ss, +es, +dm, +dsy, +dtr, [], SNil{}} Up.Tools{+tts, +tm, +tsy, [], SNil{}}:
       c.ignore(Up.text.said(rs, Up.Ignore{}), Up.ask.srcs(List.is_empty(&2, U.Swap, es), rs), dm, tm,
-        g, rs, only, ledger, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, ss, es, dsy, dtr, tts, tsy,
-        eq, ek, hw, hk, hq, tw, tk, tq, se)
+        g, rs, only, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, ss, es, dsy, dtr, tts, tsy,
+        ek, hw, hk, hq, tw, tk, tq, se)
 
 # LAW: once `--package` is known to name something
 law c.known:
@@ -5481,7 +5370,6 @@ law c.known:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5490,53 +5378,44 @@ law c.known:
   for +hubpv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for eq: {W.parsed(ledger) == M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}} : M.Read}
   for ek: {Bool.or(U.known(only, ds), M.tool.known(only, ts)) == k : Bool}
   for se: {String.is_empty(Up.next.stop(Up.known(k, only, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds,
       ts}))) == True{} : Bool}
-  {core.lhs(Up.known(k, only, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), only, g,
-    rs) == core.rhs(Up.known(k,
-    only, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), g, ledger) : Up.Next & M.Read}
+  core.same(Up.known(k, only, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), only, g,
+    rs)
 
-def c.known(k, g, rs, only, ledger, name, entry, bin, hub, hubpa, hubpv, ds, ts, eq, ek, se):
+def c.known(k, g, rs, only, name, entry, bin, hub, hubpa, hubpv, ds, ts, ek, se):
   match k:
     case False{}:
-      Eq.bit.absurd(&2, {core.lhs(Up.known(False{}, only, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}),
-        only, g, rs)
-        == core.rhs(Up.known(False{}, only, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), g,
-          ledger) : Up.Next & M.Read},
+      Eq.bit.absurd(&2, core.same(Up.known(False{}, only, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}),
+        only, g, rs),
         mv.halt_clash("ez: no dependency or tool named " ++ only, se))
     case True{}:
-      c.pins(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), g, rs, only, ledger,
-        name, entry, bin, hub, hubpa, hubpv, ds, ts, eq, ek,
+      c.pins(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), g, rs, only,
+        name, entry, bin, hub, hubpa, hubpv, ds, ts, ek,
         w.all(g, rs, only, M.hub.or(hub), ds), kd.known(rs, only, M.hub.or(hub), ds),
         dq.all(rs, only, M.hub.or(hub), ds),
         tw.all(g, rs, only, ts), tkd.known(rs, only, ts), tq.all(rs, only, ts), se)
 
 # LAW: an upgrade that does not stop is decided again, on the ledger it
-# left, against the same remote, as its target, and its lock was made from
-# the ledger it wrote, read
+# left, against the same remote, as its target
 law core:
   for r: M.Read
   for +only: String
   for +rs: List<&2, Up.Reply>
   for +g: String
-  for +ledger: Maybe<&2, Book.Book>
-  for eq: {W.parsed(ledger) == r : M.Read}
   for se: {String.is_empty(Up.next.stop(Up.next(only, r, rs))) == True{} : Bool}
-  {core.lhs(Up.next(only, r, rs), only, g, rs) == core.rhs(Up.next(only, r, rs), g, ledger)
-    : Up.Next & M.Read}
+  core.same(Up.next(only, r, rs), only, g, rs)
 
-def core(r, only, rs, g, ledger, eq, se):
+def core(r, only, rs, g, se):
   match r:
-    case M.Bad{+why}:
-      Equal.cong(M.Read, Up.Next & M.Read, x => (Up.plain(M.Bad{why}), x), M.Bad{why}, W.parsed(ledger),
-        Equal.sym(M.Read, W.parsed(ledger), M.Bad{why}, eq))
+    case M.Bad{_why}:
+      {==}
     case M.Good{m}:
       match m:
         case M.Manifest{+name, +entry, +bin, +hub, +hubpa, +hubpv, +ds, +ts}:
-          c.known(Bool.or(U.known(only, ds), M.tool.known(only, ts)), g, rs, only, ledger, name, entry,
-            bin, hub, hubpa, hubpv, ds, ts, eq, {==}, se)
+          c.known(Bool.or(U.known(only, ds), M.tool.known(only, ts)), g, rs, only, name, entry,
+            bin, hub, hubpa, hubpv, ds, ts, {==}, se)
 
 # ---------------------------------------------------------------------------
 # the trees the lock lays are named (laws/LaidTreeNamedByManifest.bend)

@@ -248,5 +248,5 @@ def Laws.resolved_not_asked(w, nv, r):
   match w:
     case W.World{+args, +ledger, +listing, +replies, +ups}:
       nm.stop_none(String.is_empty(Up.next.stop(W.next(args, ledger, ups))),
-        Up.next.read(W.next(args, ledger, ups)), W.listing.of(W.next(args, ledger, ups), listing),
+        Up.next.model(W.next(args, ledger, ups)), W.listing.of(W.next(args, ledger, ups), listing),
         P.scan(W.replies.of(W.next(args, ledger, ups), replies)), nv, r)

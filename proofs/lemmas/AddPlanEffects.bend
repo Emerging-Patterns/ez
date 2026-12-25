@@ -13,6 +13,7 @@ import Base
 import ../../src/check/eq.bend as Eq
 import ../../src/relock/relock.bend as R
 import ../../src/lock/plan.bend as P
+import ../../src/lock/asks.bend as Asks
 import ../../src/pkg/pkg.bend as K
 import ../../src/pkg/path.bend as Path
 import ../../src/ledger/manifest.bend as M
@@ -421,10 +422,10 @@ law edits_of:
   for +m: M.Manifest
   for +w: A.World
   {P.put.in(AP.effects.of(d, h, a, fs, ss, m, w), "ez.toml")
-    == P.Put{Rend.show(Rend.add.keep(m, d))} : P.Wrote}
+    == P.Put{Asks.show(AP.asks(w), Rend.add.keep(m, d))} : P.Wrote}
 
 def edits_of(d, h, a, _fs, _ss, m, w):
-  write_then_keep(Rend.show(Rend.add.keep(m, d)),
+  write_then_keep(Asks.show(AP.asks(w), Rend.add.keep(m, d)),
     AP.ignore.put(String.eq(M1.nxt(d, m, w), A.ignore(w)), M1.nxt(d, m, w),
       P.drops.of(M1.gss(d, h, m), AP.says(h, a, w))),
     ignore_keeps_ledger_add(String.eq(M1.nxt(d, m, w), A.ignore(w)), M1.nxt(d, m, w), M1.gss(d, h, m),
@@ -445,15 +446,15 @@ def good_m(
 def L1.add_edits_ledger(w, m, good, ok):
   %Equal.sym(P.Plan, AP.plan(w), P.Plan{AP.effects.k(AP.walked(w), w), P.Success{}},
     succeeds(w, ok))
-    : {P.put.plan(_, "ez.toml") == P.Put{Rend.show(Rend.add.keep(m, AP.added(w)))} : P.Wrote}
+    : {P.put.plan(_, "ez.toml") == P.Put{Asks.show(AP.asks(w), Rend.add.keep(m, AP.added(w)))} : P.Wrote}
   %Equal.sym(M.Dep, AP.added(w), M1.dd(w), added_ok(w, ok))
-    : {P.put.in(AP.effects.k(AP.walked(w), w), "ez.toml") == P.Put{Rend.show(Rend.add.keep(m,
+    : {P.put.in(AP.effects.k(AP.walked(w), w), "ez.toml") == P.Put{Asks.show(AP.asks(w), Rend.add.keep(m,
       _))} : P.Wrote}
   %Equal.sym(List<&2, P.Effect>, AP.effects.k(AP.walked(w), w), eff(w),
     effects_is(AP.walked(w), w, won(w, ok)))
-    : {P.put.in(_, "ez.toml") == P.Put{Rend.show(Rend.add.keep(m, M1.dd(w)))} : P.Wrote}
+    : {P.put.in(_, "ez.toml") == P.Put{Asks.show(AP.asks(w), Rend.add.keep(m, M1.dd(w)))} : P.Wrote}
   %good_m(w, m, good)
-    : {P.put.in(eff(w), "ez.toml") == P.Put{Rend.show(Rend.add.keep(_, M1.dd(w)))} : P.Wrote}
+    : {P.put.in(eff(w), "ez.toml") == P.Put{Asks.show(AP.asks(w), Rend.add.keep(_, M1.dd(w)))} : P.Wrote}
   edits_of(M1.dd(w), M1.wh(AP.walked(w)), M2.aa(w), wf(AP.walked(w)), M2.ws(AP.walked(w)),
     A.manifest.of(A.read(w)), w)
 
@@ -496,10 +497,10 @@ def hignore_keeps_ledger(b, next, h, e, w):
 
 def L1.add_named_edits_ledger(w, m, good, ok):
   %Equal.sym(P.Plan, H.plan(w), P.Plan{M1.heff(w), P.Success{}}, M1.hsucceeds(w, ok))
-    : {P.put.plan(_, "ez.toml") == P.Put{Rend.show(Rend.add.keep(m, H.added(w)))} : P.Wrote}
+    : {P.put.plan(_, "ez.toml") == P.Put{Asks.show(Asks.written(A.ledger(w)), Rend.add.keep(m, H.added(w)))} : P.Wrote}
   %good_m(w, m, good)
-    : {P.put.in(M1.heff(w), "ez.toml") == P.Put{Rend.show(Rend.add.keep(_, H.added(w)))}
+    : {P.put.in(M1.heff(w), "ez.toml") == P.Put{Asks.show(Asks.written(A.ledger(w)), Rend.add.keep(_, H.added(w)))}
       : P.Wrote}
-  write_then_keep(Rend.show(Rend.add.keep(A.manifest.of(A.read(w)), H.added(w))),
+  write_then_keep(Asks.show(Asks.written(A.ledger(w)), Rend.add.keep(A.manifest.of(A.read(w)), H.added(w))),
     H.ignore.put(M1.hsame(w), M1.hnext(w), H.says(H.hash(w), M.dep.entry(H.added(w)), w)),
     hignore_keeps_ledger(M1.hsame(w), M1.hnext(w), H.hash(w), M.dep.entry(H.added(w)), w))

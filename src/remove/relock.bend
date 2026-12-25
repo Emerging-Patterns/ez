@@ -34,7 +34,7 @@ def ledger.was(rw: RP.World) -> Maybe<&2, Book.Book>:
 # the World a plain `ez lock` reads once the remove has run
 def lock.world(world: World) -> W.World:
   World{+r, +here, listing, locks} = world
-  R.world(here, R.ledger(RP.plan(r), ledger.was(r)), listing, locks)
+  R.world(here, R.ledger(RP.plan(r), RP.left(r), ledger.was(r)), listing, locks)
 
 # the plan of that lock
 def lock(world: World) -> P.Plan:

@@ -5,7 +5,8 @@
 # files, calls it, and runs what it returns.
 #
 # The plan, when the ledger reads and names the dependency: ez.toml written
-# with the dependency dropped (`Rend.remove`); `.gitignore` written with the
+# with the dependency dropped (`Rend.remove`), every section as what was asked
+# for (lock/asks.bend); `.gitignore` written with the
 # allowlist `I.sync` derives from what is left, when that changes it; and
 # the committed tree `.ez/lib/<hash>` of a dependency that was vendored
 # removed, unless a dependency that is left still names that hash. Anything
@@ -18,6 +19,7 @@
 import Base
 import ../lock/plan.bend as P
 import ../lock/book.bend as Book
+import ../lock/asks.bend as Asks
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../ledger/ignore.bend as I
@@ -44,6 +46,15 @@ def read.of(got: Maybe<&2, Book.Book>) -> M.Read:
         "ledger, and ez init makes one"}
     case Some{book}:
       Book.read(book)
+
+# the model of a ledger that read; an empty one otherwise, which nothing
+# writes, since a ledger that did not read is refused
+def manifest.of(led: M.Read) -> M.Manifest:
+  match led:
+    case M.Bad{_why}:
+      M.Manifest{"", "", "", "", "", "", [], []}
+    case M.Good{mm}:
+      mm
 
 # the dependencies of a ledger that was read
 def deps.of(manifest: M.Manifest) -> List<&2, M.Dep>:
@@ -129,12 +140,12 @@ def ignore.put(same: Bool, +next: String, rest: List<&2, P.Effect>) -> List<&2, 
       P.Write{ignore.file(), next} <> rest
 
 # what `ez remove` does to a ledger that names the dependency: the ledger
-# written without it, the allowlist derived from what is left, and each
-# committed tree it leaves unnamed removed
-def edits(+led: M.Manifest, +name: String, +ignore: String) -> List<&2, P.Effect>:
+# written without it, as what was asked for, the allowlist derived from what
+# is left, and each committed tree it leaves unnamed removed
+def edits(+was: List<&2, M.Dep>, +led: M.Manifest, +name: String, +ignore: String) -> List<&2, P.Effect>:
   +left = deps.of(Rend.remove(led, name))
   +next = I.sync(left, ignore)
-  P.Write{toml(), Rend.show(Rend.remove(led, name))} <>
+  P.Write{toml(), Asks.show(was, Rend.remove(led, name))} <>
     ignore.put(String.eq(next, ignore), next,
       P.drops.of(gone(deps.of(led), name, left), []))
 
@@ -150,28 +161,33 @@ def refusal(named: Bool, +name: String) -> String:
 
 # the plan for a ledger that read: the edits when it names the dependency and
 # the ledger left can be written, a refusal when not
-def plan.has(has: Bool, +led: M.Manifest, +name: String, +ignore: String) -> P.Plan:
+def plan.has(has: Bool, +was: List<&2, M.Dep>, +led: M.Manifest, +name: String, +ignore: String) -> P.Plan:
   match has:
     case True{}:
-      P.Plan{edits(led, name, ignore), P.Success{}}
+      P.Plan{edits(was, led, name, ignore), P.Success{}}
     case False{}:
       P.Plan{[], P.Refused{refusal(named(deps.of(led), name), name)}}
 
 # the plan for the ledger as read. One that did not read, or is not there,
 # is refused before anything else, and its reason is the one every command
 # that edits a ledger gives.
-def plan.read(led: M.Read, +name: String, +ignore: String) -> P.Plan:
+def plan.read(led: M.Read, +was: List<&2, M.Dep>, +name: String, +ignore: String) -> P.Plan:
   match led:
     case M.Bad{why}:
       P.Plan{[], P.Refused{"ez: " ++ M.show(M.Bad{why})}}
     case M.Good{+m}:
       plan.has(Bool.and(named(deps.of(m), name), Rend.renderable(Rend.remove(m, name))),
-        m, name, ignore)
+        was, m, name, ignore)
 
 # `ez remove` over a World
 def plan(world: World) -> P.Plan:
-  World{+n, l, +ig} = world
-  plan.read(read.of(l), n, ig)
+  World{+n, +l, +ig} = world
+  plan.read(read.of(l), Asks.written(l), n, ig)
+
+# the ledger `ez remove` leaves, when the one it read names the dependency
+def left(world: World) -> M.Manifest:
+  World{n, l, _ig} = world
+  Rend.remove(manifest.of(read.of(l)), n)
 
 # whether a plan ends in a refusal
 def refuses.plan(pl: P.Plan) -> Bool:

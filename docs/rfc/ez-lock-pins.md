@@ -2,7 +2,7 @@
 
 ## Draft Status
 
-State: Accepted. P1, P2 and P3 have landed; P4 is not implemented. The maintainer chose the split below over keeping `rev` in ez.toml.
+State: Accepted, and all four stages have landed. The maintainer chose the split below over keeping `rev` in ez.toml.
 
 ### Decided questions
 
@@ -14,9 +14,9 @@ State: Accepted. P1, P2 and P3 have landed; P4 is not implemented. The maintaine
 
 ## Summary
 
-ez.toml today records both what a person asked for and what ez resolved it to. A dependency added as `snap@1.6.0.0` is written with that name, its `0x` hash and the entry file ez picked, and a git dependency with its url, tag, commit, root and NAR hash. The lock repeats most of it.
+Before this change ez.toml recorded both what a person asked for and what ez resolved it to. A dependency added as `snap@1.6.0.0` was written with that name, its `0x` hash and the entry file ez picked, and a git dependency with its url, tag, commit, root and NAR hash. The lock repeated most of it.
 
-After this change ez.toml holds the ask and the lock holds the pin:
+Now ez.toml holds the ask and the lock holds the pin:
 
 ```toml
 # ez.toml
@@ -34,27 +34,27 @@ entry = "package.bend"
 ```
 
 ```toml
-# ez.lock.toml, beside the tables it has now
+# ez.lock.toml, beside its other tables
 [deps.snap]
 hash = "0x868383407d284eb98ec06d42345da047"
 hub = "snap@1.6.0.0"
 entry = "main.bend"
 ```
 
-The lock already works this way for tools: `[tools.<name>]` there is the ledger's pin, filled in. `[deps.<name>]` is the same table for dependencies.
+The lock already worked this way for tools: `[tools.<name>]` there is the ledger's pin, filled in. `[deps.<name>]` is the same table for dependencies.
 
 ## What each section may say
 
 | Ask | Keys in ez.toml | Pinned in the lock |
 | :-- | :-- | :-- |
 | a hub package by name | `hub` | `hash`, `entry` |
-| a hub package by hash | `hash` | `entry` |
+| a hub package by hash | `hash`, `entry` | the same |
 | a git tag | `git`, `tag` | `hash`, `rev`, `root`, `narHash`, `entry` |
 | a git commit | `git`, `rev` | `hash`, `root`, `narHash`, `entry` |
 | a workspace member | `workspace = true` | nothing: it is the committed tree |
 | a tool | `git`, `tag` or `rev` | `rev`, `root`, `narHash`, `entry` or `bin` |
 
-A git ask or a tool may also give `entry`, and a tool `bin`, when a person chose the file. `vendor = true` stays in ez.toml: it says what to commit, and nothing resolves it. A hub package needs no `entry` in ez.toml even when one was given to `ez add`, because its hash covers the whole package and the entry only picks the import line ez prints.
+A git ask or a tool may also give `entry`, and a tool `bin`, when a person chose the file. A hub package asked for by its hash alone keeps both keys, since `ez lock` has no name to ask the hub for it by. `vendor = true` stays in ez.toml: it says what to commit, and nothing resolves it. A hub package needs no `entry` in ez.toml even when one was given to `ez add`, because its hash covers the whole package and the entry only picks the import line ez prints.
 
 ## Reading a ledger
 
@@ -72,28 +72,25 @@ Two sections of one name are answered by one record, so reading back what a lock
 
 ## Open asks
 
-`ez lock` resolves an open ask the way `ez add` would resolve it from the command line, and writes the pin to the lock. It moves no pin that is not open, so "a plain lock moves no pin" still holds, and it still writes nothing but the lock. When a listed file imports the old hash of an ask that was edited by hand, the lock refuses as it does now for any hash the ledger does not name, and says to put the old ref back and move the dependency with `ez add`, which rewrites the imports. P4 lets `ez add` move it from there, by the hash the lock still holds under that name.
+`ez lock` resolves an open ask the way `ez add` would resolve it from the command line, and writes the pin to the lock. It moves no pin that is not open, so "a plain lock moves no pin" still holds, and it still writes nothing but the lock. When a listed file imports the old hash of an ask that was edited by hand, the lock refuses as it does now for any hash the ledger does not name, and says to put the old ref back and move the dependency with `ez add`, which rewrites the imports. `ez add` could move it straight from the edited section, by the hash the lock still holds under that name. That is not done.
 
 `ez check`, `ez build` and `ez run` read only `[package]`, so an open ask does not stop them. Every other command that needs the pin refuses, naming the ask and `ez lock`. That includes `ez add`, `ez remove` and `ez lock --upgrade`: each works from pins, so an open ask is locked first.
 
 A git section with neither a tag nor a commit asks for nothing in particular, and is refused. uv and cargo take the default branch there. We refuse because `ez add` already picks one and writes down which, and ez.toml would otherwise not say what the project follows.
 
-With no lock every ask but an old full section is open. A hub name and a commit resolve to what they did before. A tag resolves to the commit it names now, which is the cost the maintainer accepted.
+With no lock every ask but an old full section is open. A hub name resolves to what it did before, and so does a commit, unless the package was pinned under an older hash rule (see [Known gaps](#known-gaps)). A tag resolves to the commit it names now, which is the cost the maintainer accepted.
 
 ## Writing
 
 `ez add`, `ez remove` and `ez lock --upgrade` write ez.toml as asks, every section of it, so the first of them run in an old project trims it. They write the lock in the same plan already (`laws/AddRemoveRelock.bend`), so the pins they drop from ez.toml are in the lock that lands with it.
 
-An old section's `entry` does not say whether a person chose it. A hub section's is dropped. A git section's is kept until ez next checks the package out and can compare it with the package's own.
+An old section's `entry` does not say whether a person chose it. A hub section's is dropped, because the hash covers the whole package. A git section's is kept, as if a person had, and stays until they delete it or run `ez add` again without one. Comparing it with the package's own entry at the next checkout, as this design first said, is not done.
 
 ## The model
 
-`M.Dep` stops standing for both. Two types take its place:
+The planners work over the ledger with its pins, `M.Manifest`, as they did before. Two pure functions stand between it and the files. `Book.read` (`src/lock/book.bend`) gives it from ez.toml's text and the lock's pins, or the first open ask. `Asks.ledger` (`src/lock/asks.bend`) gives what ez.toml says for it. We had planned one type for an ask and another for a pin, and kept `M.Dep` for both: an ask is a dependency with the resolved fields empty.
 
-- an **ask**: a name and what was asked for, in one of the forms above. ez.toml is a list of these, and parsing and rendering it is between text and asks.
-- a **pin**: a name, a hash, an entry and a resolved source, which is what `M.Dep` holds today. The lock's `[deps.*]` tables are a list of these.
-
-A function from asks and pins gives the pinned ledger the planners work over, or the first open ask. The guarantee that carries the change is the round trip: the asks and the pins a command writes read back to the pinned ledger it planned.
+The guarantee that carries the change is the round trip: the asks and the pins a command writes read back to the pinned ledger it planned.
 
 ## Laws
 
@@ -103,13 +100,13 @@ New:
 - `OldLedgerReadsAlone`: a ledger whose sections are all full reads as it did, whatever the lock holds.
 - `LockPinsReadBack`: the lock made from a ledger reads back, beside the same ez.toml, as that ledger.
 - `RootLockAnswersMembers`: a member's ask is answered by the pin the root's lock holds for it, from the member's own directory.
-- `WrittenLedgerIsAsks`: ez.toml as a command writes it holds no pin, and with the lock written beside it reads back to the ledger the command planned.
+- `WrittenLedgerIsAsks`: ez.toml as a command writes it says what was asked for and nothing that was resolved.
 - `OpenAskResolved`: a plain lock resolves the open asks and no other.
 - `LockRecordsItsPins`: the lock holds one `[deps.<name>]` for every dependency the ledger names, imported or not, and a workspace member none.
 
 Reworded:
 
-- `WrittenLedgerReadsBack` is over the two files together.
+- `WrittenLedgerReadsBack` is over the two files together: with the lock written beside it, that ez.toml reads back to the ledger the command planned.
 - `PlainLockKeepsLedger` and `LockReproducible`: the lock is a function of the asks, the pins that answer them, and the committed tree.
 - `MissingHashReportedFirst`: a section with no hash is an open ask, not a ledger that does not parse.
 - `NarlessToolPinRefused` and `RevlessToolPinRefused`: a tool pin with no commit or NAR hash is open, and a plain lock fills it.
@@ -123,6 +120,12 @@ Each stage is released before the next is used in another repository, since an o
 | P1 | The lock records `[deps.*]`. Nothing reads them yet. |
 | P2 | Every command reads ez.toml with its lock, so a trimmed ledger works everywhere its asks are answered. Nothing writes a trimmed one. |
 | P3 | `ez lock` resolves open asks, dependencies' and tools'. |
-| P4 | `ez add`, `ez remove` and `ez lock --upgrade` write asks. `docs/formats.md` and the guide say so, and the fleet's own readers of ez.toml read the lock instead. |
+| P4 | `ez add`, `ez remove` and `ez lock --upgrade` write asks, and `docs/formats.md` and the guide say so. Anything else that reads a hash or a commit out of ez.toml has to read the lock instead. |
 
 After P1 an older lock is out of date, since it has no `[deps.*]`, so `ez doctor` asks for one `ez lock` in each project.
+
+## Known gaps
+
+- A git package pinned before bend 2.0.40 has a hash that leaves out its README, and one from before 2.0.27 its `LICENSE` files too. The lock keeps that hash. When the lock is gone, `ez lock` resolves the commit to the hash of today's rule, and the import lines still name the old one, so the lock takes that from the hub or refuses. `ez lock` could try the older rules too and take the one the committed sources import. ez's own `sha256` is such a pin.
+- `ez lock --upgrade` walks a git package from the entry the lock recorded, even when the package's own `[package] entry` has changed since and nobody chose one. `ez add` picks up the new one.
+- A git section that gives a `hash` counts as holding its own pin, so one with a `hash` and no `rev` stops the lock with git's own message. `ez lock` could take the hash as something the resolved package has to match, as it takes a given `root` or `narHash`.

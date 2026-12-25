@@ -8,8 +8,11 @@ import ../src/pkg/entry.bend as Ent
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/pub/blurb.bend as B
+import ../src/lock/up.bend as Up
 import ../src/lock/world.bend as W
 import ../src/lock/book.bend as Book
+import ../src/lock/asks.bend as Asks
+import ../src/lock/lock.bend as L
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/hub.bend as H
@@ -17,14 +20,43 @@ import ../src/init/plan.bend as IP
 import ../src/remove/plan.bend as RP
 import ../laws/AddDependencyIdempotent.bend as L1
 import ../laws/RemoveDependencyIdempotent.bend as L2
+import ../laws/LockPinsReadBack.bend as L3
 import ../laws/WrittenLedgerReadsBack.bend as Laws
 import ../laws/defs/LedgerReadsBackPremise.bend as D1
+import ../laws/defs/SectionsGivenOnce.bend as D3
+import ../laws/defs/WorldAfterLock.bend as D4
+import ./LockPinsReadBack.bend as PLockPinsReadBack
 import ./lemmas/AddPlanEffects.bend as M1
 import ./lemmas/LockPlannerFacts.bend as M2
 import ./lemmas/PlanEffectFacts.bend as M3
+import ./lemmas/AsksReadBack.bend as M4
+import ./lemmas/UpgradeLeavesLedger.bend as V
 
 # ---------------------------------------------------------------------------
 # laws/WrittenLedgerReadsBack.bend
+
+# A ledger's asks parse back as they are, and each is answered by the pin it
+# was made from.
+def Laws.asks_read_back(was, mm, fit, once, rb):
+  %Equal.sym(M.Read, M.parse(Asks.show(was, mm)), M.Good{Asks.ledger(was, mm)}, rb(M4.ledger_sound(was, mm, fit)))
+    : {Book.pinned("", _, L.pins(M.Good{mm})) == M.Good{mm} : M.Read}
+  M4.ledger_back(was, mm, fit, once)
+
+# The text gives each name one section, since it parses, so the ledger does;
+# and the lock's tables give back the pins of a ledger that reads as itself.
+def Laws.asks_read_back_on_disk(was, mm, fit, rb, on):
+  +text = Asks.show(was, mm)
+  +asks = Asks.ledger(was, mm)
+  +back = rb(M4.ledger_sound(was, mm, fit))
+  +one = on(text)
+  +once = Equal.trans(Bool, D3.once(M.Good{mm}), D3.once(M.parse(text)), True{},
+    Equal.trans(Bool, D3.once(M.Good{mm}), D3.once(M.Good{asks}), D3.once(M.parse(text)),
+      Equal.sym(Bool, D3.once(M.Good{asks}), D3.once(M.Good{mm}), M4.ledger_once(was, mm)),
+      Equal.cong(M.Read, Bool, r => D3.once(r), M.Good{asks}, M.parse(text),
+        Equal.sym(M.Read, M.parse(text), M.Good{asks}, back))),
+    one)
+  L3.relocked_reads("", text, L.pins(M.Good{mm}), mm,
+    Laws.asks_read_back(was, mm, fit, once, _sound => back), one)
 
 # LAW: a package's outcome that is a success found the ledger it leaves
 # renderable
@@ -105,22 +137,23 @@ def wrote.text_add(x: P.Wrote) -> String:
 # An add that does not refuse writes `Rend.add.keep`'s ledger
 # (`add_edits_ledger`), whose walk ended in success, so the ledger is
 # renderable and the manifest's round trip reads it back.
-def Laws.add_ledger_reads_back(w, m, good, ok, text, put, rb):
+def Laws.add_ledger_reads_back(w, m, good, ok, text, put, rb, on):
   +fit = Equal.trans(Bool, Rend.renderable(Rend.add.keep(m, AP.added(w))),
     Rend.renderable(Rend.add.keep(A.manifest.of(A.read(w)), AP.added(w))), True{},
     Equal.cong(M.Manifest, Bool, x => Rend.renderable(Rend.add.keep(x, AP.added(w))),
       m, A.manifest.of(A.read(w)),
       Equal.sym(M.Manifest, A.manifest.of(A.read(w)), m, M1.good_m(w, m, good))),
     fit_k(AP.walked(w), w, M1.won(w, ok)))
-  +p = Equal.trans(P.Wrote, P.Put{Rend.show(Rend.add.keep(m, AP.added(w)))},
+  +p = Equal.trans(P.Wrote, P.Put{Asks.show(AP.asks(w), Rend.add.keep(m, AP.added(w)))},
     P.put.plan(AP.plan(w), "ez.toml"), P.Put{text},
     Equal.sym(P.Wrote, P.put.plan(AP.plan(w), "ez.toml"),
-      P.Put{Rend.show(Rend.add.keep(m, AP.added(w)))}, L1.add_edits_ledger(w, m, good, ok)),
+      P.Put{Asks.show(AP.asks(w), Rend.add.keep(m, AP.added(w)))}, L1.add_edits_ledger(w, m, good, ok)),
     put)
   +t = Equal.cong(P.Wrote, String, x => wrote.text_add(x),
-    P.Put{Rend.show(Rend.add.keep(m, AP.added(w)))}, P.Put{text}, p)
-  %t : {Book.read(Book.alone(_)) == M.Good{Rend.add.keep(m, AP.added(w))} : M.Read}
-  rb(Rend.add.keep(m, AP.added(w)), fit)
+    P.Put{Asks.show(AP.asks(w), Rend.add.keep(m, AP.added(w)))}, P.Put{text}, p)
+  %t : {Book.read(Book.Book{_, "", D4.pins.back(M.Good{Rend.add.keep(m, AP.added(w))})})
+    == M.Good{Rend.add.keep(m, AP.added(w))} : M.Read}
+  Laws.asks_read_back_on_disk(AP.asks(w), Rend.add.keep(m, AP.added(w)), fit, rb, on)
 
 # LAW: and one whose ledger would not read back refuses too
 law hfit_false:
@@ -220,7 +253,7 @@ def hentry_fit(held, fit, _at, _w, s):
 
 # An add that does not refuse writes `Rend.add.keep`'s ledger, whose outcome
 # was a success, so the ledger is renderable and reads back.
-def Laws.add_named_reads_back(w, m, good, ok, text, put, rb):
+def Laws.add_named_reads_back(w, m, good, ok, text, put, rb, on):
   +fit = Equal.trans(Bool, Rend.renderable(Rend.add.keep(m, H.added(w))),
     Rend.renderable(Rend.add.keep(A.manifest.of(A.read(w)), H.added(w))), True{},
     Equal.cong(M.Manifest, Bool, x => Rend.renderable(Rend.add.keep(x, H.added(w))),
@@ -229,16 +262,17 @@ def Laws.add_named_reads_back(w, m, good, ok, text, put, rb):
     hentry_fit(Bool.or(String.is_empty(H.asked(w)), Ent.holds(H.files(w), Path.norm(H.asked(w)))),
       Rend.renderable(Rend.add.keep(A.manifest.of(A.read(w)), H.added(w))), H.asked(w), w,
       Equal.cong(P.Outcome, Bool, o => M2.win(o), M2.hout(w), P.Success{}, hwon(w, ok))))
-  +p = Equal.trans(P.Wrote, P.Put{Rend.show(Rend.add.keep(m, H.added(w)))},
+  +p = Equal.trans(P.Wrote, P.Put{Asks.show(Asks.written(A.ledger(w)), Rend.add.keep(m, H.added(w)))},
     P.put.plan(H.plan(w), "ez.toml"), P.Put{text},
     Equal.sym(P.Wrote, P.put.plan(H.plan(w), "ez.toml"),
-      P.Put{Rend.show(Rend.add.keep(m, H.added(w)))},
+      P.Put{Asks.show(Asks.written(A.ledger(w)), Rend.add.keep(m, H.added(w)))},
       L1.add_named_edits_ledger(w, m, good, ok)),
     put)
   +t = Equal.cong(P.Wrote, String, x => wrote.text_add(x),
-    P.Put{Rend.show(Rend.add.keep(m, H.added(w)))}, P.Put{text}, p)
-  %t : {Book.read(Book.alone(_)) == M.Good{Rend.add.keep(m, H.added(w))} : M.Read}
-  rb(Rend.add.keep(m, H.added(w)), fit)
+    P.Put{Asks.show(Asks.written(A.ledger(w)), Rend.add.keep(m, H.added(w)))}, P.Put{text}, p)
+  %t : {Book.read(Book.Book{_, "", D4.pins.back(M.Good{Rend.add.keep(m, H.added(w))})})
+    == M.Good{Rend.add.keep(m, H.added(w))} : M.Read}
+  Laws.asks_read_back_on_disk(Asks.written(A.ledger(w)), Rend.add.keep(m, H.added(w)), fit, rb, on)
 
 # whether a path was written, and what with. Proof vocabulary.
 def wrote.is(w: P.Wrote) -> Bool:
@@ -349,7 +383,7 @@ law new_reads:
   for +lb: Maybe<&2, String>
   for +text: String
   for put: {P.put.plan(IP.plan.new(ok, name, at, desc, ig, mn, lb), "ez.toml") == P.Put{text} : P.Wrote}
-  for rb: D1.ReadsBack()
+  for rb: D1.ReadsBack(IP.model(name, at))
   {Book.read(Book.alone(text)) == M.Good{IP.model(name, at)} : M.Read}
 
 def new_reads(ok, name, at, desc, eok, ig, mn, lb, text, put, rb):
@@ -370,8 +404,10 @@ def new_reads(ok, name, at, desc, eok, ig, mn, lb, text, put, rb):
         put)
       +t = Equal.cong(P.Wrote, String, w => wrote.text_init(w), P.Put{IP.fresh(name, at)}, P.Put{text}, p)
       %t : {Book.read(Book.alone(_)) == M.Good{IP.model(name, at)} : M.Read}
-      rb(IP.model(name, at),
-        Eq.and.left(Rend.renderable(IP.model(name, at)), Bool.not(B.has.nl(IP.header(name, desc))), eok))
+      %Equal.sym(M.Read, M.parse(Rend.show(IP.model(name, at))), M.Good{IP.model(name, at)},
+        rb(Eq.and.left(Rend.renderable(IP.model(name, at)), Bool.not(B.has.nl(IP.header(name, desc))), eok)))
+        : {Book.pinned("", _, L.Pins{[], []}) == M.Good{IP.model(name, at)} : M.Read}
+      {==}
 
 # A ledger that is there leaves ez.toml as it was; one that is not is the
 # ledger the plan made, which it writes only once the project fits.
@@ -398,13 +434,14 @@ def wrote.text_remove(w: P.Wrote) -> String:
 # LAW: a plan over a ledger that does not refuse was given True
 law has_ok:
   for h: Bool
+  for +was: List<&2, M.Dep>
   for +m: M.Manifest
   for +name: String
   for +ignore: String
-  for ok: {RP.refuses.plan(RP.plan.has(h, m, name, ignore)) == False{} : Bool}
+  for ok: {RP.refuses.plan(RP.plan.has(h, was, m, name, ignore)) == False{} : Bool}
   {h == True{} : Bool}
 
-def has_ok(h, _m, _name, _ignore, ok):
+def has_ok(h, _was, _m, _name, _ignore, ok):
   match h:
     case True{}:
       {==}
@@ -413,23 +450,74 @@ def has_ok(h, _m, _name, _ignore, ok):
 
 # A remove that does not refuse writes `Rend.remove`'s ledger, which it made
 # sure is renderable, so the manifest's round trip reads it back.
-def Laws.remove_ledger_reads_back(name, s, ignore, m, text, good, ok, put, rb):
+def Laws.remove_ledger_reads_back(name, s, ignore, m, text, good, ok, put, rb, on):
   +ok2 = Equal.trans(Bool,
-    RP.refuses.plan(RP.plan.read(M.Good{m}, name, ignore)),
-    RP.refuses.plan(RP.plan.read(Book.read(s), name, ignore)),
+    RP.refuses.plan(RP.plan.read(M.Good{m}, Asks.written(Some{s}), name, ignore)),
+    RP.refuses.plan(RP.plan.read(Book.read(s), Asks.written(Some{s}), name, ignore)),
     False{},
-    Equal.cong(M.Read, Bool, x => RP.refuses.plan(RP.plan.read(x, name, ignore)),
+    Equal.cong(M.Read, Bool, x => RP.refuses.plan(RP.plan.read(x, Asks.written(Some{s}), name, ignore)),
       M.Good{m}, Book.read(s), good),
     ok)
   +er = Eq.and.right(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name)),
     has_ok(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))),
-      m, name, ignore, ok2))
-  +p = Equal.trans(P.Wrote, P.Put{Rend.show(Rend.remove(m, name))},
+      Asks.written(Some{s}), m, name, ignore, ok2))
+  +p = Equal.trans(P.Wrote, P.Put{Asks.show(Asks.written(Some{s}), Rend.remove(m, name))},
     P.put.plan(RP.plan(RP.World{name, Some{s}, ignore}), "ez.toml"), P.Put{text},
     Equal.sym(P.Wrote, P.put.plan(RP.plan(RP.World{name, Some{s}, ignore}), "ez.toml"),
-      P.Put{Rend.show(Rend.remove(m, name))}, L2.remove_edits_ledger(name, s, ignore, m, good, ok)),
+      P.Put{Asks.show(Asks.written(Some{s}), Rend.remove(m, name))},
+          L2.remove_edits_ledger(name, s, ignore, m, good, ok)),
     put)
-  +t = Equal.cong(P.Wrote, String, w => wrote.text_remove(w), P.Put{Rend.show(Rend.remove(m, name))},
+  +t = Equal.cong(P.Wrote, String, w => wrote.text_remove(w),
+      P.Put{Asks.show(Asks.written(Some{s}), Rend.remove(m, name))},
     P.Put{text}, p)
-  %t : {Book.read(Book.alone(_)) == M.Good{Rend.remove(m, name)} : M.Read}
-  rb(Rend.remove(m, name), er)
+  %t : {Book.read(Book.Book{_, "", D4.pins.back(M.Good{Rend.remove(m, name)})}) == M.Good{Rend.remove(m, name)}
+    : M.Read}
+  Laws.asks_read_back_on_disk(Asks.written(Some{s}), Rend.remove(m, name), er, rb, on)
+
+# LAW: an upgrade that wrote ez.toml moved a pin, so the ledger it left can be
+# written, and its asks are what it wrote
+law up_reads_back:
+  for +nx: Up.Next
+  for +read: M.Read
+  for +was: List<&2, M.Dep>
+  for +mm: M.Manifest
+  for +text: String
+  for hl: V.leaves(nx, read)
+  for hw: {Up.next.moved(nx) == True{} : Bool} & {text == Asks.text.read(was, Up.next.model(nx)) : String}
+  for no: {String.is_empty(Up.next.stop(nx)) == True{} : Bool}
+  for +made: {Up.next.model(nx) == M.Good{mm} : M.Read}
+  for rb: D1.ReadsBack(Asks.ledger(was, mm))
+  for on: D3.GivenOnce()
+  {Book.read(Book.Book{text, "", D4.pins.back(M.Good{mm})}) == M.Good{mm} : M.Read}
+
+def up_reads_back(nx, read, was, mm, text, hl, hw, no, made, rb, on):
+  (at, _free) = hl
+  (moved, shown) = hw
+  +fit = Equal.trans(Bool, Rend.renderable(mm), V.fits(Up.next.model(nx)), True{},
+    Equal.cong(M.Read, Bool, r => V.fits(r), M.Good{mm}, Up.next.model(nx),
+      Equal.sym(M.Read, Up.next.model(nx), M.Good{mm}, made)),
+    V.moved_fits(Up.next.moved(nx), Up.next.stop(nx), Up.next.model(nx), read, at, moved, no))
+  %Equal.sym(String, text, Asks.show(was, mm),
+    Equal.trans(String, text, Asks.text.read(was, Up.next.model(nx)), Asks.show(was, mm), shown,
+      Equal.cong(M.Read, String, r => Asks.text.read(was, r), Up.next.model(nx), M.Good{mm}, made)))
+    : {Book.read(Book.Book{_, "", D4.pins.back(M.Good{mm})}) == M.Good{mm} : M.Read}
+  Laws.asks_read_back_on_disk(was, mm, fit, rb, on)
+
+def Laws.upgrade_reads_back(w, mm, text, ok, made, put, miss, rb, on):
+  match w:
+    case W.World{args, +ledger, +listing, +replies, +ups}:
+      match args:
+        case W.Args{up, +only, +here}:
+          match up:
+            case False{}:
+              Eq.bit.absurd(&2, {Book.read(Book.Book{text, "", D4.pins.back(M.Good{mm})}) == M.Good{mm} : M.Read},
+                V.plain_wrote(only, here, ledger, listing, replies, ups, text, put))
+            case True{}:
+              +nx = Up.next(only, W.parsed(ledger), ups)
+              +out = Asks.next(ledger, nx)
+              up_reads_back(nx, W.parsed(ledger), Asks.written(ledger), mm, text,
+                V.next_leaves(only, W.parsed(ledger), ups),
+                V.leaves_wrote(P.decide(W.inputs.of(out, listing, replies)), nx, ledger,
+                  P.cloned(W.replies.of(out, replies)), W.judged.of(out, replies), text,
+                  V.next_leaves(only, W.parsed(ledger), ups), put, miss),
+                M3.mv.stop_empty(out, listing, replies, ok), made, rb, on)

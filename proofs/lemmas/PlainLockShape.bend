@@ -10,10 +10,9 @@ import ../../laws/OpenAskResolved.bend as L1
 import ../../laws/defs/LockInputs.bend as D1
 import ../OpenAskResolved.bend as POpenAskResolved
 
-# a decision with everything an upgrade writes around the lock taken out, and
-# the ledger it reads as the one it leaves
+# a decision with everything an upgrade writes around the lock taken out
 def bare(+nx: Up.Next) -> Up.Next:
-  Up.Next{Up.next.read(nx), Up.next.read(nx), Up.next.stop(nx), Up.next.asks(nx), Up.next.trees(nx), [],
+  Up.Next{Up.next.model(nx), False{}, Up.next.stop(nx), Up.next.asks(nx), Up.next.trees(nx), [],
     Up.next.says(nx), [], [], [], []}
 
 # LAW: a ledger to lock has nothing around it

@@ -28,6 +28,7 @@ import ../lock/world.bend as W
 import ../lock/up.bend as Up
 import ../lock/lock.bend as L
 import ../ledger/manifest.bend as M
+import ../ledger/render.bend as Rend
 import ../ledger/upgrade.bend as U
 import ../pkg/pkg.bend as K
 import ../relock/relock.bend as R
@@ -116,12 +117,16 @@ def swaps(+aw: A.World) -> List<&2, U.Swap>:
   +new = dep(aw)
   Mvs.of(M.find(A.deps(aw), M.dep.name(new)), new)
 
+# the ledger the add leaves
+def left(+aw: A.World) -> M.Manifest:
+  Rend.add.keep(A.manifest.of(A.read(aw)), dep(aw))
+
 # the World a plain `ez lock` reads once the add has run: the ledger it
 # writes, the `.bend` files git lists with their import lines moved, and the
 # answers it was given, the add's first
 def lock.world(world: World) -> W.World:
   World{+a, listing, locks} = world
-  R.world(A.here(a), R.ledger(AP.command(a), A.ledger(a)), Mvs.listing(swaps(a), listing),
+  R.world(A.here(a), R.ledger(AP.command(a), left(a), A.ledger(a)), Mvs.listing(swaps(a), listing),
     List.append(&2, W.Reply, seeds(a), locks))
 
 # the plan of that lock
@@ -151,10 +156,10 @@ def held(ps: List<&2, L.Pack>, +hash: String) -> Bool:
     case h <> t:
       L.any.step(String.eq(L.pack.hash(h), hash), _u => held(t, hash))
 
-# the line that says the lock does not hold it
+# the line that says the lock does not list the files of the package
 def unlocked(+hash: String) -> String:
   "ez: no .bend file git lists imports " ++ hash ++ " yet, so ez.lock.toml does " ++
-    "not hold it. Import it, `git add` the file, and run `ez lock`."
+    "not list its files. Import it, `git add` the file, and run `ez lock`."
 
 # the note: the line when the lock does not hold the package, none when it does
 def notes.of(held: Bool, +hash: String) -> List<&2, P.Effect>:

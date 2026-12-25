@@ -53,7 +53,7 @@ type Src is Data:
 type Pack is Data:
   Pack{hash: String, src: Src, files: List<&2, K.Item>}
 
-# a package's origin, as ez.toml records it
+# a package's origin, as the ledger records it
 type Origin is Data:
   Origin{hash: String, src: Src}
 
@@ -378,7 +378,7 @@ def want(+hash: String) -> String:
 def nar.why.go(none: Bool, same: Bool, +want: String, +got: String, +url: String, +rev: String) -> String:
   match none:
     case True{}:
-      "ez: ez.toml records no narHash for " ++ url ++ " at " ++ rev ++
+      "ez: no narHash is recorded for " ++ url ++ " at " ++ rev ++
         ", so its tree cannot be checked; run `ez lock --upgrade` to pin it"
     case False{}:
       match same:
@@ -386,7 +386,7 @@ def nar.why.go(none: Bool, same: Bool, +want: String, +got: String, +url: String
           ""
         case False{}:
           "ez: " ++ url ++ " at " ++ rev ++ " has narHash " ++ got ++
-            ", and ez.toml records " ++ want
+            ", and the one recorded is " ++ want
 
 def nar.why(+want: String, +got: String, +url: String, +rev: String) -> String:
   nar.why.go(String.is_empty(want), String.eq(want, got), want, got, url, rev)

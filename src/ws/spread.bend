@@ -15,6 +15,7 @@ import ../ledger/upgrade.bend as U
 import ../pkg/path.bend as Path
 import ../lock/plan.bend as LP
 import ../lock/book.bend as Book
+import ../lock/asks.bend as Asks
 import ../add/moves.bend as Mvs
 import ./workspace.bend as W
 import ./joint.bend as J
@@ -101,7 +102,7 @@ def book.put(same: Bool, old: Book.Book, new: Book.Book) -> Book.Book:
       new
 
 # a ledger after the add: as it was when no entry of it moves, and otherwise
-# rendered with them moved
+# rendered with them moved, as what was asked for (lock/asks.bend)
 def book.read(
   rd: M.Read,
   +dir: String,
@@ -114,7 +115,8 @@ def book.read(
       book
     case M.Good{+mm}:
       +next = repin.ledger(dir, mm, dep)
-      book.put(String.eq(Rend.show(next), Rend.show(mm)), book, Book.alone(render(next)))
+      book.put(String.eq(Rend.show(next), Rend.show(mm)), book,
+        Asks.book(render(Asks.ledger(Asks.written(Some{book}), next)), next))
 
 # a member's ledger after the add
 def member.book(+dir: String, +book: Book.Book, +dep: M.Dep) -> Book.Book:

@@ -160,7 +160,7 @@ def relocked(ledger: Maybe<&2, Book.Book>, led: M.Read) -> Maybe<&2, Book.Book>:
 # the ledger a lock leaves for the next command: ez.toml as its edits leave
 # it, beside the lock it wrote
 def ledger.after(+nx: Up.Next, ledger: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
-  relocked(ledger.left(Up.next.edits(nx), ledger), Up.next.read(nx))
+  relocked(ledger.left(Up.next.edits(nx), ledger), Up.next.model(nx))
 
 # and at `.gitignore`: the first edit there, or the text the upgrade read
 def ig.pick(hit: Bool, text: String, rest: String) -> String:

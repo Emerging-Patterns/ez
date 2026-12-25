@@ -156,7 +156,7 @@ def hits_arm(d, nx, cs, js, at, text, pre, post, ig, okn, efs, mp, mq, bend, non
 def Laws.upgrade_writes_only_hits(w, at, text, pre, post, fs, mp, mq, bend, none):
   match w:
     case W.World{+args, +ledger, +listing, +replies, +ups}:
-      hits_arm(P.decide(W.Inputs{Up.next.read(W.next(args, ledger, ups)),
+      hits_arm(P.decide(W.Inputs{Up.next.model(W.next(args, ledger, ups)),
           Up.next.stop(W.next(args, ledger, ups)),
           W.listing.of(W.next(args, ledger, ups), listing),
           W.judged.of(W.next(args, ledger, ups), replies)}),

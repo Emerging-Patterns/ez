@@ -14,23 +14,25 @@
 # manifest hashes to that name, no path leaves it, each file hashes to its
 # sum, and the files hash to the name (laws/LaidTreeNamedByManifest.bend).
 #
-# With the package in hand, the entry is the one given, which the package
-# must hold, else its `main.bend`, else its first top-level `.bend` file in
+# With the package in hand, the entry is the one given, which the package must
+# hold, else its `main.bend`, else its first top-level `.bend` file in
 # manifest order, else none. The key is `Named.hub.key`'s: `--rename`, else
-# the key the ledger gives this name part, else the name part itself. The
-# plan of an add that succeeds, in order: the tree laid under `$BEND_LIB`;
-# the name's file, `$BEND_LIB/names/<name>@<version>`, so bend reads the name
-# without asking the hub; ez.toml written with `[deps.<key>]` holding `hub`
-# and `hash`; `.gitignore` when the allowlist changes; and the lines a person
-# is told, the hash the name names and, when there is an entry, the import
-# line. A refusal has no effect at all. `ez add` writes no lock, for a name
-# as for a git package: the next `ez lock` reads the name from ez.toml and
-# asks the hub nothing (laws/ResolvedNotAsked.bend).
+# the key the ledger gives this name part, else the name part itself. The plan
+# of an add that succeeds, in order: the tree laid under `$BEND_LIB`; the
+# name's file, `$BEND_LIB/names/<name>@<version>`, so bend reads the name
+# without asking the hub; ez.toml written with `[deps.<key>]` holding `hub`,
+# every section as what was asked for (lock/asks.bend); `.gitignore` when the
+# allowlist changes; and the lines a person is told, the hash the name names
+# and, when there is an entry, the import line. A refusal has no effect at
+# all. `ez add` writes no lock, for a name as for a git package: the next `ez
+# lock` reads the name from ez.toml and asks the hub nothing
+# (laws/ResolvedNotAsked.bend).
 import Base
 import ./world.bend as A
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
 import ../lock/lock.bend as L
+import ../lock/asks.bend as Asks
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../ledger/ignore.bend as I
@@ -262,7 +264,7 @@ def effects.of(
   P.Lay{place.of(M.source.vendor(M.source.dep(old))), hash,
     List.append(&2, W.Source, ls, [W.Source{"manifest", W.manifest(ls)}])} <>
     (P.Name{nv(world), hash} <>
-      (P.Write{A.toml(), Rend.show(Rend.add.keep(manifest, dep))} <>
+      (P.Write{A.toml(), Asks.show(Asks.written(A.ledger(world)), Rend.add.keep(manifest, dep))} <>
         ignore.put(String.eq(next, A.ignore(world)), next,
           says(hash, M.dep.entry(dep), world))))
 

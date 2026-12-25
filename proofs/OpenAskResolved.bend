@@ -704,7 +704,7 @@ def shut_reads(book, shut):
 # a decision that goes on is made from a ledger with nothing open, which is
 # this one
 def Goes(+nx: Up.Next, +led: M.Read) -> Data:
-  +Sigma<{Up.next.read(nx) == led : M.Read}, _ => {Open.closed(led) == True{} : Bool}>
+  +Sigma<{Up.next.model(nx) == led : M.Read}, _ => {Open.closed(led) == True{} : Bool}>
 
 # LAW: so at this step
 law ready_goes:
@@ -814,7 +814,7 @@ def open_goes(book, rs, open, go):
         Open.next(book, rs), Equal.sym(Up.Next, Open.next(book, rs), Open.resolve(asks, book, rs), same)), go))
 
 # the ledger it is made from
-def goes.made(+nx: Up.Next, +led: M.Read, goes: Goes(nx, led)) -> {Up.next.read(nx) == led : M.Read}:
+def goes.made(+nx: Up.Next, +led: M.Read, goes: Goes(nx, led)) -> {Up.next.model(nx) == led : M.Read}:
   (made, _none) = goes
   made
 
@@ -828,11 +828,11 @@ law shut_goes:
   for +book: Book.Book
   for +rs: List<&2, Up.Reply>
   for +shut: {Open.closed(Book.asked(book)) == True{} : Bool}
-  {Up.next.read(Open.next(book, rs)) == Book.asked(book) : M.Read}
+  {Up.next.model(Open.next(book, rs)) == Book.asked(book) : M.Read}
 
 def shut_goes(book, rs, shut):
-  Equal.trans(M.Read, Up.next.read(Open.next(book, rs)), Book.read(book), Book.asked(book),
-    Equal.cong(Up.Next, M.Read, nx => Up.next.read(nx), Open.next(book, rs), Up.plain(Book.read(book)),
+  Equal.trans(M.Read, Up.next.model(Open.next(book, rs)), Book.read(book), Book.asked(book),
+    Equal.cong(Up.Next, M.Read, nx => Up.next.model(nx), Open.next(book, rs), Up.plain(Book.read(book)),
       Laws.closed_reads_as_is(book, rs, shut)), shut_reads(book, shut))
 
 # LAW: so either way nothing is open
@@ -842,19 +842,20 @@ law none_open:
   for +rs: List<&2, Up.Reply>
   for +es: {Open.closed(Book.asked(book)) == shut : Bool}
   for +go: {String.is_empty(Up.next.stop(Open.next(book, rs))) == True{} : Bool}
-  {Open.closed(Up.next.read(Open.next(book, rs))) == True{} : Bool}
+  {Open.closed(Up.next.model(Open.next(book, rs))) == True{} : Bool}
 
 def none_open(shut, book, rs, es, go):
   match shut:
     case True{}:
-      Equal.trans(Bool, Open.closed(Up.next.read(Open.next(book, rs))), Open.closed(Book.asked(book)), True{},
-        Equal.cong(M.Read, Bool, r => Open.closed(r), Up.next.read(Open.next(book, rs)), Book.asked(book),
+      Equal.trans(Bool, Open.closed(Up.next.model(Open.next(book, rs))), Open.closed(Book.asked(book)), True{},
+        Equal.cong(M.Read, Bool, r => Open.closed(r), Up.next.model(Open.next(book, rs)), Book.asked(book),
           shut_goes(book, rs, es)), es)
     case False{}:
       +made = goes.made(Open.next(book, rs), Book.asked(full(book, rs)), open_goes(book, rs, es, go))
       +none = goes.none(Open.next(book, rs), Book.asked(full(book, rs)), open_goes(book, rs, es, go))
-      Equal.trans(Bool, Open.closed(Up.next.read(Open.next(book, rs))), Open.closed(Book.asked(full(book, rs))), True{},
-        Equal.cong(M.Read, Bool, r => Open.closed(r), Up.next.read(Open.next(book, rs)), Book.asked(full(book, rs)),
+      Equal.trans(Bool, Open.closed(Up.next.model(Open.next(book, rs))), Open.closed(Book.asked(full(book, rs))),
+          True{},
+        Equal.cong(M.Read, Bool, r => Open.closed(r), Up.next.model(Open.next(book, rs)), Book.asked(full(book, rs)),
           made), none)
 
 def Laws.resolved_leaves_none_open(book, rs, go):
@@ -1545,9 +1546,9 @@ def full_stays(book, rs, name, once, whole):
       refilled_stays(dir, M.parse(text), rds, rts, rs, name, once, whole)
 
 def Laws.resolved_dep_reads(book, rs, name, rec, says, trees, open, go, got):
-  Equal.trans(M.Dep, M.dep(Up.next.read(Open.next(book, rs)), name), M.dep(Book.asked(full(book, rs)), name),
+  Equal.trans(M.Dep, M.dep(Up.next.model(Open.next(book, rs)), name), M.dep(Book.asked(full(book, rs)), name),
     Book.dep.join(M.dep(Book.asked(book), name), rec),
-    Equal.cong(M.Read, M.Dep, r => M.dep(r, name), Up.next.read(Open.next(book, rs)), Book.asked(full(book, rs)),
+    Equal.cong(M.Read, M.Dep, r => M.dep(r, name), Up.next.model(Open.next(book, rs)), Book.asked(full(book, rs)),
       goes.made(Open.next(book, rs), Book.asked(full(book, rs)), open_goes(book, rs, open, go))),
     full_got(book, rs, name, rec, says, trees, got))
 
@@ -1561,17 +1562,17 @@ law stays_either:
   for +once: {D1.once(M.parse(Book.text(book))) == True{} : Bool}
   for +go: {String.is_empty(Up.next.stop(Open.next(book, rs))) == True{} : Bool}
   for +whole: {Book.dep.whole(M.dep(Book.asked(book), name)) == True{} : Bool}
-  {M.dep(Up.next.read(Open.next(book, rs)), name) == M.dep(Book.asked(book), name) : M.Dep}
+  {M.dep(Up.next.model(Open.next(book, rs)), name) == M.dep(Book.asked(book), name) : M.Dep}
 
 def stays_either(shut, book, rs, name, es, once, go, whole):
   match shut:
     case True{}:
-      Equal.cong(M.Read, M.Dep, r => M.dep(r, name), Up.next.read(Open.next(book, rs)), Book.asked(book),
+      Equal.cong(M.Read, M.Dep, r => M.dep(r, name), Up.next.model(Open.next(book, rs)), Book.asked(book),
         shut_goes(book, rs, es))
     case False{}:
-      Equal.trans(M.Dep, M.dep(Up.next.read(Open.next(book, rs)), name), M.dep(Book.asked(full(book, rs)), name),
+      Equal.trans(M.Dep, M.dep(Up.next.model(Open.next(book, rs)), name), M.dep(Book.asked(full(book, rs)), name),
         M.dep(Book.asked(book), name),
-        Equal.cong(M.Read, M.Dep, r => M.dep(r, name), Up.next.read(Open.next(book, rs)), Book.asked(full(book, rs)),
+        Equal.cong(M.Read, M.Dep, r => M.dep(r, name), Up.next.model(Open.next(book, rs)), Book.asked(full(book, rs)),
           goes.made(Open.next(book, rs), Book.asked(full(book, rs)), open_goes(book, rs, es, go))),
         full_stays(book, rs, name, once, whole))
 
@@ -2150,10 +2151,10 @@ def tfull_stays(book, rs, name, once, shut):
       trefilled_stays(dir, M.parse(text), rds, rts, rs, name, once, shut)
 
 def Laws.resolved_tool_reads(book, rs, name, pin, says, open, go, got):
-  Equal.trans(M.Cli, M.tool.find(M.tools_of(Up.next.read(Open.next(book, rs))), name),
+  Equal.trans(M.Cli, M.tool.find(M.tools_of(Up.next.model(Open.next(book, rs))), name),
     M.tool.find(M.tools_of(Book.asked(full(book, rs))), name),
     Laws.tool.with(M.tool.find(M.tools_of(Book.asked(book)), name), pin),
-    Equal.cong(M.Read, M.Cli, r => M.tool.find(M.tools_of(r), name), Up.next.read(Open.next(book, rs)),
+    Equal.cong(M.Read, M.Cli, r => M.tool.find(M.tools_of(r), name), Up.next.model(Open.next(book, rs)),
       Book.asked(full(book, rs)),
           goes.made(Open.next(book, rs), Book.asked(full(book, rs)), open_goes(book, rs, open, go))),
     tfull_got(book, rs, name, pin, says, got))
@@ -2168,18 +2169,18 @@ law tstays_either:
   for +once: {D1.once(M.parse(Book.text(book))) == True{} : Bool}
   for +go: {String.is_empty(Up.next.stop(Open.next(book, rs))) == True{} : Bool}
   for +kept: {Open.tool.open(M.tool.source(M.tool.find(M.tools_of(Book.asked(book)), name))) == False{} : Bool}
-  {M.tool.find(M.tools_of(Up.next.read(Open.next(book, rs))), name) == M.tool.find(M.tools_of(Book.asked(book)), name)
+  {M.tool.find(M.tools_of(Up.next.model(Open.next(book, rs))), name) == M.tool.find(M.tools_of(Book.asked(book)), name)
     : M.Cli}
 
 def tstays_either(shut, book, rs, name, es, once, go, kept):
   match shut:
     case True{}:
-      Equal.cong(M.Read, M.Cli, r => M.tool.find(M.tools_of(r), name), Up.next.read(Open.next(book, rs)),
+      Equal.cong(M.Read, M.Cli, r => M.tool.find(M.tools_of(r), name), Up.next.model(Open.next(book, rs)),
         Book.asked(book), shut_goes(book, rs, es))
     case False{}:
-      Equal.trans(M.Cli, M.tool.find(M.tools_of(Up.next.read(Open.next(book, rs))), name),
+      Equal.trans(M.Cli, M.tool.find(M.tools_of(Up.next.model(Open.next(book, rs))), name),
         M.tool.find(M.tools_of(Book.asked(full(book, rs))), name), M.tool.find(M.tools_of(Book.asked(book)), name),
-        Equal.cong(M.Read, M.Cli, r => M.tool.find(M.tools_of(r), name), Up.next.read(Open.next(book, rs)),
+        Equal.cong(M.Read, M.Cli, r => M.tool.find(M.tools_of(r), name), Up.next.model(Open.next(book, rs)),
           Book.asked(full(book, rs)),
           goes.made(Open.next(book, rs), Book.asked(full(book, rs)), open_goes(book, rs, es, go))),
         tfull_stays(book, rs, name, once, kept))

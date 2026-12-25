@@ -26,6 +26,11 @@ def vendor.word(vend: Bool) -> String:
     case False{}:
       ""
 
+# a git source's root, and nothing for the top of the checkout, which is what
+# a section that names no root means
+def root.word(+root: String) -> String:
+  Bool.pick(String, String.eq(root, "."), "", root)
+
 # the keys a source contributes
 def source(src: M.Source) -> String:
   match src:
@@ -33,7 +38,7 @@ def source(src: M.Source) -> String:
       line("hub", named)
     case M.Git{url, rev, tag, root, nar, vend}:
       line("git", url) ++ line("rev", rev) ++ line("tag", tag) ++
-      line("root", root) ++ line("narHash", nar) ++ line.bare("vendor", vendor.word(vend))
+      line("root", root.word(root)) ++ line("narHash", nar) ++ line.bare("vendor", vendor.word(vend))
     case M.Member{path, named}:
       line.bare("workspace", "true") ++ line("path", path) ++ line("hub", named)
 

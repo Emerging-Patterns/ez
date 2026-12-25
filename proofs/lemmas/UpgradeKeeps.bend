@@ -4,8 +4,8 @@ import ../../src/check/eq.bend as Eq
 import ../../src/check/str.bend as Str
 import ../../src/relock/relock.bend as R
 import ../../src/lock/plan.bend as P
+import ../../src/lock/asks.bend as Asks
 import ../../src/ledger/manifest.bend as M
-import ../../src/ledger/render.bend as Rend
 import ../../src/ledger/ignore.bend as I
 import ../../src/ledger/upgrade.bend as U
 import ../../src/lock/up.bend as Up
@@ -751,11 +751,25 @@ def kp.ven(
     ({P.put.in(P.edits.of(edits, R), "ez.toml") == P.Kept{} : P.Wrote} ->
       {vends == I.vended(D1.ledger.deps(old)) : List<&2, String>})
 
+# what its files say with ez.toml put among them, `was` the sections a person
+# wrote
+def kp.asks(
+  +moved: Bool,
+  +model: M.Read,
+  +edits: List<&2, Up.Edit>,
+  +vends: List<&2, String>,
+  +old: M.Read,
+  +ig: String,
+  +R: List<&2, P.Effect>,
+  +was: List<&2, M.Dep>
+) -> Type:
+  kp.ven(Asks.edit.toml(moved, _u => Asks.text.read(was, model), edits), vends, old, ig, R)
+
 # what a decision keeps, over its parts
 def kp.parts(
+  +moved: Bool,
   +model: M.Read,
   +stop: String,
-  +read: M.Read,
   +edits: List<&2, Up.Edit>,
   +vends: List<&2, String>,
   +old: M.Read,
@@ -766,13 +780,13 @@ def kp.parts(
       : List<&2, String>} &
     {L2.tool.urls(L2.ledger.tools(model)) == L2.tool.urls(L2.ledger.tools(old))
       : List<&2, String>}) &
-    ({String.is_empty(stop) == True{} : Bool} -> {D1.ledger.good(read) == True{} : Bool} ->
-      kp.ven(edits, vends, old, ig, R))
+    (@was:List<&2, M.Dep> -> {String.is_empty(stop) == True{} : Bool} -> {D1.ledger.good(model) == True{} : Bool} ->
+      kp.asks(moved, model, edits, vends, old, ig, R, was))
 
 # what a decision keeps of the ledger `old` it was made from
 def kp.next(+nx: Up.Next, +old: M.Read, +ig: String, +R: List<&2, P.Effect>) -> Type:
-  kp.parts(Up.next.model(nx), Up.next.stop(nx), Up.next.read(nx), Up.next.edits(nx),
-    Up.next.vends(nx), old, ig, R)
+  kp.parts(Up.next.moved(nx), Up.next.model(nx), Up.next.stop(nx), Up.next.edits(nx), Up.next.vends(nx), old, ig,
+    R)
 
 # what the walks leave, when neither refused nor waited: the sources, and
 # the dependencies themselves when none moved
@@ -805,7 +819,7 @@ law kp_stop:
     M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}, ig, R)
 
 def kp_stop(pn, pe, pb, hb, hbpa, hbpv, ods, ots, why, _asks, ig, R):
-  (({==}, {==}), es => _eg => Eq.bit.absurd(&1,
+  (({==}, {==}), _was => es => _eg => Eq.bit.absurd(&1,
     kp.ven([], [], M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}, ig, R),
     Equal.trans(Bool, False{}, String.is_empty(Up.halt.why(why)), True{},
       Equal.sym(Bool, String.is_empty(Up.halt.why(why)), False{}, M2.mv.halt_ne(why)), es)))
@@ -892,13 +906,10 @@ law kp_done.arm:
   for +eb: {String.eq(I.sync(ds, ig), ig) == b : Bool}
   for emv: {Bool.or(dm, tm) == moved : Bool}
   for hf: kp.facts(ds, ts, dm, ods, ots)
-  kp.parts(Up.model.next(moved, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts},
+  kp.parts(moved, Up.model.next(moved, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts},
       M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}), Up.fit.why(moved, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds,
         ts}),
-    Up.read.next(moved, Rend.show(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}),
-      M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}),
-    Up.edit.toml(moved, Rend.show(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}),
-      Up.edit.if(b, ".gitignore", I.sync(ds, ig), [])),
+    Up.edit.if(b, ".gitignore", I.sync(ds, ig), []),
     I.vended(ds), M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}, ig, R)
 
 def kp_done.arm(
@@ -925,33 +936,33 @@ def kp_done.arm(
   match moved:
     case True{}:
       (hu, _hm) = hf
-      (hu, _es => _eg => (k => ev => kp_gi(b, ds, ig, R, eb,
+      (hu, +was => _es => _eg => (k => ev => kp_gi(b, ds, ig, R, eb,
           Equal.trans(P.Wrote,
             P.put.in(P.edits.of(Up.edit.if(b, ".gitignore", I.sync(ds, ig), []), R), ".gitignore"),
-            P.put.one(P.Write{"ez.toml", Rend.show(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts})},
+            P.put.one(P.Write{"ez.toml", Asks.show(was, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts})},
               ".gitignore",
               P.put.in(P.edits.of(Up.edit.if(b, ".gitignore", I.sync(ds, ig), []), R),
                 ".gitignore")),
             P.Kept{},
             Equal.sym(P.Wrote,
-              P.put.one(P.Write{"ez.toml", Rend.show(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts})},
+              P.put.one(P.Write{"ez.toml", Asks.show(was, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts})},
                 ".gitignore",
                 P.put.in(P.edits.of(Up.edit.if(b, ".gitignore", I.sync(ds, ig), []), R),
                   ".gitignore")),
               P.put.in(P.edits.of(Up.edit.if(b, ".gitignore", I.sync(ds, ig), []), R),
                 ".gitignore"),
-              M1.put_one_other("ez.toml", Rend.show(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}),
+              M1.put_one_other("ez.toml", Asks.show(was, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}),
                 ".gitignore",
                 P.put.in(P.edits.of(Up.edit.if(b, ".gitignore", I.sync(ds, ig), []), R),
                   ".gitignore"), {==})),
             k), ev),
         k => Empty.absurd({I.vended(ds) == I.vended(ods) : List<&2, String>},
-          put_self_kept("ez.toml", Rend.show(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}),
+          put_self_kept("ez.toml", Asks.show(was, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts}),
             P.put.in(P.edits.of(Up.edit.if(b, ".gitignore", I.sync(ds, ig), []), R), "ez.toml"),
             k))))
     case False{}:
       (_hu, hm) = hf
-      (({==}, {==}), _es => _eg => (k => ev => kp_gi(b, ds, ig, R, eb, k, ev),
+      (({==}, {==}), _was => _es => _eg => (k => ev => kp_gi(b, ds, ig, R, eb, k, ev),
         _k => kp_vend(dm, tm, ds, ods, emv, hm)))
 
 law kp_done:
@@ -1280,7 +1291,7 @@ law kp_next:
 def kp_next(only, r, rs, R):
   match r:
     case M.Bad{+why}:
-      (({==}, {==}), _es => eg => Eq.bit.absurd(&1,
+      (({==}, {==}), _was => _es => eg => Eq.bit.absurd(&1,
         kp.ven([], [], M.Bad{why}, D2.ignore.said(Up.text.said(rs, Up.Ignore{})), R), eg))
     case M.Good{m}:
       match m:

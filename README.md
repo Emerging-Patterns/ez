@@ -150,26 +150,23 @@ ez doctor                        report on the toolchain and the project
 
 `ez help` prints that list, and `ez help test` the flags of one command.
 
-The ledger, `ez.toml`, lists each direct dependency and tool pinned to one
-exact source and hash. Reading it never picks a version: only `ez add`,
-`ez remove` and `ez lock --upgrade` change a pin, and Bend imports what the
-pin names.
+The ledger, `ez.toml`, says what the project asks for: each direct dependency
+and tool, by its version or its tag. `ez.lock.toml` holds what each resolved
+to, down to its hash and commit. Commit both. Only `ez add` and
+`ez lock --upgrade` move a pin, and Bend imports what the pin names.
 
-A ledger, with a dependency vendored from a repo that never published:
+A ledger with a hub package and one from a repo that never published:
 
 ```toml
 [package]
 name = "myapp"
 entry = "src/main.bend"
 [deps]
+[deps.snap]
+hub = "snap@1.6.0.0"
 [deps.wire]
-hash = "0x7e63a5b990a375c304ed462c071214a6"
 git = "https://github.com/owner/repo"
-rev = "16773c0aa9914b5f04d062469d50100111eb9c9c"
 tag = "v1.0"
-root = "."
-narHash = "sha256-..."
-entry = "src/lib.bend"
 ```
 
 In a flake, build the program the ledger names, with `BEND_LIB` made from
