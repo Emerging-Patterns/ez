@@ -114,8 +114,14 @@ Every section has:
 
 | Key | Meaning |
 | :--- | :--- |
-| `hash` | the package's `0x` hash. Required, except for a workspace member |
+| `hash` | the package's `0x` hash. A workspace member has none |
 | `entry` | the file inside the package the hash was computed from |
+
+`hash`, `entry`, and a git section's `rev` (beside a `tag`), `root` and
+`narHash` may be left out when ez.lock.toml's `[deps.<name>]` holds them for
+the same ask: the same `hub` name, or the same `git` and `tag`, and whatever
+else the section does give. A reader of a section with no `hash` takes it from
+there. ez writes all of them today.
 
 The other keys say where the bytes come from. There are three kinds of
 source.

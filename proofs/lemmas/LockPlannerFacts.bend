@@ -16,6 +16,7 @@ import ../../src/git/git.bend as Git
 import ../../src/lock/lock.bend as L
 import ../../src/lock/world.bend as W
 import ../../src/lock/up.bend as Up
+import ../../src/lock/book.bend as Book
 import ../../src/add/world.bend as A
 import ../../src/add/plan.bend as AP
 import ../../src/add/hub.bend as H
@@ -4951,7 +4952,7 @@ def core.lhs(+nx: Up.Next, +only: String, +g: String, +rs: List<&2, Up.Reply>) -
   (view(Up.next(only, Up.next.model(nx), re(g, rs))), Up.next.read(nx))
 
 # what they are: the target, and the ledger the first one wrote, read
-def core.rhs(+nx: Up.Next, +g: String, ledger: Maybe<&2, String>) -> Up.Next & M.Read:
+def core.rhs(+nx: Up.Next, +g: String, ledger: Maybe<&2, Book.Book>) -> Up.Next & M.Read:
   (M1.target(Up.next.model(nx), g), W.parsed(D2.ledger.left(Up.next.edits(nx), ledger)))
 
 # LAW: a pair of equals
@@ -4973,8 +4974,8 @@ def pair_eq(a1, a2, b1, b2, e1, e2):
 law li:
   for b: Bool
   for +allow: String
-  for +ledger: Maybe<&2, String>
-  {D2.ledger.left(Up.edit.if(b, ".gitignore", allow, []), ledger) == ledger : Maybe<&2, String>}
+  for +ledger: Maybe<&2, Book.Book>
+  {D2.ledger.left(Up.edit.if(b, ".gitignore", allow, []), ledger) == ledger : Maybe<&2, Book.Book>}
 
 def li(b, _allow, _ledger):
   match b:
@@ -5082,7 +5083,7 @@ law c.done:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5150,8 +5151,8 @@ def c.done(
 ):
   match dm:
     case True{}:
-      Equal.cong(Up.Next, Up.Next & M.Read, x => (x, M.parse(Rend.show(M.Manifest{name, entry, bin, hub, hubpa, hubpv,
-        dds, tts}))),
+      Equal.cong(Up.Next, Up.Next & M.Read, x => (x, Book.read(Book.alone(Rend.show(M.Manifest{name, entry, bin,
+        hub, hubpa, hubpv, dds, tts})))),
         view(Up.next(only, M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, re(g, rs))),
           M1.target(M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, g),
         c.second(g, rs, only, name, entry, bin, hub, hubpa, hubpv, dds, tts, hw, tw, c.kn(only, ds, ts, dds, tts, ek,
@@ -5159,9 +5160,8 @@ def c.done(
     case False{}:
       match tm:
         case True{}:
-          Equal.cong(Up.Next, Up.Next & M.Read, x => (x, M.parse(Rend.show(M.Manifest{name, entry, bin, hub, hubpa,
-            hubpv, dds,
-            tts}))),
+          Equal.cong(Up.Next, Up.Next & M.Read, x => (x, Book.read(Book.alone(Rend.show(M.Manifest{name, entry,
+            bin, hub, hubpa, hubpv, dds, tts})))),
             view(Up.next(only, M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, re(g, rs))),
               M1.target(M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, g),
             c.second(g, rs, only, name, entry, bin, hub, hubpa, hubpv, dds, tts, hw, tw,
@@ -5182,7 +5182,7 @@ def c.done(
                 W.parsed(D2.ledger.left(Up.edit.if(String.eq(I.sync(dds, ig), ig), ".gitignore",
                   I.sync(dds, ig), []), ledger)),
                 W.parsed(ledger), M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}},
-                Equal.cong(Maybe<&2, String>, M.Read, x => W.parsed(x),
+                Equal.cong(Maybe<&2, Book.Book>, M.Read, x => W.parsed(x),
                   D2.ledger.left(Up.edit.if(String.eq(I.sync(dds, ig), ig), ".gitignore", I.sync(dds, ig), []),
                     ledger), ledger, li(String.eq(I.sync(dds, ig), ig), I.sync(dds, ig), ledger)),
                 eq)))
@@ -5195,7 +5195,7 @@ law c.srcs:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5294,7 +5294,7 @@ law c.ignore:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5391,7 +5391,7 @@ law c.pins:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5481,7 +5481,7 @@ law c.known:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +name: String
   for +entry: String
   for +bin: String
@@ -5521,7 +5521,7 @@ law core:
   for +only: String
   for +rs: List<&2, Up.Reply>
   for +g: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for eq: {W.parsed(ledger) == r : M.Read}
   for se: {String.is_empty(Up.next.stop(Up.next(only, r, rs))) == True{} : Bool}
   {core.lhs(Up.next(only, r, rs), only, g, rs) == core.rhs(Up.next(only, r, rs), g, ledger)

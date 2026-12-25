@@ -13,6 +13,7 @@ import ./proofs/AddMovesImports.bend as PAddMovesImports
 import ./proofs/AddNotesUnlockedPackage.bend as PAddNotesUnlockedPackage
 import ./proofs/AddPinsChosenRef.bend as PAddPinsChosenRef
 import ./proofs/AddRemoveRelock.bend as PAddRemoveRelock
+import ./proofs/AskReadsWithItsPin.bend as PAskReadsWithItsPin
 import ./proofs/BenchScanAnswersMode.bend as PBenchScanAnswersMode
 import ./proofs/BodyLineEndsHeader.bend as PBodyLineEndsHeader
 import ./proofs/BuildMakesBin.bend as PBuildMakesBin
@@ -99,6 +100,7 @@ import ./proofs/LockIdempotent.bend as PLockIdempotent
 import ./proofs/LockIgnoresWalkOrder.bend as PLockIgnoresWalkOrder
 import ./proofs/LockLaysItsNames.bend as PLockLaysItsNames
 import ./proofs/LockNamesHub.bend as PLockNamesHub
+import ./proofs/LockPinsReadBack.bend as PLockPinsReadBack
 import ./proofs/LockRecordsItsPins.bend as PLockRecordsItsPins
 import ./proofs/LockReproducible.bend as PLockReproducible
 import ./proofs/LookupFindsFirstDependency.bend as PLookupFindsFirstDependency
@@ -122,8 +124,10 @@ import ./proofs/NoLicenseDirPasses.bend as PNoLicenseDirPasses
 import ./proofs/NoReadmeAsBefore.bend as PNoReadmeAsBefore
 import ./proofs/NonTrailerLineSkipped.bend as PNonTrailerLineSkipped
 import ./proofs/NormDropsLeadingDot.bend as PNormDropsLeadingDot
+import ./proofs/NormIsIdempotent.bend as PNormIsIdempotent
 import ./proofs/NormKeepsAbsolute.bend as PNormKeepsAbsolute
 import ./proofs/NormKeepsRootFlag.bend as PNormKeepsRootFlag
+import ./proofs/OldLedgerReadsAlone.bend as POldLedgerReadsAlone
 import ./proofs/OldNameKeepsOtherFiles.bend as POldNameKeepsOtherFiles
 import ./proofs/OldNameLeavesLicenseOut.bend as POldNameLeavesLicenseOut
 import ./proofs/OldNameLeavesReadmeOut.bend as POldNameLeavesReadmeOut
@@ -179,6 +183,7 @@ import ./proofs/RevlessToolPinRefused.bend as PRevlessToolPinRefused
 import ./proofs/RewriteGoesLineByLine.bend as PRewriteGoesLineByLine
 import ./proofs/RewriteKeepsOtherLines.bend as PRewriteKeepsOtherLines
 import ./proofs/RootAtEntryDepth.bend as PRootAtEntryDepth
+import ./proofs/RootLockAnswersMembers.bend as PRootLockAnswersMembers
 import ./proofs/RootOneAboveEntry.bend as PRootOneAboveEntry
 import ./proofs/RunDeadlineIsAbsolute.bend as PRunDeadlineIsAbsolute
 import ./proofs/RunOutputFiltered.bend as PRunOutputFiltered

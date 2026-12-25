@@ -1,12 +1,16 @@
 # proofs of laws/MissingHashReportedFirst.bend
 import Base
 import ../src/ledger/manifest.bend as M
+import ../src/lock/book.bend as Book
 import ../laws/MissingHashReportedFirst.bend as Laws
 
-def Laws.missing_finds_first(n, ps, ss, e0, e1, e2):
-  %e0 : {M.missing.at(Bool.and(_, Bool.and(Bool.not(M.flag(M.value(ps, "workspace"))),
-    String.is_empty(M.value(ps, "hash")))), n, M.missing(ss)) == n : String}
-  %e2 : {M.missing.at(Bool.and(True{}, Bool.and(Bool.not(_), String.is_empty(M.value(ps, "hash")))), n,
-    M.missing(ss)) == n : String}
-  %e1 : {M.missing.at(Bool.and(True{}, Bool.and(True{}, _)), n, M.missing(ss)) == n : String}
+def Laws.missing_finds_first(name, _entry, src, tl, nm):
+  %Equal.sym(Bool, Book.is.member(src), False{}, nm)
+    : {Book.open.pick(Bool.or(_, False{}), name, Book.open(tl)) == "deps." ++ name : String}
+  {==}
+
+def Laws.open_refused(name, entry, bin, hub, pubas, pubver, ds, ts, gap):
+  %Equal.sym(Bool, String.is_empty(Book.open(ds)), False{}, gap)
+    : {Book.settle.go(_, Book.open(ds), M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts})
+      == M.Bad{Book.open(ds) ++ " has no hash, and ez.lock.toml holds none for what it asks"} : M.Read}
   {==}

@@ -15,6 +15,7 @@ import ../../src/doctor/world.bend as DW
 import ../../src/doctor/plan.bend as DP
 import ../../src/lock/world.bend as W
 import ../../src/lock/up.bend as Up
+import ../../src/lock/book.bend as Book
 import ../../src/add/world.bend as A
 import ../../src/add/plan.bend as AP
 import ../../src/ez/named.bend as Named
@@ -919,10 +920,10 @@ def L6.remove_edits_ledger(name, s, ignore, m, good, ok):
   edits_has(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))), m, name, ignore,
     Equal.trans(Bool,
       RP.refuses.plan(RP.plan.read(M.Good{m}, name, ignore)),
-      RP.refuses.plan(RP.plan.read(M.parse(s), name, ignore)),
+      RP.refuses.plan(RP.plan.read(Book.read(s), name, ignore)),
       False{},
       Equal.cong(M.Read, Bool, x => RP.refuses.plan(RP.plan.read(x, name, ignore)),
-        M.Good{m}, M.parse(s), good),
+        M.Good{m}, Book.read(s), good),
       ok))
 
 # what is left of a join once its hub is taken off

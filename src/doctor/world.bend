@@ -1,8 +1,8 @@
 # doctor/world: what `ez doctor` reads. The C compiler `$CC` names ("" when
 # it is unset) and `$BEND_LIB` ("" when it is unset), which the planner
 # (doctor/plan.bend) turns into the compiler and the library it reports on;
-# the ledger's text and the lock's text, None when there is no file; and the
-# answers to the questions the planner asked. There is no field for the
+# ez.toml beside its lock (lock/book.bend) and the lock's text, None when
+# there is no file; and the answers to the questions the planner asked. There is no field for the
 # clock or the rest of the environment, because the planner reads neither.
 #
 # A question is a program asked for its version, the names of the packages
@@ -17,6 +17,7 @@
 # `$BEND_LIB/names/<nv>`, as it is.
 import Base
 import ../lock/world.bend as W
+import ../lock/book.bend as Book
 import ../ledger/manifest.bend as M
 
 # a question the planner asks
@@ -43,7 +44,7 @@ type Reply is Data:
 
 # everything `ez doctor` reads
 type World is Data:
-  World{cc: String, lib: String, ledger: Maybe<&2, String>, lock: Maybe<&2, String>,
+  World{cc: String, lib: String, ledger: Maybe<&2, Book.Book>, lock: Maybe<&2, String>,
     replies: List<&2, Reply>}
 
 # the ledger's path, which is fixed
@@ -64,8 +65,8 @@ def lib(world: World) -> String:
   World{_cc, l, _ledger, _lock, _replies} = world
   l
 
-# the ledger's text, None when there is no ez.toml
-def ledger(world: World) -> Maybe<&2, String>:
+# the ledger, None when there is no ez.toml
+def ledger(world: World) -> Maybe<&2, Book.Book>:
   World{_cc, _lib, l, _lock, _replies} = world
   l
 
@@ -81,12 +82,12 @@ def replies(world: World) -> List<&2, Reply>:
 
 # the ledger as read: what the file says, or, with no file, a read that did
 # not parse and says why, as every command that reads a ledger says it
-def read.of(got: Maybe<&2, String>) -> M.Read:
+def read.of(got: Maybe<&2, Book.Book>) -> M.Read:
   match got:
     case None{}:
       M.Bad{"none here; ez init makes one"}
-    case Some{text}:
-      M.parse(text)
+    case Some{book}:
+      Book.read(book)
 
 # the ledger, read
 def read(world: World) -> M.Read:

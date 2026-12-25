@@ -8,6 +8,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/ledger/upgrade.bend as U
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
@@ -196,28 +197,28 @@ def member_write_miss(
 # a member's, kept or passed by
 def found_pick_miss(
   bb: Bool,
-  +text: String,
+  +book: Book.Book,
   +ds: List<&2, String>,
   +joint: M.Manifest
-) -> {misses(UUp.found.pick(bb, text, ds, joint), P.lockfile()) == True{} : Bool}:
+) -> {misses(UUp.found.pick(bb, book, ds, joint), P.lockfile()) == True{} : Bool}:
   match bb:
     case True{}:
-      member_write_miss(M.parse(text), ds, joint)
+      member_write_miss(Book.read(book), ds, joint)
     case False{}:
       {==}
 
 # one ez.toml git listed, written back or not, misses the lock
 def found_write_miss(
   lg: Maybe<&2, WWorkspace.Ledger>,
-  +text: String,
+  +book: Book.Book,
   +dirs: List<&2, List<&2, String>>,
   +joint: M.Manifest
-) -> {misses(UUp.found.write(lg, text, dirs, joint), P.lockfile()) == True{} : Bool}:
+) -> {misses(UUp.found.write(lg, book, dirs, joint), P.lockfile()) == True{} : Bool}:
   match lg:
     case None{}:
       {==}
     case Some{WWorkspace.Ledger{+ds, nn, ww}}:
-      found_pick_miss(WWorkspace.has(dirs, ds), text, ds, joint)
+      found_pick_miss(WWorkspace.has(dirs, ds), book, ds, joint)
 
 # every member's ledger written back misses the lock
 def members_write_miss(
@@ -229,8 +230,9 @@ def members_write_miss(
     case []:
       {==}
     case J.Found{+pp, +tt} <> +tl:
-      misses_app(UUp.found.write(WWorkspace.ledger.of(pp, tt), tt, dirs, joint), UUp.members.write(tl, dirs, joint),
-        P.lockfile(), found_write_miss(WWorkspace.ledger.of(pp, tt), tt, dirs, joint),
+      misses_app(UUp.found.write(WWorkspace.ledger.of(pp, Book.text(tt)), tt, dirs, joint),
+        UUp.members.write(tl, dirs, joint), P.lockfile(),
+        found_write_miss(WWorkspace.ledger.of(pp, Book.text(tt)), tt, dirs, joint),
         members_write_miss(tl, dirs, joint))
 
 # the root's ledger written back misses the lock: it is ez.toml
@@ -250,32 +252,32 @@ def root_write_miss(
 # every ledger written back misses the lock, once the member set is known
 def members_miss(
   ms: WWorkspace.Members,
-  +text: String,
+  +book: Book.Book,
   +spec: WWorkspace.Spec,
   +fs: List<&2, J.Found>,
   +joint: M.Manifest
-) -> {misses(UUp.writes.members(ms, text, spec, fs, joint), P.lockfile()) == True{} : Bool}:
+) -> {misses(UUp.writes.members(ms, book, spec, fs, joint), P.lockfile()) == True{} : Bool}:
   match ms:
     case WWorkspace.Refused{_why}:
       {==}
     case WWorkspace.Members{_root, +dirs}:
-      misses_app(UUp.root.write(M.parse(text), spec, WWorkspace.root.of(text), joint), UUp.members.write(fs, dirs,
-          joint),
-        P.lockfile(), root_write_miss(M.parse(text), spec, WWorkspace.root.of(text), joint),
+      misses_app(UUp.root.write(Book.read(book), spec, WWorkspace.root.of(Book.text(book)), joint),
+        UUp.members.write(fs, dirs, joint), P.lockfile(),
+        root_write_miss(Book.read(book), spec, WWorkspace.root.of(Book.text(book)), joint),
         members_write_miss(fs, dirs, joint))
 
 # and once the joint ledger was read
 def joint_miss(
   joint: M.Read,
-  +text: String,
+  +book: Book.Book,
   +spec: WWorkspace.Spec,
   +fs: List<&2, J.Found>
-) -> {misses(UUp.writes.joint(joint, text, spec, fs), P.lockfile()) == True{} : Bool}:
+) -> {misses(UUp.writes.joint(joint, book, spec, fs), P.lockfile()) == True{} : Bool}:
   match joint:
     case M.Bad{_why}:
       {==}
     case M.Good{+jm}:
-      members_miss(WWorkspace.members(spec, WWorkspace.root.of(text), J.ledgers(fs)), text, spec, fs, jm)
+      members_miss(WWorkspace.members(spec, WWorkspace.root.of(Book.text(book)), J.ledgers(fs)), book, spec, fs, jm)
 
 # a plan with the ledgers' writes in place of ez.toml's leaves the lock as it
 # was
@@ -380,26 +382,26 @@ def edits_put_lock(
 # on, upgrade or not
 def up_lock_at(
   up: Bool,
-  +text: String,
+  +book: Book.Book,
   +spec: WWorkspace.Spec,
   +fs: List<&2, J.Found>,
   +lock: String,
   +world: W.World,
   es: {UUp.stale.at(up, lock, world) == "" : String}
-) -> {P.put.plan(UUp.plan.at(up, UUp.Back{text, spec, fs, lock}, world), P.lockfile())
-    == P.put(UUp.world.at(up, text, fs, lock, world), P.lockfile()) : P.Wrote}:
+) -> {P.put.plan(UUp.plan.at(up, UUp.Back{book, spec, fs, lock}, world), P.lockfile())
+    == P.put(UUp.world.at(up, book, fs, lock, world), P.lockfile()) : P.Wrote}:
   match up:
     case True{}:
-      +w2 = UUp.up.world(UUp.up.of(text, fs, lock, world))
-      +ss = Mv.swaps(Mv.cascade(Mv.ctx(text, fs, UUp.files.of(world), lock, W.args.only(world))))
-      +pb = UUp.plan.back(P.plan(w2), UUp.writes(UUp.Back{text, spec, fs, lock}, P.ledger.next(w2)))
+      +w2 = UUp.up.world(UUp.up.of(book, fs, lock, world))
+      +ss = Mv.swaps(Mv.cascade(Mv.ctx(book, fs, UUp.files.of(world), lock, W.args.only(world))))
+      +pb = UUp.plan.back(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)))
       Equal.trans(P.Wrote,
         P.put.plan(UUp.edits.put(P.refuses(w2), Mv.edits(ss, UUp.files.of(world)), pb), P.lockfile()),
         P.put.plan(pb, P.lockfile()),
         P.put(w2, P.lockfile()),
         edits_put_lock(P.refuses(w2), Mv.edits(ss, UUp.files.of(world)), pb, edits_miss(ss, UUp.files.of(world))),
-        up_lock_plan(P.plan(w2), UUp.writes(UUp.Back{text, spec, fs, lock}, P.ledger.next(w2)),
-          joint_miss(P.ledger.next(w2), text, spec, fs)))
+        up_lock_plan(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)),
+          joint_miss(P.ledger.next(w2), book, spec, fs)))
     case False{}:
       %Equal.sym(String, Mv.stale.world(lock, world), "", es)
         : {P.put.plan(UUp.plan.plain(String.is_empty(_), _, world), P.lockfile())
@@ -410,5 +412,5 @@ def Laws.up_writes_the_lock(back, world, es):
   match back:
     case UUp.Alone{}:
       {==}
-    case UUp.Back{+text, +spec, +fs, +lock}:
-      up_lock_at(W.args.upgrade(world), text, spec, fs, lock, world, es)
+    case UUp.Back{+book, +spec, +fs, +lock}:
+      up_lock_at(W.args.upgrade(world), book, spec, fs, lock, world, es)

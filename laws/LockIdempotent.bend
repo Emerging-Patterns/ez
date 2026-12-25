@@ -18,6 +18,11 @@
 # the ez.toml the first run wrote reading back as the model it rendered,
 # which is laws/WrittenLedgerReadsBack.bend, and each takes that as its
 # premise `ReadsBack` (eztoml's round trip, trusted in src/toml/toml.bend).
+# The second run finds the lock the first wrote beside that ez.toml, so an
+# ask the first answered with an older lock's pin is answered with the pin
+# just written, which is the same one (laws/LockPinsReadBack.bend). That
+# rests on each name being given one section, as eztoml requires, which every
+# law here takes as its premise `GivenOnce`.
 # The key step is that a pin at its own tip is kept: the second run asks
 # each selected pin the question the first asked, gets the tip it moved to,
 # and checks the tree out again, which agrees with the hash, narHash and
@@ -35,6 +40,7 @@ import ../src/lock/world.bend as W
 import ../src/add/world.bend as A
 import ./defs/LedgerReadsBackPremise.bend as D1
 import ./defs/LockInputs.bend as D2
+import ./defs/SectionsGivenOnce.bend as D4
 import ./defs/WorldAfterLock.bend as D3
 
 # the hash of an answer a clone gave that passed every check: a tree the next
@@ -91,6 +97,7 @@ def fresh.origins(world: W.World) -> List<&2, String>:
 law lock_idempotent:
   for +w: W.World
   for e: {W.args.upgrade(w) == False{} : Bool}
+  for on: D4.GivenOnce()
   {P.put(D3.after(w), "ez.lock.toml") == P.put(w, "ez.lock.toml") : P.Wrote}
 
 # LAW: and it lays nothing new. On the World a lock that succeeded leaves, no
@@ -100,6 +107,7 @@ law relock_lays_nothing:
   for +w: W.World
   for e: {W.args.upgrade(w) == False{} : Bool}
   for ok: {P.refuses(w) == False{} : Bool}
+  for on: D4.GivenOnce()
   {fresh.origins(D3.after(w)) == [] : List<&2, String>}
 
 # `ez lock --upgrade` is idempotent too. Run again on the World it leaves,
@@ -124,6 +132,7 @@ law upgrade_idempotent:
   for +w: W.World
   for u: {W.args.upgrade(w) == True{} : Bool}
   for rb: D1.ReadsBack()
+  for on: D4.GivenOnce()
   {P.put(D3.after(w), "ez.lock.toml") == P.put(w, "ez.lock.toml") : P.Wrote}
 
 # LAW: and it moves nothing: the ledger model it renders is the one the first
@@ -132,6 +141,7 @@ law reupgrade_moves_nothing:
   for +w: W.World
   for u: {W.args.upgrade(w) == True{} : Bool}
   for rb: D1.ReadsBack()
+  for on: D4.GivenOnce()
   {P.ledger.next(D3.after(w)) == P.ledger.next(w) : M.Read}
 
 # LAW: so, after one that succeeded, it does not write ez.toml
@@ -140,6 +150,7 @@ law upgrade_settles:
   for u: {W.args.upgrade(w) == True{} : Bool}
   for +ok: {P.refuses(w) == False{} : Bool}
   for rb: D1.ReadsBack()
+  for on: D4.GivenOnce()
   {P.put(D3.after(w), "ez.toml") == P.Kept{} : P.Wrote}
 
 # LAW: and it lays nothing new: every tree the first run laid is read from
@@ -149,6 +160,7 @@ law reupgrade_lays_nothing:
   for u: {W.args.upgrade(w) == True{} : Bool}
   for +ok: {P.refuses(w) == False{} : Bool}
   for rb: D1.ReadsBack()
+  for on: D4.GivenOnce()
   {fresh.origins(D3.after(w)) == [] : List<&2, String>}
 
 # LAW: and it writes no path but the lock: no ez.toml, no source and no
@@ -163,4 +175,5 @@ law reupgrade_writes_only_lock:
   for ev: {Str.clear.all(I.vended(D2.ledger.deps(P.ledger.next(w))), '\n') == True{} : Bool}
   for ne: {String.eq("ez.lock.toml", p) == False{} : Bool}
   for rb: D1.ReadsBack()
+  for on: D4.GivenOnce()
   {P.put(D3.after(w), p) == P.Kept{} : P.Wrote}

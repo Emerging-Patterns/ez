@@ -10,14 +10,18 @@ import ../src/ledger/upgrade.bend as U
 import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../laws/GitignoreAllowlistIsLedger.bend as L1
 import ../laws/LockIdempotent.bend as Laws
+import ../laws/LockPinsReadBack.bend as L4
 import ../laws/LockReproducible.bend as L2
 import ../laws/MatchingNarHashPasses.bend as L3
 import ../laws/defs/LedgerReadsBackPremise.bend as D1
 import ../laws/defs/LockInputs.bend as D2
+import ../laws/defs/SectionsGivenOnce.bend as D4
 import ../laws/defs/WorldAfterLock.bend as D3
+import ./LockPinsReadBack.bend as PLockPinsReadBack
 import ./lemmas/AllowlistLines.bend as M1
 import ./lemmas/LockPlannerFacts.bend as M2
 import ./lemmas/PlanEffectFacts.bend as M3
@@ -178,50 +182,105 @@ def after_judged(orgs, hub, rs):
           W.judge(orgs, hub, t),
           after_judged(orgs, hub, t)))
 
-# LAW: the World a lock that succeeded leaves has the Inputs it read
-law after.laid_inputs:
-  for w: W.World
-  {W.inputs(D3.after.laid(w)) == W.inputs(w) : W.Inputs}
+# LAW: an ez.toml beside the lock made from what it read is read as the same
+# ledger, when that lock did not refuse
+law relocked_same:
+  for left: Maybe<&2, Book.Book>
+  for led: M.Read
+  for stop: String
+  for +listing: W.Listing
+  for +js: List<&2, W.Judged>
+  for on: D4.GivenOnce()
+  for er: {W.parsed(left) == led : M.Read}
+  for ok: {P.refuses.doc(P.decide(W.Inputs{led, stop, listing, js})) == False{} : Bool}
+  {W.parsed(D3.relocked(left, led)) == led : M.Read}
 
-def after.laid_inputs(w):
-  match w:
-    case W.World{+args, +ledger, listing, replies, +ups}:
-      Equal.cong(List<&2, W.Judged>, W.Inputs,
-        js => W.Inputs{Up.next.read(W.next(args, ledger, ups)),
-          Up.next.stop(W.next(args, ledger, ups)),
-          W.listing.of(W.next(args, ledger, ups), listing),
-          List.append(&2, W.Judged,
-            W.judge(W.next.origins(W.next(args, ledger, ups)),
-              W.next.hub(W.next(args, ledger, ups)),
-              W.laid.replies(Up.next.trees(W.next(args, ledger, ups)),
-                W.next.origins(W.next(args, ledger, ups)),
-                W.next.hub(W.next(args, ledger, ups)))), js)},
-        W.judge(W.next.origins(W.next(args, ledger, ups)),
-          W.next.hub(W.next(args, ledger, ups)),
-          D3.after.all(W.next.origins(W.next(args, ledger, ups)),
-            W.next.hub(W.next(args, ledger, ups)), replies)),
-        W.judge(W.next.origins(W.next(args, ledger, ups)),
-          W.next.hub(W.next(args, ledger, ups)), replies),
-        after_judged(W.next.origins(W.next(args, ledger, ups)),
-          W.next.hub(W.next(args, ledger, ups)), replies))
+def relocked_same(left, led, stop, _listing, _js, on, er, ok):
+  match left:
+    case None{}:
+      er
+    case Some{book}:
+      match book:
+        case Book.Book{+text, +dir, +pn}:
+          match led:
+            case M.Good{+mm}:
+              L4.relocked_reads(dir, text, pn, mm, er, on(text))
+            case M.Bad{+why}:
+              match stop:
+                case SNil{}:
+                  Eq.bit.absurd2(&2, {W.parsed(D3.relocked(Some{Book.Book{text, dir, pn}}, M.Bad{why})) == M.Bad{why}
+                    : M.Read}, ok)
+                case SCon{_c, _cs}:
+                  Eq.bit.absurd2(&2, {W.parsed(D3.relocked(Some{Book.Book{text, dir, pn}}, M.Bad{why})) == M.Bad{why}
+                    : M.Read}, ok)
+
+# LAW: so the next command reads the ledger a lock leaves as the one the lock
+# was made from
+law after_reads:
+  for +nx: Up.Next
+  for +ledger: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for +replies: List<&2, W.Reply>
+  for on: D4.GivenOnce()
+  for er: {W.parsed(D3.ledger.left(Up.next.edits(nx), ledger)) == Up.next.read(nx) : M.Read}
+  for ok: {P.refuses.doc(P.decide(W.inputs.of(nx, listing, replies))) == False{} : Bool}
+  {W.parsed(D3.ledger.after(nx, ledger)) == Up.next.read(nx) : M.Read}
+
+def after_reads(nx, ledger, listing, replies, on, er, ok):
+  relocked_same(D3.ledger.left(Up.next.edits(nx), ledger), Up.next.read(nx), Up.next.stop(nx),
+    W.listing.of(nx, listing), W.judged.of(nx, replies), on, er, ok)
+
+# LAW: the World a plain lock that succeeded leaves has the Inputs it read
+law after.laid_inputs:
+  for +only: String
+  for +here: String
+  for +ledger: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for +replies: List<&2, W.Reply>
+  for +ups: List<&2, Up.Reply>
+  for on: D4.GivenOnce()
+  for ok: {P.refuses(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
+  {W.inputs(D3.after.laid(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}))
+    == W.inputs(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}) : W.Inputs}
+
+def after.laid_inputs(_only, _here, ledger, listing, replies, _ups, on, ok):
+  +led = W.parsed(ledger)
+  +nx = Up.plain(led)
+  +later = D3.after.all(W.next.origins(nx), W.next.hub(nx), replies)
+  %Equal.sym(M.Read, W.parsed(D3.ledger.after(nx, ledger)), led,
+    after_reads(nx, ledger, listing, replies, on, {==}, ok))
+    : {W.inputs.of(Up.plain(_), listing, later) == W.inputs.of(nx, listing, replies) : W.Inputs}
+  Equal.cong(List<&2, W.Judged>, W.Inputs,
+    js => W.Inputs{led, "", W.listing.of(nx, listing), js},
+    W.judge(W.next.origins(nx), W.next.hub(nx), later),
+    W.judge(W.next.origins(nx), W.next.hub(nx), replies),
+    after_judged(W.next.origins(nx), W.next.hub(nx), replies))
 
 # LAW: whether or not the lock refused, the World it leaves writes its lock
 law after.pick_put:
-  for b: Bool
-  for +w: W.World
-  {P.put(D3.after.pick(b, w), "ez.lock.toml") == P.put(w, "ez.lock.toml")
-    : P.Wrote}
+  for bb: Bool
+  for +only: String
+  for +here: String
+  for +ledger: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for +replies: List<&2, W.Reply>
+  for +ups: List<&2, Up.Reply>
+  for on: D4.GivenOnce()
+  for eb: {P.refuses(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}) == bb : Bool}
+  {P.put(D3.after.pick(bb, W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}), "ez.lock.toml")
+    == P.put(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}, "ez.lock.toml") : P.Wrote}
 
-def after.pick_put(b, w):
-  match b:
+def after.pick_put(bb, only, here, ledger, listing, replies, ups, on, eb):
+  match bb:
     case True{}:
       {==}
     case False{}:
-      L2.lock_reproducible(D3.after.laid(w), w, after.laid_inputs(w))
+      +ww : W.World = W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}
+      L2.lock_reproducible(D3.after.laid(ww), ww, after.laid_inputs(only, here, ledger, listing, replies, ups, on, eb))
 
 # A plain World's args say no `--upgrade`, and it leaves what a plain lock
 # leaves; the other arm contradicts the premise.
-def Laws.lock_idempotent(w, e):
+def Laws.lock_idempotent(w, e, on):
   match w:
     case W.World{args, +ledger, +listing, +replies, +ups}:
       match args:
@@ -233,7 +292,7 @@ def Laws.lock_idempotent(w, e):
                 listing, replies, ups}, "ez.lock.toml") : P.Wrote}, e)
             case False{}:
               after.pick_put(P.refuses(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}),
-                W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups})
+                only, here, ledger, listing, replies, ups, on, {==})
 
 # LAW: a cloned tree, as the next lock reads it, is not one it lays: laid, it
 # is read from BEND_LIB, and not laid, it failed
@@ -316,33 +375,33 @@ def fresh.all_after(orgs, hub, rs):
           fresh.one_after(orgs, hub, W.ask.hash(ask), a)),
         fresh.all_after(orgs, hub, t))
 
-# LAW: the World a lock that succeeded leaves has no tree for the next to lay
-law fresh.laid:
-  for w: W.World
-  {Laws.fresh.origins(D3.after.laid(w)) == [] : List<&2, String>}
-
-def fresh.laid(w):
-  match w:
-    case W.World{+args, +ledger, _listing, replies, +ups}:
-      fresh.all_after(W.next.origins(W.next(args, ledger, ups)),
-        W.next.hub(W.next(args, ledger, ups)), replies)
-
-# LAW: a plain lock that succeeded leaves no tree for the next to lay
+# LAW: the World a plain lock that succeeded leaves has no tree for the next to
+# lay
 law relock.plain:
-  for +w: W.World
-  for ok: {P.refuses(w) == False{} : Bool}
-  {Laws.fresh.origins(D3.after.pick(P.refuses(w), w)) == [] : List<&2, String>}
+  for +only: String
+  for +here: String
+  for +ledger: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for +replies: List<&2, W.Reply>
+  for +ups: List<&2, Up.Reply>
+  for on: D4.GivenOnce()
+  for +ok: {P.refuses(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
+  {Laws.fresh.origins(D3.after(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups})) == []
+    : List<&2, String>}
 
-def relock.plain(w, ok):
-  Equal.trans(List<&2, String>,
-    Laws.fresh.origins(D3.after.pick(P.refuses(w), w)),
-    Laws.fresh.origins(D3.after.pick(False{}, w)),
-    [],
-    Equal.cong(Bool, List<&2, String>, b => Laws.fresh.origins(D3.after.pick(b, w)),
-      P.refuses(w), False{}, ok),
-    fresh.laid(w))
+def relock.plain(only, here, ledger, listing, replies, ups, on, ok):
+  +led = W.parsed(ledger)
+  +nx = Up.plain(led)
+  +ww : W.World = W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}
+  %Equal.sym(Bool, P.refuses(ww), False{}, ok)
+    : {Laws.fresh.origins(D3.after.pick(_, ww)) == [] : List<&2, String>}
+  %Equal.sym(M.Read, W.parsed(D3.ledger.after(nx, ledger)), led,
+    after_reads(nx, ledger, listing, replies, on, {==}, ok))
+    : {Laws.fresh.all(L.ledger.read(_), M.hub_of(_), D3.after.all(W.next.origins(nx), W.next.hub(nx), replies)) == []
+      : List<&2, String>}
+  fresh.all_after(W.next.origins(nx), W.next.hub(nx), replies)
 
-def Laws.relock_lays_nothing(w, e, ok):
+def Laws.relock_lays_nothing(w, e, ok, on):
   match w:
     case W.World{args, +ledger, +listing, +replies, +ups}:
       match args:
@@ -352,7 +411,7 @@ def Laws.relock_lays_nothing(w, e, ok):
               Eq.bit.absurd2(&2, {Laws.fresh.origins(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing,
                 replies, ups})) == [] : List<&2, String>}, e)
             case False{}:
-              relock.plain(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}, ok)
+              relock.plain(only, here, ledger, listing, replies, ups, on, ok)
 
 # The `.gitignore` the first upgrade left is in sync with the ledger it left,
 # so the second writes none: it is the file it read, which the first found in
@@ -988,7 +1047,7 @@ def core.snd(q: Up.Next & M.Read) -> M.Read:
 law u.after:
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
@@ -1006,18 +1065,18 @@ def u.after(only, here, ledger, listing, replies, ups, ok):
 law u.rb:
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
   for +ok: {P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
   for +rb: {W.parsed(W.ledger.of(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies,
       ups}))) == P.ledger.next(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) : M.Read}
-  {W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
-    ledger)) == Up.next.model(Up.next(only, W.parsed(ledger), ups)) : M.Read}
+  {W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)) == Up.next.model(Up.next(only,
+    W.parsed(ledger), ups)) : M.Read}
 
 def u.rb(only, here, ledger, listing, replies, ups, ok, rb):
-  Equal.trans(M.Read, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+  Equal.trans(M.Read, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
     W.parsed(W.ledger.of(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}))),
       Up.next.model(Up.next(only, W.parsed(ledger), ups)),
     Equal.cong(W.World, M.Read, x => W.parsed(W.ledger.of(x)), D3.after.up.laid(W.World{W.Args{True{}, only, here},
@@ -1032,7 +1091,7 @@ def u.rb(only, here, ledger, listing, replies, ups, ok, rb):
 law u.se:
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
@@ -1055,14 +1114,14 @@ law rm.ren:
   for ef: {Rend.renderable(next) == f : Bool}
   for se: {String.is_empty(Bool.pick(String, f, "", Rend.unrenderable())) == True{} : Bool}
   for rb: D1.ReadsBack()
-  {M.parse(Rend.show(next)) == M.Good{next} : M.Read}
+  {Book.read(Book.alone(Rend.show(next))) == M.Good{next} : M.Read}
 
 def rm.ren(f, next, ef, se, rb):
   match f:
     case True{}:
       rb(next, ef)
     case False{}:
-      Eq.bit.absurd(&2, {M.parse(Rend.show(next)) == M.Good{next} : M.Read}, se)
+      Eq.bit.absurd(&2, {Book.read(Book.alone(Rend.show(next))) == M.Good{next} : M.Read}, se)
 
 # LAW: the ledger the lock is made from is the model, with whether a pin
 # moved given
@@ -1239,65 +1298,66 @@ def rm.next(only, r, rs, se, rb):
           rm.known(Bool.or(U.known(only, ds), M.tool.known(only, ts)), only, rs,
             M.Manifest{n, e, b, h, hpa, hpv, ds, ts}, se, rb)
 
-# LAW: so the ledger an upgrade that does not refuse leaves reads back as the
-# model it rendered
+# LAW: so the ledger an upgrade that does not refuse leaves, beside the lock
+# it wrote, reads back as the model it rendered
 law u.rb0:
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
   for +ok: {P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
-  for rb: D1.ReadsBack()
+  for +mr: {Up.next.read(Up.next(only, W.parsed(ledger), ups)) == Up.next.model(Up.next(only, W.parsed(ledger),
+    ups)) : M.Read}
+  for on: D4.GivenOnce()
   {W.parsed(W.ledger.of(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies,
       ups}))) == P.ledger.next(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) : M.Read}
 
-def u.rb0(only, here, ledger, listing, replies, ups, ok, rb):
+def u.rb0(only, here, ledger, listing, replies, ups, ok, mr, on):
   +nx = Up.next(only, W.parsed(ledger), ups)
   +g = D3.ig.left(Up.next.edits(nx), D3.ig.read(ups))
+  +left = Equal.sym(M.Read, Up.next.read(nx), W.parsed(D3.ledger.left(Up.next.edits(nx), ledger)),
+    Equal.cong(Up.Next & M.Read, M.Read, q => core.snd(q),
+      M2.core.lhs(nx, only, g, ups), M2.core.rhs(nx, g, ledger),
+      M2.core(W.parsed(ledger), only, ups, g, ledger, {==}, u.se(only, here, ledger, listing, replies, ups, ok))))
   Equal.trans(M.Read,
     W.parsed(W.ledger.of(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}))),
-    W.parsed(D3.ledger.left(Up.next.edits(nx), ledger)),
+    W.parsed(D3.ledger.after(nx, ledger)),
     Up.next.model(nx),
     Equal.cong(W.World, M.Read, x => W.parsed(W.ledger.of(x)),
       D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
       D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
       u.after(only, here, ledger, listing, replies, ups, ok)),
-    Equal.trans(M.Read, W.parsed(D3.ledger.left(Up.next.edits(nx), ledger)), Up.next.read(nx),
-      Up.next.model(nx),
-      Equal.sym(M.Read, Up.next.read(nx), W.parsed(D3.ledger.left(Up.next.edits(nx), ledger)),
-        Equal.cong(Up.Next & M.Read, M.Read, q => core.snd(q),
-          M2.core.lhs(nx, only, g, ups), M2.core.rhs(nx, g, ledger),
-          M2.core(W.parsed(ledger), only, ups, g, ledger, {==}, u.se(only, here, ledger, listing, replies, ups, ok)))),
-      rm.next(only, W.parsed(ledger), ups, u.se(only, here, ledger, listing, replies, ups, ok), rb)))
+    Equal.trans(M.Read, W.parsed(D3.ledger.after(nx, ledger)), Up.next.read(nx), Up.next.model(nx),
+      after_reads(nx, ledger, listing, replies, on, left, ok), mr))
 
 # LAW: the second upgrade decides the target
 law u.e2:
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
   for +ok: {P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
   for +rb: {W.parsed(W.ledger.of(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies,
       ups}))) == P.ledger.next(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) : M.Read}
-  {M2.view(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+  {M2.view(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
     M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)),
       ups))) == M3.target(Up.next.model(Up.next(only, W.parsed(ledger), ups)), D3.ig.left(Up.next.edits(Up.next(only,
         W.parsed(ledger), ups)), D3.ig.read(ups))) : Up.Next}
 
 def u.e2(only, here, ledger, listing, replies, ups, ok, rb):
-  Equal.trans(Up.Next, M2.view(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger),
-    ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
+  Equal.trans(Up.Next, M2.view(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
+    M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
       M2.view(Up.next(only, Up.next.model(Up.next(only, W.parsed(ledger), ups)),
         M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
           M3.target(Up.next.model(Up.next(only, W.parsed(ledger), ups)), D3.ig.left(Up.next.edits(Up.next(only,
             W.parsed(ledger), ups)), D3.ig.read(ups))),
     Equal.cong(M.Read, Up.Next, r => M2.view(Up.next(only, r, M2.re(D3.ig.left(Up.next.edits(Up.next(only,
-      W.parsed(ledger), ups)), D3.ig.read(ups)), ups))), W.parsed(D3.ledger.left(Up.next.edits(Up.next(only,
-        W.parsed(ledger), ups)), ledger)), Up.next.model(Up.next(only, W.parsed(ledger), ups)),
+      W.parsed(ledger), ups)), D3.ig.read(ups)), ups))), W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups),
+        ledger)), Up.next.model(Up.next(only, W.parsed(ledger), ups)),
       u.rb(only, here, ledger, listing, replies, ups, ok, rb)),
     Equal.cong(Up.Next & M.Read, Up.Next, q => core.fst(q),
       M2.core.lhs(Up.next(only, W.parsed(ledger), ups), only, D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger),
@@ -1306,50 +1366,27 @@ def u.e2(only, here, ledger, listing, replies, ups, ok, rb):
       M2.core(W.parsed(ledger), only, ups, D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
         D3.ig.read(ups)), ledger, {==}, u.se(only, here, ledger, listing, replies, ups, ok))))
 
-# LAW: and the first one's lock was made from its model
-law u.rm:
-  for +only: String
-  for +here: String
-  for +ledger: Maybe<&2, String>
-  for +listing: W.Listing
-  for +replies: List<&2, W.Reply>
-  for +ups: List<&2, Up.Reply>
-  for +ok: {P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
-  for +rb: {W.parsed(W.ledger.of(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies,
-      ups}))) == P.ledger.next(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) : M.Read}
-  {Up.next.read(Up.next(only, W.parsed(ledger), ups)) == Up.next.model(Up.next(only, W.parsed(ledger), ups)) : M.Read}
-
-def u.rm(only, here, ledger, listing, replies, ups, ok, rb):
-  Equal.trans(M.Read, Up.next.read(Up.next(only, W.parsed(ledger), ups)),
-    W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
-      Up.next.model(Up.next(only, W.parsed(ledger), ups)),
-    Equal.cong(Up.Next & M.Read, M.Read, q => core.snd(q),
-      M2.core.lhs(Up.next(only, W.parsed(ledger), ups), only, D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger),
-        ups)), D3.ig.read(ups)), ups), M2.core.rhs(Up.next(only, W.parsed(ledger), ups),
-          D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ledger),
-      M2.core(W.parsed(ledger), only, ups, D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
-        D3.ig.read(ups)), ledger, {==}, u.se(only, here, ledger, listing, replies, ups, ok))),
-    u.rb(only, here, ledger, listing, replies, ups, ok, rb))
-
 # LAW: so the second decides the target of the ledger the first lock read
 law u.e2r:
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
   for +ok: {P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
+  for +mr: {Up.next.read(Up.next(only, W.parsed(ledger), ups)) == Up.next.model(Up.next(only, W.parsed(ledger),
+    ups)) : M.Read}
   for +rb: {W.parsed(W.ledger.of(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies,
       ups}))) == P.ledger.next(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) : M.Read}
-  {M2.view(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+  {M2.view(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
     M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)),
       ups))) == M3.target(Up.next.read(Up.next(only, W.parsed(ledger), ups)), D3.ig.left(Up.next.edits(Up.next(only,
         W.parsed(ledger), ups)), D3.ig.read(ups))) : Up.Next}
 
-def u.e2r(only, here, ledger, listing, replies, ups, ok, rb):
-  Equal.trans(Up.Next, M2.view(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger),
-    ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
+def u.e2r(only, here, ledger, listing, replies, ups, ok, mr, rb):
+  Equal.trans(Up.Next, M2.view(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
+    M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
       M3.target(Up.next.model(Up.next(only, W.parsed(ledger), ups)), D3.ig.left(Up.next.edits(Up.next(only,
         W.parsed(ledger), ups)), D3.ig.read(ups))), M3.target(Up.next.read(Up.next(only, W.parsed(ledger), ups)),
           D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups))),
@@ -1358,31 +1395,33 @@ def u.e2r(only, here, ledger, listing, replies, ups, ok, rb):
       D3.ig.read(ups))), Up.next.model(Up.next(only, W.parsed(ledger), ups)), Up.next.read(Up.next(only,
         W.parsed(ledger), ups)),
       Equal.sym(M.Read, Up.next.read(Up.next(only, W.parsed(ledger), ups)), Up.next.model(Up.next(only,
-        W.parsed(ledger), ups)), u.rm(only, here, ledger, listing, replies, ups, ok, rb))))
+        W.parsed(ledger), ups)), mr)))
 
 # LAW: the lock, run again after an upgrade that did not refuse
 law u.idem.ok:
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
   for +ok: {P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
+  for +mr: {Up.next.read(Up.next(only, W.parsed(ledger), ups)) == Up.next.model(Up.next(only, W.parsed(ledger),
+    ups)) : M.Read}
   for +rb: {W.parsed(W.ledger.of(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies,
       ups}))) == P.ledger.next(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) : M.Read}
   {P.put(D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
     "ez.lock.toml") == P.put(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups},
       "ez.lock.toml") : P.Wrote}
 
-def u.idem.ok(only, here, ledger, listing, replies, ups, ok, rb):
+def u.idem.ok(only, here, ledger, listing, replies, ups, ok, mr, rb):
   L2.lock_reproducible(D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
     W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups},
     after_inputs(Up.next(only, W.parsed(ledger), ups), Up.next(only,
-      W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+      W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
         M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups)),
           D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), listing, replies,
-            u.e2r(only, here, ledger, listing, replies, ups, ok, rb),
+            u.e2r(only, here, ledger, listing, replies, ups, ok, mr, rb),
       empty_nil(Up.next.stop(Up.next(only, W.parsed(ledger), ups)), u.se(only, here, ledger, listing, replies,
         ups, ok))))
 
@@ -1391,17 +1430,18 @@ law u.idem:
   for b: Bool
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
   for +e: {P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) == b : Bool}
   for rb: D1.ReadsBack()
+  for on: D4.GivenOnce()
   {P.put(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
     "ez.lock.toml") == P.put(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups},
       "ez.lock.toml") : P.Wrote}
 
-def u.idem(b, only, here, ledger, listing, replies, ups, e, rb):
+def u.idem(b, only, here, ledger, listing, replies, ups, e, rb, on):
   match b:
     case True{}:
       ne = Equal.sym(Bool, P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}), True{}, e)
@@ -1410,6 +1450,7 @@ def u.idem(b, only, here, ledger, listing, replies, ups, e, rb):
           "ez.lock.toml") : P.Wrote}
       {==}
     case False{}:
+      +mr = rm.next(only, W.parsed(ledger), ups, u.se(only, here, ledger, listing, replies, ups, e), rb)
       Equal.trans(P.Wrote, P.put(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
         "ez.lock.toml"), P.put(D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
           "ez.lock.toml"),
@@ -1419,10 +1460,10 @@ def u.idem(b, only, here, ledger, listing, replies, ups, e, rb):
           listing, replies, ups}), D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing,
             replies, ups}),
           u.after(only, here, ledger, listing, replies, ups, e)),
-        u.idem.ok(only, here, ledger, listing, replies, ups, e,
-          u.rb0(only, here, ledger, listing, replies, ups, e, rb)))
+        u.idem.ok(only, here, ledger, listing, replies, ups, e, mr,
+          u.rb0(only, here, ledger, listing, replies, ups, e, mr, on)))
 
-def Laws.upgrade_idempotent(w, u, rb):
+def Laws.upgrade_idempotent(w, u, rb, on):
   match w:
     case W.World{args, +ledger, +listing, +replies, +ups}:
       match args:
@@ -1435,23 +1476,24 @@ def Laws.upgrade_idempotent(w, u, rb):
             case True{}:
               u.idem(P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}), only, here,
                 ledger, listing,
-                replies, ups, {==}, rb)
+                replies, ups, {==}, rb, on)
 
 # LAW: the model, either way
 law u.moves:
   for b: Bool
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
   for +e: {P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) == b : Bool}
   for rb: D1.ReadsBack()
+  for on: D4.GivenOnce()
   {P.ledger.next(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies,
     ups})) == P.ledger.next(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) : M.Read}
 
-def u.moves(b, only, here, ledger, listing, replies, ups, e, rb):
+def u.moves(b, only, here, ledger, listing, replies, ups, e, rb, on):
   match b:
     case True{}:
       ne = Equal.sym(Bool, P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}), True{}, e)
@@ -1459,6 +1501,7 @@ def u.moves(b, only, here, ledger, listing, replies, ups, e, rb):
         ups})) == P.ledger.next(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) : M.Read}
       {==}
     case False{}:
+      +mr = rm.next(only, W.parsed(ledger), ups, u.se(only, here, ledger, listing, replies, ups, e), rb)
       Equal.trans(M.Read, P.ledger.next(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups})),
         P.ledger.next(D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups})),
           Up.next.model(Up.next(only, W.parsed(ledger), ups)),
@@ -1466,29 +1509,29 @@ def u.moves(b, only, here, ledger, listing, replies, ups, e, rb):
           ledger, listing,
           replies, ups}), D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
           u.after(only, here, ledger, listing, replies, ups, e)),
-        Equal.trans(M.Read, Up.next.model(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only,
-          W.parsed(ledger), ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
+        Equal.trans(M.Read, Up.next.model(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups),
+          ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
             D3.ig.read(ups)), ups))), Up.next.model(M2.view(Up.next(only,
-              W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+              W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
                 M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups)))),
                   Up.next.model(Up.next(only, W.parsed(ledger), ups)),
-          Equal.sym(M.Read, Up.next.model(M2.view(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only,
-            W.parsed(ledger), ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
+          Equal.sym(M.Read, Up.next.model(M2.view(Up.next(only, W.parsed(D3.ledger.after(Up.next(only,
+            W.parsed(ledger), ups), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
               D3.ig.read(ups)), ups)))), Up.next.model(Up.next(only,
-                W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+                W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
                   M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
-                    view_model(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger),
-                      ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
+                    view_model(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
+                      M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
                         D3.ig.read(ups)), ups)))),
           Equal.cong(Up.Next, M.Read, x => Up.next.model(x), M2.view(Up.next(only,
-            W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+            W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
               M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
                 M3.target(Up.next.model(Up.next(only, W.parsed(ledger), ups)), D3.ig.left(Up.next.edits(Up.next(only,
                   W.parsed(ledger), ups)), D3.ig.read(ups))),
             u.e2(only, here, ledger, listing, replies, ups, e,
-              u.rb0(only, here, ledger, listing, replies, ups, e, rb)))))
+              u.rb0(only, here, ledger, listing, replies, ups, e, mr, on)))))
 
-def Laws.reupgrade_moves_nothing(w, u, rb):
+def Laws.reupgrade_moves_nothing(w, u, rb, on):
   match w:
     case W.World{args, +ledger, +listing, +replies, +ups}:
       match args:
@@ -1501,7 +1544,7 @@ def Laws.reupgrade_moves_nothing(w, u, rb):
             case True{}:
               u.moves(P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}), only,
                 here, ledger, listing,
-                replies, ups, {==}, rb)
+                replies, ups, {==}, rb, on)
 
 # LAW: what the second upgrade's plan leaves at a path, through its view
 law u.put:
@@ -1570,7 +1613,7 @@ def or_not_true(c, x, ec, e):
     case False{}:
       Eq.bit.absurd(&2, {x == True{} : Bool}, ec)
 
-def Laws.upgrade_settles(w, u, ok, rb):
+def Laws.upgrade_settles(w, u, ok, rb, on):
   match w:
     case W.World{args, +ledger, +listing, +replies, +ups}:
       match args:
@@ -1580,6 +1623,7 @@ def Laws.upgrade_settles(w, u, ok, rb):
               Eq.bit.absurd(&2, {P.put(D3.after(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}),
                 "ez.toml") == P.Kept{} : P.Wrote}, u)
             case True{}:
+              +mr = rm.next(only, W.parsed(ledger), ups, u.se(only, here, ledger, listing, replies, ups, ok), rb)
               Equal.trans(P.Wrote, P.put(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
                 "ez.toml"), P.put(D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing,
                   replies, ups}),
@@ -1589,17 +1633,17 @@ def Laws.upgrade_settles(w, u, ok, rb):
                     ledger, listing,
                     replies, ups}),
                   u.after(only, here, ledger, listing, replies, ups, ok)),
-                u.put(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
-                  ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)),
+                u.put(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
+                  M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)),
                     ups)), W.listing.of(Up.next(only, W.parsed(ledger), ups), listing),
                   D3.after.all(W.next.origins(Up.next(only, W.parsed(ledger), ups)), W.next.hub(Up.next(only,
                     W.parsed(ledger), ups)), W.replies.of(Up.next(only, W.parsed(ledger), ups), replies)),
                   Up.next.model(Up.next(only, W.parsed(ledger), ups)), D3.ig.left(Up.next.edits(Up.next(only,
                     W.parsed(ledger), ups)), D3.ig.read(ups)), "ez.toml", u.e2(only, here, ledger, listing,
                       replies, ups,
-                      ok, u.rb0(only, here, ledger, listing, replies, ups, ok, rb)), {==}, {==}))
+                      ok, u.rb0(only, here, ledger, listing, replies, ups, ok, mr, on)), {==}, {==}))
 
-def Laws.reupgrade_writes_only_lock(w, p, u, ok, ev, ne, rb):
+def Laws.reupgrade_writes_only_lock(w, p, u, ok, ev, ne, rb, on):
   match w:
     case W.World{args, +ledger, +listing, +replies, +ups}:
       match args:
@@ -1609,6 +1653,7 @@ def Laws.reupgrade_writes_only_lock(w, p, u, ok, ev, ne, rb):
               Eq.bit.absurd(&2, {P.put(D3.after(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}),
                 p) == P.Kept{} : P.Wrote}, u)
             case True{}:
+              +mr = rm.next(only, W.parsed(ledger), ups, u.se(only, here, ledger, listing, replies, ups, ok), rb)
               Equal.trans(P.Wrote, P.put(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing,
                 replies, ups}), p),
                 P.put(D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
@@ -1618,14 +1663,14 @@ def Laws.reupgrade_writes_only_lock(w, p, u, ok, ev, ne, rb):
                     listing, replies,
                     ups}),
                   u.after(only, here, ledger, listing, replies, ups, ok)),
-                u.put.clean(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger),
-                  ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
+                u.put.clean(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
+                  M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
                     D3.ig.read(ups)), ups)), W.listing.of(Up.next(only, W.parsed(ledger), ups), listing),
                   D3.after.all(W.next.origins(Up.next(only, W.parsed(ledger), ups)), W.next.hub(Up.next(only,
                     W.parsed(ledger), ups)), W.replies.of(Up.next(only, W.parsed(ledger), ups), replies)),
                   Up.next.model(Up.next(only, W.parsed(ledger), ups)), D3.ig.left(Up.next.edits(Up.next(only,
                     W.parsed(ledger), ups)), D3.ig.read(ups)), p, u.e2(only, here, ledger, listing, replies,
-                      ups, ok, u.rb0(only, here, ledger, listing, replies, ups, ok, rb)),
+                      ups, ok, u.rb0(only, here, ledger, listing, replies, ups, ok, mr, on)),
                   edits_nil(M3.gi.of(Up.next.model(Up.next(only, W.parsed(ledger), ups)),
                     D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups))),
                     or_not_true(Str.clear.all(I.vended(D2.ledger.deps(Up.next.model(Up.next(only, W.parsed(ledger),
@@ -1639,37 +1684,39 @@ def Laws.reupgrade_writes_only_lock(w, p, u, ok, ev, ne, rb):
 law u.fresh:
   for +only: String
   for +here: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
   for +ok: {P.refuses(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
+  for +mr: {Up.next.read(Up.next(only, W.parsed(ledger), ups)) == Up.next.model(Up.next(only, W.parsed(ledger),
+    ups)) : M.Read}
   for +rb: {W.parsed(W.ledger.of(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies,
       ups}))) == P.ledger.next(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}) : M.Read}
   {Laws.fresh.origins(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups})) == [] : List<&2,
       String>}
 
-def u.fresh(only, here, ledger, listing, replies, ups, ok, rb):
+def u.fresh(only, here, ledger, listing, replies, ups, ok, mr, rb):
   +rs1 = W.replies.of(Up.next(only, W.parsed(ledger), ups), replies)
-  +er = Equal.trans(M.Read, Up.next.read(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only,
-    W.parsed(ledger), ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
+  +er = Equal.trans(M.Read, Up.next.read(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups),
+    ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
       D3.ig.read(ups)), ups))), Up.next.read(M2.view(Up.next(only,
-        W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+        W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
           M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups)))),
             Up.next.read(Up.next(only, W.parsed(ledger), ups)),
-    Equal.sym(M.Read, Up.next.read(M2.view(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only,
-      W.parsed(ledger), ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
-        D3.ig.read(ups)), ups)))), Up.next.read(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only,
-          W.parsed(ledger), ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
-            D3.ig.read(ups)), ups))), view_read(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only,
-              W.parsed(ledger), ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
+    Equal.sym(M.Read, Up.next.read(M2.view(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups),
+      ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
+        D3.ig.read(ups)), ups)))), Up.next.read(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger),
+          ups), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
+            D3.ig.read(ups)), ups))), view_read(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger),
+              ups), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
                 D3.ig.read(ups)), ups)))),
     Equal.cong(Up.Next, M.Read, x => Up.next.read(x), M2.view(Up.next(only,
-      W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+      W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
         M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
           M3.target(Up.next.read(Up.next(only, W.parsed(ledger), ups)), D3.ig.left(Up.next.edits(Up.next(only,
             W.parsed(ledger), ups)), D3.ig.read(ups))),
-      u.e2r(only, here, ledger, listing, replies, ups, ok, rb)))
+      u.e2r(only, here, ledger, listing, replies, ups, ok, mr, rb)))
   Equal.trans(List<&2, String>, Laws.fresh.origins(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing,
     replies, ups})),
     Laws.fresh.origins(D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups})), [],
@@ -1678,10 +1725,10 @@ def u.fresh(only, here, ledger, listing, replies, ups, ok, rb):
       listing, replies, ups}), D3.after.up.laid(W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}),
       u.after(only, here, ledger, listing, replies, ups, ok)),
     Equal.trans(List<&2, String>,
-      Laws.fresh.all(L.ledger.read(Up.next.read(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only,
-        W.parsed(ledger), ups)), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
+      Laws.fresh.all(L.ledger.read(Up.next.read(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger),
+        ups), ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
           D3.ig.read(ups)), ups)))), M.hub_of(Up.next.read(Up.next(only,
-            W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), ledger)),
+            W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
               M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups)))),
         D3.after.all(W.next.origins(Up.next(only, W.parsed(ledger), ups)), W.next.hub(Up.next(only,
           W.parsed(ledger), ups)), rs1)),
@@ -1694,13 +1741,13 @@ def u.fresh(only, here, ledger, listing, replies, ups, ok, rb):
         r => Laws.fresh.all(L.ledger.read(r), M.hub_of(r),
           D3.after.all(W.next.origins(Up.next(only, W.parsed(ledger), ups)), W.next.hub(Up.next(only,
             W.parsed(ledger), ups)), rs1)),
-        Up.next.read(Up.next(only, W.parsed(D3.ledger.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)),
-          ledger)), M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
+        Up.next.read(Up.next(only, W.parsed(D3.ledger.after(Up.next(only, W.parsed(ledger), ups), ledger)),
+          M2.re(D3.ig.left(Up.next.edits(Up.next(only, W.parsed(ledger), ups)), D3.ig.read(ups)), ups))),
             Up.next.read(Up.next(only, W.parsed(ledger), ups)), er),
       fresh.all_after(W.next.origins(Up.next(only, W.parsed(ledger), ups)), W.next.hub(Up.next(only, W.parsed(ledger),
         ups)), rs1)))
 
-def Laws.reupgrade_lays_nothing(w, u, ok, rb):
+def Laws.reupgrade_lays_nothing(w, u, ok, rb, on):
   match w:
     case W.World{args, +ledger, +listing, +replies, +ups}:
       match args:
@@ -1711,5 +1758,6 @@ def Laws.reupgrade_lays_nothing(w, u, ok, rb):
                   replies,
                 ups})) == [] : List<&2, String>}, u)
             case True{}:
-              u.fresh(only, here, ledger, listing, replies, ups, ok,
-                u.rb0(only, here, ledger, listing, replies, ups, ok, rb))
+              +mr = rm.next(only, W.parsed(ledger), ups, u.se(only, here, ledger, listing, replies, ups, ok), rb)
+              u.fresh(only, here, ledger, listing, replies, ups, ok, mr,
+                u.rb0(only, here, ledger, listing, replies, ups, ok, mr, on))

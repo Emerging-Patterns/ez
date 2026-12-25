@@ -1,5 +1,5 @@
 # doctor/run: the interpreter for `ez doctor`. It reads `$CC`, `$BEND_LIB`,
-# the ledger's text and the lock's text into a World, then loops: it asks
+# ez.toml beside its lock, and the lock's text, into a World, then loops: it asks
 # the planner (doctor/plan.bend) what is still open, answers each question,
 # and adds the answers to the World, until nothing is left to ask. Then it
 # runs the planner's plan with the lock's effect runner (`Run.exec.plan`),
@@ -20,6 +20,7 @@ import ../run/bend.bend as Bend
 import ../io/file.bend as F
 import ../share/args.bend as Args
 import ../lock/run.bend as Run
+import ../lock/book.bend as Book
 import ../lock/world.bend as W
 import ../lock/lock.bend as L
 import ./world.bend as DW
@@ -143,7 +144,7 @@ def run() -> IO(Unit):  # noqa: L001 IO entry of the command
   do IO<Unit>:
     cc : String <- var("CC")
     +lib : String <- var("BEND_LIB")
-    own : Maybe<&2, String> <- F.read(DW.toml())
+    own : Maybe<&2, Book.Book> <- WsRun.book.here()
     dd : WsDoc.Doctored <- WsRun.doctor.ledger(own)
     lk : Maybe<&2, String> <- F.read(DW.lockfile())
     run.doctored(dd, cc, lib, lk)

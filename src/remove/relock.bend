@@ -13,6 +13,7 @@ import Base
 import ./plan.bend as RP
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
+import ../lock/book.bend as Book
 import ../relock/relock.bend as R
 
 # what `ez remove` reads: the remove's World, the directory it runs in, the
@@ -25,8 +26,8 @@ def remove(world: World) -> RP.World:
   World{r, _here, _listing, _locks} = world
   r
 
-# the ledger's text the remove read
-def ledger.was(rw: RP.World) -> Maybe<&2, String>:
+# the ledger the remove read
+def ledger.was(rw: RP.World) -> Maybe<&2, Book.Book>:
   RP.World{_n, l, _ig} = rw
   l
 

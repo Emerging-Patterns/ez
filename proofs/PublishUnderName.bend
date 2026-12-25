@@ -1,6 +1,7 @@
 # proofs of laws/PublishUnderName.bend
 import Base
 import ../src/lock/plan.bend as P
+import ../src/lock/book.bend as Book
 import ../src/pkg/pkg.bend as K
 import ../src/ledger/manifest.bend as M
 import ../src/pub/world.bend as PW
@@ -119,7 +120,7 @@ def Laws.upload_by_name(entry, nv, e):
 # gives, and the stage computes
 
 def Laws.pub_misnamed_stops(here, text, rs, n, e, b, h, pa, pv, ds, ts, why, g, u):
-  %Equal.sym(M.Read, M.parse(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
+  %Equal.sym(M.Read, Book.read(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
     : {PP.stops.v(PP.decide.led(PP.led.read(_), PW.World{here, Some{text}, rs})) == True{} : Bool}
   %Equal.sym(PP.Named, PP.naming(pa, pv), PP.Unnamed{why}, u)
     : {PP.stops.v(PP.decide.led(PP.led.named(Bool.pick(String, String.is_empty(e), "main.bend", e), _), PW.World{here,
@@ -127,7 +128,7 @@ def Laws.pub_misnamed_stops(here, text, rs, n, e, b, h, pa, pv, ds, ts, why, g, 
   {==}
 
 def Laws.pub_named_uploads_named(here, text, rs, n, e, b, h, pa, pv, ds, ts, nv, g, u):
-  %Equal.sym(M.Read, M.parse(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
+  %Equal.sym(M.Read, Book.read(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
     : {PW.Upload{PP.entry(PW.World{here, Some{text}, rs}),
       PP.named.word(PP.named.of(PP.led.read(_))), PP.said(PW.World{here, Some{text}, rs})}
       == PW.Upload{PP.entry(PW.World{here, Some{text}, rs}), nv, PP.said(PW.World{here, Some{text}, rs})} : PW.Ask}
@@ -138,7 +139,7 @@ def Laws.pub_named_uploads_named(here, text, rs, n, e, b, h, pa, pv, ds, ts, nv,
   {==}
 
 def Laws.pub_unnamed_uploads_by_hash(here, text, rs, n, e, b, h, pa, pv, ds, ts, g, u):
-  %Equal.sym(M.Read, M.parse(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
+  %Equal.sym(M.Read, Book.read(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
     : {PW.Upload{PP.entry(PW.World{here, Some{text}, rs}),
       PP.named.word(PP.named.of(PP.led.read(_))), PP.said(PW.World{here, Some{text}, rs})}
       == PW.Upload{PP.entry(PW.World{here, Some{text}, rs}), "", PP.said(PW.World{here, Some{text}, rs})} : PW.Ask}
@@ -151,7 +152,7 @@ def Laws.pub_unnamed_uploads_by_hash(here, text, rs, n, e, b, h, pa, pv, ds, ts,
 # LAW: a World whose ledger names the package calls it by that name
 law called_named:
   for +here: String
-  for +text: String
+  for +text: Book.Book
   for +rs: List<&2, PW.Reply>
   for +n: String
   for +e: String
@@ -162,12 +163,12 @@ law called_named:
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
   for +nv: String
-  for g: {M.parse(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
+  for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
   for u: {PP.naming(pa, pv) == PP.ByName{nv} : PP.Named}
   {PP.called(PW.World{here, Some{text}, rs}) == nv : String}
 
 def called_named(here, text, rs, n, e, b, h, pa, pv, ds, ts, nv, g, u):
-  %Equal.sym(M.Read, M.parse(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
+  %Equal.sym(M.Read, Book.read(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
     : {PP.called.of(PP.named.of(PP.led.read(_)), PP.hash(PW.World{here, Some{text}, rs})) == nv : String}
   %Equal.sym(PP.Named, PP.naming(pa, pv), PP.ByName{nv}, u)
     : {PP.called.of(PP.named.of(PP.led.named(Bool.pick(String, String.is_empty(e), "main.bend", e), _)),

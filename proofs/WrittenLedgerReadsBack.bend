@@ -8,6 +8,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/pub/blurb.bend as B
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/hub.bend as H
@@ -117,7 +118,7 @@ def Laws.add_ledger_reads_back(w, m, good, ok, text, put, rb):
     put)
   +t = Equal.cong(P.Wrote, String, x => wrote.text_add(x),
     P.Put{Rend.show(Rend.add.keep(m, AP.added(w)))}, P.Put{text}, p)
-  %t : {M.parse(_) == M.Good{Rend.add.keep(m, AP.added(w))} : M.Read}
+  %t : {Book.read(Book.alone(_)) == M.Good{Rend.add.keep(m, AP.added(w))} : M.Read}
   rb(Rend.add.keep(m, AP.added(w)), fit)
 
 # LAW: and one whose ledger would not read back refuses too
@@ -235,7 +236,7 @@ def Laws.add_named_reads_back(w, m, good, ok, text, put, rb):
     put)
   +t = Equal.cong(P.Wrote, String, x => wrote.text_add(x),
     P.Put{Rend.show(Rend.add.keep(m, H.added(w)))}, P.Put{text}, p)
-  %t : {M.parse(_) == M.Good{Rend.add.keep(m, H.added(w))} : M.Read}
+  %t : {Book.read(Book.alone(_)) == M.Good{Rend.add.keep(m, H.added(w))} : M.Read}
   rb(Rend.add.keep(m, H.added(w)), fit)
 
 # whether a path was written, and what with. Proof vocabulary.
@@ -348,12 +349,12 @@ law new_reads:
   for +text: String
   for put: {P.put.plan(IP.plan.new(ok, name, at, desc, ig, mn, lb), "ez.toml") == P.Put{text} : P.Wrote}
   for rb: D1.ReadsBack()
-  {M.parse(text) == M.Good{IP.model(name, at)} : M.Read}
+  {Book.read(Book.alone(text)) == M.Good{IP.model(name, at)} : M.Read}
 
 def new_reads(ok, name, at, desc, eok, ig, mn, lb, text, put, rb):
   match ok:
     case False{}:
-      Eq.bit.absurd(&2, {M.parse(text) == M.Good{IP.model(name, at)} : M.Read},
+      Eq.bit.absurd(&2, {Book.read(Book.alone(text)) == M.Good{IP.model(name, at)} : M.Read},
         kept_not_put(text, put))
     case True{}:
       +k = rest_kept_init(IP.missing(IP.rules(name), String.lines(IP.text.of(ig))), IP.text.of(ig), name, at, desc,
@@ -367,7 +368,7 @@ def new_reads(ok, name, at, desc, eok, ig, mn, lb, text, put, rb):
               IP.text.of(ig), IP.files(name, at, desc, mn, lb)), "ez.toml"), P.Kept{}, k)),
         put)
       +t = Equal.cong(P.Wrote, String, w => wrote.text_init(w), P.Put{IP.fresh(name, at)}, P.Put{text}, p)
-      %t : {M.parse(_) == M.Good{IP.model(name, at)} : M.Read}
+      %t : {Book.read(Book.alone(_)) == M.Good{IP.model(name, at)} : M.Read}
       rb(IP.model(name, at),
         Eq.and.left(Rend.renderable(IP.model(name, at)), Bool.not(B.has.nl(IP.header(name, desc))), eok))
 
@@ -376,7 +377,7 @@ def new_reads(ok, name, at, desc, eok, ig, mn, lb, text, put, rb):
 def Laws.init_ledger_reads_back(n, e, d, led, ig, mn, lb, text, put, rb):
   match led:
     case Some{_s}:
-      Eq.bit.absurd(&2, {M.parse(text) == M.Good{IP.model(IP.name.or(n), IP.entry.or(e))} : M.Read},
+      Eq.bit.absurd(&2, {Book.read(Book.alone(text)) == M.Good{IP.model(IP.name.or(n), IP.entry.or(e))} : M.Read},
         kept_not_put(text, put))
     case None{}:
       new_reads(IP.fits(IP.name.or(n), IP.entry.or(e), d),
@@ -414,10 +415,10 @@ def has_ok(h, _m, _name, _ignore, ok):
 def Laws.remove_ledger_reads_back(name, s, ignore, m, text, good, ok, put, rb):
   +ok2 = Equal.trans(Bool,
     RP.refuses.plan(RP.plan.read(M.Good{m}, name, ignore)),
-    RP.refuses.plan(RP.plan.read(M.parse(s), name, ignore)),
+    RP.refuses.plan(RP.plan.read(Book.read(s), name, ignore)),
     False{},
     Equal.cong(M.Read, Bool, x => RP.refuses.plan(RP.plan.read(x, name, ignore)),
-      M.Good{m}, M.parse(s), good),
+      M.Good{m}, Book.read(s), good),
     ok)
   +er = Eq.and.right(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name)),
     has_ok(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))),
@@ -429,5 +430,5 @@ def Laws.remove_ledger_reads_back(name, s, ignore, m, text, good, ok, put, rb):
     put)
   +t = Equal.cong(P.Wrote, String, w => wrote.text_remove(w), P.Put{Rend.show(Rend.remove(m, name))},
     P.Put{text}, p)
-  %t : {M.parse(_) == M.Good{Rend.remove(m, name)} : M.Read}
+  %t : {Book.read(Book.alone(_)) == M.Good{Rend.remove(m, name)} : M.Read}
   rb(Rend.remove(m, name), er)

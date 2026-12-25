@@ -435,6 +435,90 @@ def git_source(url, rev, tag, root, nar, vend, eu, er):
       == M.Git{url, rev, tag, root, nar, vend} : M.Source}
   {==}
 
+# LAW: a git dependency's table reads back with its hash and entry, and the
+# source its keys give
+law dep_git_row:
+  for +n: String
+  for +h: String
+  for +en: String
+  for +url: String
+  for +rev: String
+  for +tag: String
+  for +root: String
+  for +nar: String
+  for +vend: Bool
+  {M.dep_of("deps." ++ n, rows.kvs(keep(dep.rows(h, en, M.Git{url, rev, tag, root, nar, vend}))))
+    == M.Dep{n, h, en, M.source.named("", M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
+      M.flag(Rend.vendor.word(vend))))} : M.Dep}
+
+def dep_git_row(n, h, en, url, rev, tag, root, nar, vend):
+  +rs = dep.rows(h, en, M.Git{url, rev, tag, root, nar, vend})
+  +src : M.Source = M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
+    M.flag(Rend.vendor.word(vend)))
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "workspace"), M.value(rows.kvs(rs), "workspace"),
+    value_keep(rs, "workspace", {==}))
+    : {M.Dep{String.drop(n, 0n), M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(keep(rs)), "entry"),
+      M.source.ws(M.flag(_), M.value(rows.kvs(keep(rs)), "path"), M.value(rows.kvs(keep(rs)), "hub"),
+        M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs)))))}
+      == M.Dep{n, h, en, M.source.named("", src)} : M.Dep}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(rs), "hash"),
+    value_keep(rs, "hash", {==}))
+    : {M.Dep{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "entry"),
+      M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
+      == M.Dep{n, h, en, M.source.named("", src)} : M.Dep}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
+    value_keep(rs, "entry", {==}))
+    : {M.Dep{String.drop(n, 0n), h, _,
+      M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
+      == M.Dep{n, h, en, M.source.named("", src)} : M.Dep}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hub"), M.value(rows.kvs(rs), "hub"),
+    value_keep(rs, "hub", {==}))
+    : {M.Dep{String.drop(n, 0n), h, en, M.source.named(_, M.source_of(rows.kvs(keep(rs))))}
+      == M.Dep{n, h, en, M.source.named("", src)} : M.Dep}
+  %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), src,
+    src_keep(rs, src, {==}, {==}, {==}, {==}, {==}, {==}, {==}))
+    : {M.Dep{String.drop(n, 0n), h, en, M.source.named("", _)} == M.Dep{n, h, en, M.source.named("", src)} : M.Dep}
+  %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
+    : {M.Dep{_, h, en, M.source.named("", src)} == M.Dep{n, h, en, M.source.named("", src)} : M.Dep}
+  {==}
+
+# LAW: and a hub dependency's reads back as the dependency
+law dep_hub_row:
+  for +n: String
+  for +h: String
+  for +en: String
+  for +named: String
+  {M.dep_of("deps." ++ n, rows.kvs(keep(dep.rows(h, en, M.Hub{named})))) == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
+
+def dep_hub_row(n, h, en, named):
+  +rs = dep.rows(h, en, M.Hub{named})
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "workspace"), M.value(rows.kvs(rs), "workspace"),
+    value_keep(rs, "workspace", {==}))
+    : {M.Dep{String.drop(n, 0n), M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(keep(rs)), "entry"),
+      M.source.ws(M.flag(_), M.value(rows.kvs(keep(rs)), "path"), M.value(rows.kvs(keep(rs)), "hub"),
+        M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs)))))}
+      == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(rs), "hash"),
+    value_keep(rs, "hash", {==}))
+    : {M.Dep{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "entry"),
+      M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
+      == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
+    value_keep(rs, "entry", {==}))
+    : {M.Dep{String.drop(n, 0n), h, _,
+      M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
+      == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hub"), M.value(rows.kvs(rs), "hub"),
+    value_keep(rs, "hub", {==}))
+    : {M.Dep{String.drop(n, 0n), h, en, M.source.named(_, M.source_of(rows.kvs(keep(rs))))}
+      == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
+  %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), M.Hub{""},
+    src_keep(rs, M.Hub{""}, {==}, {==}, {==}, {==}, {==}, {==}, {==}))
+    : {M.Dep{String.drop(n, 0n), h, en, M.source.named(named, _)} == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
+  %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
+    : {M.Dep{_, h, en, M.Hub{named}} == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
+  {==}
+
 # LAW: a dependency's table, as it reads back, is read as the dependency
 law dep_read:
   for +n: String
@@ -447,70 +531,27 @@ law dep_read:
 def dep_read(n, h, en, s, ok):
   match s:
     case M.Hub{+named}:
-      +rs = dep.rows(h, en, M.Hub{named})
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "workspace"), M.value(rows.kvs(rs), "workspace"),
-        value_keep(rs, "workspace", {==}))
-        : {M.Dep{String.drop(n, 0n), M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(keep(rs)), "entry"),
-          M.source.ws(M.flag(_), M.value(rows.kvs(keep(rs)), "path"), M.value(rows.kvs(keep(rs)), "hub"),
-            M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs)))))}
-          == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(rs), "hash"),
-        value_keep(rs, "hash", {==}))
-        : {M.Dep{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "entry"),
-          M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
-          == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
-        value_keep(rs, "entry", {==}))
-        : {M.Dep{String.drop(n, 0n), h, _,
-          M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
-          == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hub"), M.value(rows.kvs(rs), "hub"),
-        value_keep(rs, "hub", {==}))
-        : {M.Dep{String.drop(n, 0n), h, en, M.source.named(_, M.source_of(rows.kvs(keep(rs))))}
-          == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
-      %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), M.Hub{""},
-        src_keep(rs, M.Hub{""}, {==}, {==}, {==}, {==}, {==}, {==}, {==}))
-        : {M.Dep{String.drop(n, 0n), h, en, M.source.named(named, _)} == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
-      %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
-        : {M.Dep{_, h, en, M.Hub{named}} == M.Dep{n, h, en, M.Hub{named}} : M.Dep}
-      {==}
+      dep_hub_row(n, h, en, named)
     case M.Git{+url, +rev, +tag, +root, +nar, +vend}:
-      +rs = dep.rows(h, en, M.Git{url, rev, tag, root, nar, vend})
       +es = Eq.and.right(Rend.clean(en), Rend.source.ok(M.Git{url, rev, tag, root, nar, vend}),
         Eq.and.right(Bool.and(Rend.clean(n), Rend.hash.ok(M.Git{url, rev, tag, root, nar, vend}, h)),
           Bool.and(Rend.clean(en), Rend.source.ok(M.Git{url, rev, tag, root, nar, vend})), ok))
       +ne = Eq.and.left(Bool.and(Bool.not(String.is_empty(url)), Bool.not(String.is_empty(root))),
         Bool.and(Bool.and(Rend.clean(url), Rend.clean(rev)),
           Bool.and(Rend.clean(tag), Bool.and(Rend.clean(root), Rend.clean(nar)))), es)
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "workspace"), M.value(rows.kvs(rs), "workspace"),
-        value_keep(rs, "workspace", {==}))
-        : {M.Dep{String.drop(n, 0n), M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(keep(rs)), "entry"),
-          M.source.ws(M.flag(_), M.value(rows.kvs(keep(rs)), "path"), M.value(rows.kvs(keep(rs)), "hub"),
-            M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs)))))}
-          == M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} : M.Dep}
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(rs), "hash"),
-        value_keep(rs, "hash", {==}))
-        : {M.Dep{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "entry"),
-          M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
-          == M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} : M.Dep}
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
-        value_keep(rs, "entry", {==}))
-        : {M.Dep{String.drop(n, 0n), h, _,
-          M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
-          == M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} : M.Dep}
-      %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), M.Git{url, rev, tag, root, nar, vend},
-        src_keep(rs, M.Git{url, rev, tag, root, nar, vend}, {==}, {==}, {==}, {==}, {==}, {==},
+      Equal.trans(M.Dep, M.dep_of("deps." ++ n, rows.kvs(keep(dep.rows(h, en, M.Git{url, rev, tag, root, nar, vend})))),
+        M.Dep{n, h, en, M.source.named("", M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
+          M.flag(Rend.vendor.word(vend))))},
+        M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}},
+        dep_git_row(n, h, en, url, rev, tag, root, nar, vend),
+        Equal.cong(M.Source, M.Dep, x => M.Dep{n, h, en, M.source.named("", x)},
+          M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar, M.flag(Rend.vendor.word(vend))),
+          M.Git{url, rev, tag, root, nar, vend},
           git_source(url, rev, tag, root, nar, vend,
             Eq.not.true(String.is_empty(url),
               Eq.and.left(Bool.not(String.is_empty(url)), Bool.not(String.is_empty(root)), ne)),
             Eq.not.true(String.is_empty(root),
               Eq.and.right(Bool.not(String.is_empty(url)), Bool.not(String.is_empty(root)), ne)))))
-        : {M.Dep{String.drop(n, 0n), h, en, M.source.named(M.value(rows.kvs(keep(rs)), "hub"), _)}
-          == M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} : M.Dep}
-      %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
-        : {M.Dep{_, h, en, M.Git{url, rev, tag, root, nar, vend}}
-          == M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} : M.Dep}
-      {==}
     case M.Member{+path, +named}:
       +rs = dep.rows(h, en, M.Member{path, named})
       %Equal.sym(String, M.value(rows.kvs(keep(rs)), "workspace"), M.value(rows.kvs(rs), "workspace"),
@@ -540,6 +581,63 @@ def dep_read(n, h, en, s, ok):
         : {M.Dep{_, h, en, M.Member{path, named}} == M.Dep{n, h, en, M.Member{path, named}} : M.Dep}
       {==}
 
+# LAW: a git pin's table reads back with its entry and binary, and the source
+# its keys give
+law tool_git_row:
+  for +n: String
+  for +en: String
+  for +b: String
+  for +url: String
+  for +rev: String
+  for +tag: String
+  for +root: String
+  for +nar: String
+  for +vend: Bool
+  {M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Git{url, rev, tag, root, nar, vend}))))
+    == M.Cli{n, en, b, M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
+      M.flag(Rend.vendor.word(vend)))} : M.Cli}
+
+def tool_git_row(n, en, b, url, rev, tag, root, nar, vend):
+  +rs = tool.rows(en, b, M.Git{url, rev, tag, root, nar, vend})
+  +src : M.Source = M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
+    M.flag(Rend.vendor.word(vend)))
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
+    value_keep(rs, "entry", {==}))
+    : {M.Cli{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "bin"), M.source_of(rows.kvs(keep(rs)))}
+      == M.Cli{n, en, b, src} : M.Cli}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "bin"), M.value(rows.kvs(rs), "bin"),
+    value_keep(rs, "bin", {==}))
+    : {M.Cli{String.drop(n, 0n), en, _, M.source_of(rows.kvs(keep(rs)))} == M.Cli{n, en, b, src} : M.Cli}
+  %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), src,
+    src_keep(rs, src, {==}, {==}, {==}, {==}, {==}, {==}, {==}))
+    : {M.Cli{String.drop(n, 0n), en, b, _} == M.Cli{n, en, b, src} : M.Cli}
+  %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
+    : {M.Cli{_, en, b, src} == M.Cli{n, en, b, src} : M.Cli}
+  {==}
+
+# LAW: the table of a tool with no source written reads back as the tool
+law tool_hub_row:
+  for +n: String
+  for +en: String
+  for +b: String
+  {M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Hub{""})))) == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+
+def tool_hub_row(n, en, b):
+  +rs = tool.rows(en, b, M.Hub{""})
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
+    value_keep(rs, "entry", {==}))
+    : {M.Cli{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "bin"), M.source_of(rows.kvs(keep(rs)))}
+      == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "bin"), M.value(rows.kvs(rs), "bin"),
+    value_keep(rs, "bin", {==}))
+    : {M.Cli{String.drop(n, 0n), en, _, M.source_of(rows.kvs(keep(rs)))} == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+  %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), M.Hub{""},
+    src_keep(rs, M.Hub{""}, {==}, {==}, {==}, {==}, {==}, {==}, {==}))
+    : {M.Cli{String.drop(n, 0n), en, b, _} == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+  %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
+    : {M.Cli{_, en, b, M.Hub{""}} == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+  {==}
+
 # LAW: a pinned CLI's table, as it reads back, is read as the pin
 law tool_read:
   for +n: String
@@ -558,22 +656,8 @@ def tool_read(n, en, b, s, ok):
             String.is_empty(named)), ok))))
         : {M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Hub{_}))))
           == M.Cli{n, en, b, M.Hub{_}} : M.Cli}
-      +rs = tool.rows(en, b, M.Hub{""})
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
-        value_keep(rs, "entry", {==}))
-        : {M.Cli{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "bin"), M.source_of(rows.kvs(keep(rs)))}
-          == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "bin"), M.value(rows.kvs(rs), "bin"),
-        value_keep(rs, "bin", {==}))
-        : {M.Cli{String.drop(n, 0n), en, _, M.source_of(rows.kvs(keep(rs)))} == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
-      %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), M.Hub{""},
-        src_keep(rs, M.Hub{""}, {==}, {==}, {==}, {==}, {==}, {==}, {==}))
-        : {M.Cli{String.drop(n, 0n), en, b, _} == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
-      %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
-        : {M.Cli{_, en, b, M.Hub{""}} == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
-      {==}
+      tool_hub_row(n, en, b)
     case M.Git{+url, +rev, +tag, +root, +nar, +vend}:
-      +rs = tool.rows(en, b, M.Git{url, rev, tag, root, nar, vend})
       +es = Eq.and.right(Bool.and(Rend.clean(en), Rend.clean(b)),
         Rend.source.ok(M.Git{url, rev, tag, root, nar, vend}),
         Eq.and.right(Rend.clean(n), Bool.and(Bool.and(Rend.clean(en), Rend.clean(b)),
@@ -581,27 +665,20 @@ def tool_read(n, en, b, s, ok):
       +ne = Eq.and.left(Bool.and(Bool.not(String.is_empty(url)), Bool.not(String.is_empty(root))),
         Bool.and(Bool.and(Rend.clean(url), Rend.clean(rev)),
           Bool.and(Rend.clean(tag), Bool.and(Rend.clean(root), Rend.clean(nar)))), es)
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
-        value_keep(rs, "entry", {==}))
-        : {M.Cli{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "bin"), M.source_of(rows.kvs(keep(rs)))}
-          == M.Cli{n, en, b, M.Git{url, rev, tag, root, nar, vend}} : M.Cli}
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "bin"), M.value(rows.kvs(rs), "bin"),
-        value_keep(rs, "bin", {==}))
-        : {M.Cli{String.drop(n, 0n), en, _, M.source_of(rows.kvs(keep(rs)))}
-          == M.Cli{n, en, b, M.Git{url, rev, tag, root, nar, vend}} : M.Cli}
-      %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), M.Git{url, rev, tag, root, nar, vend},
-        src_keep(rs, M.Git{url, rev, tag, root, nar, vend}, {==}, {==}, {==}, {==}, {==}, {==},
+      Equal.trans(M.Cli,
+        M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Git{url, rev, tag, root, nar, vend})))),
+        M.Cli{n, en, b, M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
+          M.flag(Rend.vendor.word(vend)))},
+        M.Cli{n, en, b, M.Git{url, rev, tag, root, nar, vend}},
+        tool_git_row(n, en, b, url, rev, tag, root, nar, vend),
+        Equal.cong(M.Source, M.Cli, x => M.Cli{n, en, b, x},
+          M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar, M.flag(Rend.vendor.word(vend))),
+          M.Git{url, rev, tag, root, nar, vend},
           git_source(url, rev, tag, root, nar, vend,
             Eq.not.true(String.is_empty(url),
               Eq.and.left(Bool.not(String.is_empty(url)), Bool.not(String.is_empty(root)), ne)),
             Eq.not.true(String.is_empty(root),
               Eq.and.right(Bool.not(String.is_empty(url)), Bool.not(String.is_empty(root)), ne)))))
-        : {M.Cli{String.drop(n, 0n), en, b, _} == M.Cli{n, en, b, M.Git{url, rev, tag, root, nar, vend}} : M.Cli}
-      %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
-        : {M.Cli{_, en, b, M.Git{url, rev, tag, root, nar, vend}}
-          == M.Cli{n, en, b, M.Git{url, rev, tag, root, nar, vend}} : M.Cli}
-      {==}
-
     case M.Member{path, named}:
       Eq.bit.absurd(&2,
         {M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Member{path, named}))))
@@ -684,83 +761,6 @@ def tsects_read(ts, e):
         : {M.Cli{n, en, b, s} <> _ == M.Cli{n, en, b, s} <> t : List<&2, M.Cli>}
       {==}
 
-# LAW: pinned CLIs' tables miss no hash
-law tmissing:
-  for +ts: List<&2, M.Cli>
-  {M.missing(sects.of(tsects(ts))) == "" : String}
-
-def tmissing(ts):
-  match ts:
-    case []:
-      {==}
-    case M.Cli{_n, _e, _b, _s} <> +t:
-      tmissing(t)
-
-# LAW: a dependency's table that can be written is not one missing its hash:
-# it names a workspace member, or it has one
-law dep_kept:
-  for +h: String
-  for +en: String
-  for +s: M.Source
-  for +e: {Rend.hash.ok(s, h) == True{} : Bool}
-  {Bool.and(Bool.not(M.flag(M.value(rows.kvs(keep(dep.rows(h, en, s))), "workspace"))),
-    String.is_empty(M.value(rows.kvs(keep(dep.rows(h, en, s))), "hash"))) == False{} : Bool}
-
-def dep_kept(h, en, s, e):
-  match s:
-    case M.Hub{+named}:
-      +rs = dep.rows(h, en, M.Hub{named})
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "workspace"), M.value(rows.kvs(rs), "workspace"),
-        value_keep(rs, "workspace", {==}))
-        : {Bool.and(Bool.not(M.flag(_)), String.is_empty(M.value(rows.kvs(keep(rs)), "hash"))) == False{} : Bool}
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(rs), "hash"),
-        value_keep(rs, "hash", {==}))
-        : {Bool.and(True{}, String.is_empty(_)) == False{} : Bool}
-      Eq.not.true(String.is_empty(h), Eq.and.left(Bool.not(String.is_empty(h)), Rend.clean(h), e))
-    case M.Git{+url, +rev, +tag, +root, +nar, +vend}:
-      +rs = dep.rows(h, en, M.Git{url, rev, tag, root, nar, vend})
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "workspace"), M.value(rows.kvs(rs), "workspace"),
-        value_keep(rs, "workspace", {==}))
-        : {Bool.and(Bool.not(M.flag(_)), String.is_empty(M.value(rows.kvs(keep(rs)), "hash"))) == False{} : Bool}
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hash"), M.value(rows.kvs(rs), "hash"),
-        value_keep(rs, "hash", {==}))
-        : {Bool.and(True{}, String.is_empty(_)) == False{} : Bool}
-      Eq.not.true(String.is_empty(h), Eq.and.left(Bool.not(String.is_empty(h)), Rend.clean(h), e))
-    case M.Member{+path, +named}:
-      +rs = dep.rows(h, en, M.Member{path, named})
-      %Equal.sym(String, M.value(rows.kvs(keep(rs)), "workspace"), M.value(rows.kvs(rs), "workspace"),
-        value_keep(rs, "workspace", {==}))
-        : {Bool.and(Bool.not(M.flag(_)), String.is_empty(M.value(rows.kvs(keep(rs)), "hash"))) == False{} : Bool}
-      {==}
-
-# LAW: the tables of dependencies that have hashes, ahead of the pins', miss
-# no hash
-law missing_read:
-  for +ds: List<&2, M.Dep>
-  for +ts: List<&2, M.Cli>
-  for +e: {Rend.deps.ok(ds) == True{} : Bool}
-  {M.missing(sects.of(dsects(ds, tsects(ts)))) == "" : String}
-
-def missing_read(ds, ts, e):
-  match ds:
-    case []:
-      tmissing(ts)
-    case M.Dep{+n, +h, +en, +s} <> +t:
-      +rs = dep.rows(h, en, s)
-      +rest = dsects(t, tsects(ts))
-      +l = Eq.and.left(Bool.and(Rend.clean(n), Rend.hash.ok(s, h)),
-        Bool.and(Rend.clean(en), Rend.source.ok(s)),
-        Eq.and.left(Rend.dep.ok(M.Dep{n, h, en, s}), Rend.deps.ok(t), e))
-      %Equal.sym(Bool, String.starts_with(n, ""), True{}, Eq.starts_nil(n))
-        : {M.missing.at(Bool.and(_, Bool.and(Bool.not(M.flag(M.value(rows.kvs(keep(rs)), "workspace"))),
-          String.is_empty(M.value(rows.kvs(keep(rs)), "hash")))),
-          "deps." ++ n, M.missing(sects.of(rest))) == "" : String}
-      %Equal.sym(Bool, Bool.and(Bool.not(M.flag(M.value(rows.kvs(keep(rs)), "workspace"))),
-          String.is_empty(M.value(rows.kvs(keep(rs)), "hash"))), False{},
-        dep_kept(h, en, s, Eq.and.right(Rend.clean(n), Rend.hash.ok(s, h), l)))
-        : {M.missing.at(_, "deps." ++ n, M.missing(sects.of(rest))) == "" : String}
-      missing_read(t, ts, Eq.and.right(Rend.dep.ok(M.Dep{n, h, en, s}), Rend.deps.ok(t), e))
-
 # LAW: a renderable ledger's tables are read as the ledger
 law read_ledger:
   for +n: String
@@ -779,10 +779,7 @@ law read_ledger:
 def read_ledger(n, en, b, h, hpa, hpv, ds, ts, edk, etk):
   +p = pkg.rows(n, en, b, h, hpa, hpv)
   +d = dsects(ds, tsects(ts))
-  +s = sects.of(lsects(M.Manifest{n, en, b, h, hpa, hpv, ds, ts}))
   +g = {M.Good{M.Manifest{n, en, b, h, hpa, hpv, ds, ts}} : M.Read}
-  %Equal.sym(String, M.missing(sects.of(d)), "", missing_read(ds, ts, edk))
-    : {M.read.go(String.is_empty(M.problem("", _)), M.problem("", _), s) == g : M.Read}
   %Equal.sym(String, M.value(rows.kvs(keep(p)), "name"), M.value(rows.kvs(p), "name"),
     value_keep(p, "name", {==}))
     : {M.Good{M.Manifest{_, M.value(rows.kvs(keep(p)), "entry"), M.value(rows.kvs(keep(p)), "bin"),

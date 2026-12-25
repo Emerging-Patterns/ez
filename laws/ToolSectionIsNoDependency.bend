@@ -24,6 +24,7 @@ import ../src/doctor/world.bend as DW
 import ../src/doctor/plan.bend as DP
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/remove/plan.bend as RP
@@ -35,7 +36,7 @@ import ../src/remove/plan.bend as RP
 
 # LAW: a `[tools.*]` section adds no dependency
 law tool_section_not_dep:
-  for ss1: List<&2, T.Sect>
+  for +ss1: List<&2, T.Sect>
   for +n: String
   for +ps: List<&2, T.Kv>
   for +ss2: List<&2, T.Sect>
@@ -44,7 +45,7 @@ law tool_section_not_dep:
 
 # LAW: it is read as the tool it names, where it stands among the tools
 law tool_section_is_tool:
-  for ss1: List<&2, T.Sect>
+  for +ss1: List<&2, T.Sect>
   for +n: String
   for +ps: List<&2, T.Kv>
   for +ss2: List<&2, T.Sect>
@@ -54,12 +55,12 @@ law tool_section_is_tool:
 
 # LAW: and it is never the section a ledger is refused for lacking a `hash`
 law tool_needs_no_hash:
-  for ss1: List<&2, T.Sect>
+  for +ss1: List<&2, T.Sect>
   for +n: String
   for +ps: List<&2, T.Kv>
   for +ss2: List<&2, T.Sect>
-  {M.missing(List.append(&2, T.Sect, ss1, T.Sect{"tools." ++ n, ps} <> ss2))
-    == M.missing(List.append(&2, T.Sect, ss1, ss2)) : String}
+  {Book.open(M.deps(List.append(&2, T.Sect, ss1, T.Sect{"tools." ++ n, ps} <> ss2)))
+    == Book.open(M.deps(List.append(&2, T.Sect, ss1, ss2))) : String}
 
 # LAW: a ledger's `[tools.*]` pins change nothing doctor says or how it ends
 # outside the lock check, which compares the lock with the one `ez lock`
@@ -73,8 +74,8 @@ law doctor_ignores_tools:
   for +lock: Maybe<&2, String>
   for +rs: List<&2, DW.Reply>
   for +cs: List<&2, DP.Note>
-  for +t1: String
-  for +t2: String
+  for +t1: Book.Book
+  for +t2: Book.Book
   for +n: String
   for +e: String
   for +b: String
@@ -84,17 +85,17 @@ law doctor_ignores_tools:
   for +ds: List<&2, M.Dep>
   for ts1: List<&2, M.Cli>
   for ts2: List<&2, M.Cli>
-  for g1: {M.Good{M.Manifest{n, e, b, hub, hubpa, hubpv, ds, ts1}} == M.parse(t1) : M.Read}
-  for g2: {M.Good{M.Manifest{n, e, b, hub, hubpa, hubpv, ds, ts2}} == M.parse(t2) : M.Read}
-  {DP.plan.of(DP.ledger.seen(M.parse(t1)), cc, lib, lock, rs, cs)
-    == DP.plan.of(DP.ledger.seen(M.parse(t2)), cc, lib, lock, rs, cs) : P.Plan}
+  for g1: {M.Good{M.Manifest{n, e, b, hub, hubpa, hubpv, ds, ts1}} == Book.read(t1) : M.Read}
+  for g2: {M.Good{M.Manifest{n, e, b, hub, hubpa, hubpv, ds, ts2}} == Book.read(t2) : M.Read}
+  {DP.plan.of(DP.ledger.seen(Book.read(t1)), cc, lib, lock, rs, cs)
+    == DP.plan.of(DP.ledger.seen(Book.read(t2)), cc, lib, lock, rs, cs) : P.Plan}
 
 # LAW: the origins `ez lock` reads packages by are the dependencies of
 # ez.toml alone: a `[tools.*]` pin is never an origin, whatever tools the
 # ledger pins. `ez lock --upgrade` reads the ledger it leaves the same way
 # (`W.next.origins`, through `L.ledger.read`).
 law lock_origins_skip_tools:
-  for +s: String
+  for +s: Book.Book
   for +n: String
   for +e: String
   for +b: String
@@ -103,7 +104,7 @@ law lock_origins_skip_tools:
   for +hpv: String
   for +ds: List<&2, M.Dep>
   for ts: List<&2, M.Cli>
-  for g: {M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} == M.parse(s) : M.Read}
+  for g: {M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} == Book.read(s) : M.Read}
   {W.origins(Some{s}) == L.ledger.origins(ds) : List<&2, L.Origin>}
 
 # LAW: and so are the origins `ez lock --upgrade` reads packages by, over the
@@ -145,7 +146,7 @@ law add_keeps_tools:
 # pins as they were: the ledger it writes has the tools it read
 law remove_keeps_tools:
   for +name: String
-  for +s: String
+  for +s: Book.Book
   for +ignore: String
   for +n: String
   for +e: String
@@ -155,7 +156,7 @@ law remove_keeps_tools:
   for +hpv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for +good: {M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} == M.parse(s) : M.Read}
+  for +good: {M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} == Book.read(s) : M.Read}
   for ok: {RP.refuses(RP.World{name, Some{s}, ignore}) == False{} : Bool}
   {P.put.plan(RP.plan(RP.World{name, Some{s}, ignore}), "ez.toml")
     == P.Put{Rend.show(M.Manifest{n, e, b, h, hpa, hpv, Rend.without(ds, name), ts})} : P.Wrote}
@@ -164,7 +165,7 @@ law remove_keeps_tools:
 # `ez remove` refuses it and writes nothing, so the tool stays
 law remove_refuses_tool:
   for +name: String
-  for +s: String
+  for +s: Book.Book
   for +ignore: String
   for +n: String
   for +e: String
@@ -174,7 +175,7 @@ law remove_refuses_tool:
   for +hpv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for good: {M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} == M.parse(s) : M.Read}
+  for good: {M.Good{M.Manifest{n, e, b, h, hpa, hpv, ds, ts}} == Book.read(s) : M.Read}
   for tool: {M.tool.has(ts, name) == True{} : Bool}
   for no: {False{} == RP.named(ds, name) : Bool}
   {RP.refuses(RP.World{name, Some{s}, ignore}) == True{} : Bool}

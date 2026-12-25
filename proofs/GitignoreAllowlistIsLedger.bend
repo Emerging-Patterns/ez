@@ -12,6 +12,7 @@ import ../src/pub/blurb.bend as B
 import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/remove/plan.bend as RP
@@ -673,7 +674,7 @@ def kp.toml.go(_edits, _vends, _old, _ig, _R, p, k):
 law kp.gi.doc:
   for d: P.Doc
   for +only: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +ups: List<&2, Up.Reply>
   for +cs: List<&2, String>
   for +js: List<&2, W.Judged>
@@ -711,7 +712,7 @@ def kp.gi.doc(d, only, ledger, ups, cs, js, rd, e, se, sg, ev):
 law kp.toml.doc:
   for d: P.Doc
   for +only: String
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +ups: List<&2, Up.Reply>
   for +cs: List<&2, String>
   for +js: List<&2, W.Judged>
@@ -896,8 +897,8 @@ def Laws.remove_syncs_allowlist(name, s, ignore, m, good, ok):
   syncs_has(Bool.and(RP.named(RP.deps.of(m), name), Rend.renderable(Rend.remove(m, name))), m, name, ignore,
     Equal.trans(Bool,
       RP.refuses.plan(RP.plan.read(M.Good{m}, name, ignore)),
-      RP.refuses.plan(RP.plan.read(M.parse(s), name, ignore)),
+      RP.refuses.plan(RP.plan.read(Book.read(s), name, ignore)),
       False{},
       Equal.cong(M.Read, Bool, x => RP.refuses.plan(RP.plan.read(x, name, ignore)),
-        M.Good{m}, M.parse(s), good),
+        M.Good{m}, Book.read(s), good),
       ok))

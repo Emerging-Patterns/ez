@@ -16,6 +16,7 @@
 # Everything else here is a projection: what a World says, read one way.
 import Base
 import ../lock/up.bend as Up
+import ../lock/book.bend as Book
 import ../ledger/manifest.bend as M
 import ../pkg/path.bend as P
 
@@ -177,16 +178,16 @@ def text.or(got: Maybe<&2, String>) -> String:
 
 # the project's ledger as read. A project with no ez.toml pins nothing, so
 # every target is a free one; one that does not parse is its own refusal.
-def project.of(got: Maybe<&2, String>) -> M.Read:
+def project.of(got: Maybe<&2, Book.Book>) -> M.Read:
   match got:
     case None{}:
       M.Good{M.Manifest{"", "", "", "", "", "", [], []}}
-    case Some{text}:
-      M.parse(text)
+    case Some{book}:
+      Book.read(book)
 
 # the project's ledger as read
-def project(world: World) -> M.Read:
-  project.of(ledger(world))
+def project(+world: World) -> M.Read:
+  project.of(Book.of.files(ledger(world), "", lock(world)))
 
 # ---------------------------------------------------------------------------
 # answers

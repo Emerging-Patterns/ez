@@ -24,6 +24,7 @@ import Base
 import ../lock/plan.bend as LP
 import ../lock/world.bend as LW
 import ../lock/lock.bend as L
+import ../lock/book.bend as Book
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../ledger/upgrade.bend as Upg
@@ -49,7 +50,7 @@ type Rooted is Data:
   Rooted{
     at: String,
     rel: List<&2, String>,
-    text: String,
+    book: Book.Book,
     found: List<&2, J.Found>,
     listing: LW.Listing,
     lock: String
@@ -62,28 +63,28 @@ type Ws is Data:
 
 # the root's ledger and every other ez.toml git lists under the root
 type Ledgers is Data:
-  Ledgers{text: String, found: List<&2, J.Found>}
+  Ledgers{book: Book.Book, found: List<&2, J.Found>}
 
 # the root's directory
 def rooted.at(root: Rooted) -> String:
-  Rooted{at, _rel, _text, _found, _listing, _lock} = root
+  Rooted{at, _rel, _book, _found, _listing, _lock} = root
   at
 
 # the `.bend` files git lists under the root
 def rooted.listing(root: Rooted) -> LW.Listing:
-  Rooted{_at, _rel, _text, _found, listing, _lock} = root
+  Rooted{_at, _rel, _book, _found, listing, _lock} = root
   listing
 
 # the root's lock
 def rooted.lock(root: Rooted) -> String:
-  Rooted{_at, _rel, _text, _found, _listing, lock} = root
+  Rooted{_at, _rel, _book, _found, _listing, lock} = root
   lock
 
 # the root's ledger and every other ez.toml git lists, as the command found
 # them
 def rooted.ledgers(root: Rooted) -> Ledgers:
-  Rooted{_at, _rel, text, found, _listing, _lock} = root
-  Ledgers{text, found}
+  Rooted{_at, _rel, book, found, _listing, _lock} = root
+  Ledgers{book, found}
 
 # ---------------------------------------------------------------------------
 # the root's lock, run from where the command runs
@@ -146,7 +147,7 @@ def keep.parsed(rd: M.Read, +spec: W.Spec, root: W.Root, +text: String) -> Strin
 def keep.read(rd: W.Read, +old: String, +text: String) -> String:
   match rd:
     case W.Root{+spec}:
-      keep.parsed(M.parse(text), spec, W.root.of(old), text)
+      keep.parsed(Book.read(Book.alone(text)), spec, W.root.of(old), text)
     case W.Lone{}:
       text
     case W.Bad{_why}:
@@ -199,52 +200,58 @@ def edit.at(rel: List<&2, String>, +old: String, pl: LP.Plan) -> LP.Plan:
 
 # the command's own plan, in the workspace
 def edit(root: Rooted, pl: LP.Plan) -> LP.Plan:
-  Rooted{_at, rel, text, _found, _listing, _lock} = root
-  edit.at(rel, text, pl)
+  Rooted{_at, rel, book, _found, _listing, _lock} = root
+  edit.at(rel, Book.text(book), pl)
 
 # ---------------------------------------------------------------------------
 # the ledgers the command leaves
 
 # a listed ez.toml, once it is known whether it is the one the command writes
-def put.pick(hit: Bool, +path: String, was: String, +text: String, rest: List<&2, J.Found>) -> List<&2, J.Found>:
+def put.pick(
+  hit: Bool,
+  +path: String,
+  was: Book.Book,
+  +book: Book.Book,
+  rest: List<&2, J.Found>
+) -> List<&2, J.Found>:
   match hit:
     case True{}:
-      J.Found{path, text} <> rest
+      J.Found{path, book} <> rest
     case False{}:
       J.Found{path, was} <> rest
 
-# every listed ez.toml, the one at `path` holding `text`
-def put.found(fs: List<&2, J.Found>, +path: String, +text: String) -> List<&2, J.Found>:
+# every listed ez.toml, the one at `path` holding `book`
+def put.found(fs: List<&2, J.Found>, +path: String, +book: Book.Book) -> List<&2, J.Found>:
   match fs:
     case []:
       []
     case J.Found{+fp, ft} <> tl:
-      rest = put.found(tl, path, text)
-      put.pick(String.eq(fp, path), fp, ft, text, rest)
+      rest = put.found(tl, path, book)
+      put.pick(String.eq(fp, path), fp, ft, book, rest)
 
 # the ledgers once the command at `rel` writes `new`: the root's, at the
 # root, or the member's ez.toml under it
-def ledgers.at(rel: List<&2, String>, +new: String, +text: String, +fs: List<&2, J.Found>) -> Ledgers:
+def ledgers.at(rel: List<&2, String>, +new: Book.Book, +book: Book.Book, +fs: List<&2, J.Found>) -> Ledgers:
   match rel:
     case []:
       Ledgers{new, fs}
     case hd <> tl:
-      Ledgers{text, put.found(fs, P.join(W.segs.text(hd <> tl), R.toml()), new)}
+      Ledgers{book, put.found(fs, P.join(W.segs.text(hd <> tl), R.toml()), new)}
 
-# the ledger's text the command leaves, "" when it leaves none, which only a
-# command that refuses does
-def new.of(led: Maybe<&2, String>) -> String:
+# the ledger the command leaves, an empty one when it leaves none, which only
+# a command that refuses does
+def new.of(led: Maybe<&2, Book.Book>) -> Book.Book:
   match led:
     case None{}:
-      ""
-    case Some{text}:
-      text
+      Book.alone("")
+    case Some{book}:
+      book
 
 # the ledgers the command leaves, when its own plan, as the workspace runs it,
 # is `pl` and its ledger held `was` before
-def ledgers(root: Rooted, pl: LP.Plan, was: Maybe<&2, String>) -> Ledgers:
-  Rooted{_at, rel, +text, fs, _listing, _lock} = root
-  ledgers.at(rel, new.of(R.ledger(pl, was)), text, fs)
+def ledgers(root: Rooted, pl: LP.Plan, was: Maybe<&2, Book.Book>) -> Ledgers:
+  Rooted{_at, rel, +book, fs, _listing, _lock} = root
+  ledgers.at(rel, new.of(R.ledger(pl, was)), book, fs)
 
 # ---------------------------------------------------------------------------
 # the root's lock
@@ -256,7 +263,7 @@ type Lock is Data:
   Stop{why: String}
 
 # the World a plain `ez lock` reads at the root
-def world(+at: String, led: Maybe<&2, String>, listing: LW.Listing, rs: List<&2, LW.Reply>) -> LW.World:
+def world(+at: String, led: Maybe<&2, Book.Book>, listing: LW.Listing, rs: List<&2, LW.Reply>) -> LW.World:
   LW.World{LW.Args{False{}, "", at}, led, listing, rs, []}
 
 # the lock, once the ledgers were joined: as `ez lock` at the root reads it
@@ -264,7 +271,7 @@ def world(+at: String, led: Maybe<&2, String>, listing: LW.Listing, rs: List<&2,
 def lock.joint(
   jj: J.Joint,
   +at: String,
-  +text: String,
+  +book: Book.Book,
   +spec: W.Spec,
   +fs: List<&2, J.Found>,
   +listing: LW.Listing,
@@ -273,19 +280,19 @@ def lock.joint(
 ) -> Lock:
   match jj:
     case J.Lone{}:
-      Lock{U.Alone{}, world(at, Some{text}, listing, rs)}
+      Lock{U.Alone{}, world(at, Some{book}, listing, rs)}
     case J.Clash{why}:
       Stop{why}
     case J.Joint{+mm}:
-      Lock{U.Back{text, spec, fs, lock},
-        world(at, Some{Rend.show(mm)}, listing,
+      Lock{U.Back{book, spec, fs, lock},
+        world(at, Some{Book.alone(Rend.show(mm))}, listing,
           List.append(&2, LW.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs))}
 
 # the lock, once the root's ledger is read
 def lock.read(
   rd: W.Read,
   +at: String,
-  +text: String,
+  +book: Book.Book,
   +fs: List<&2, J.Found>,
   +listing: LW.Listing,
   +lock: String,
@@ -293,17 +300,17 @@ def lock.read(
 ) -> Lock:
   match rd:
     case W.Lone{}:
-      Lock{U.Alone{}, world(at, Some{text}, listing, rs)}
+      Lock{U.Alone{}, world(at, Some{book}, listing, rs)}
     case W.Bad{why}:
       Stop{why}
     case W.Root{+spec}:
-      lock.joint(J.joint(text, fs, J.files(listing)), at, text, spec, fs, listing, lock, rs)
+      lock.joint(J.joint(book, fs, J.files(listing)), at, book, spec, fs, listing, lock, rs)
 
 # the lock at the root over the ledgers the command leaves
 def lock.of(lg: Ledgers, root: Rooted, rs: List<&2, LW.Reply>) -> Lock:
-  Ledgers{+text, +fs} = lg
-  Rooted{+at, _rel, _text, _found, +listing, +lock} = root
-  lock.read(W.spec.of(text), at, text, fs, listing, lock, rs)
+  Ledgers{+book, +fs} = lg
+  Rooted{+at, _rel, _book, _found, +listing, +lock} = root
+  lock.read(W.spec.of(Book.text(book)), at, book, fs, listing, lock, rs)
 
 # a refusal, with no effect
 def stop(+why: String) -> LP.Plan:
@@ -342,23 +349,23 @@ def add.edit(+root: Rooted, +aw: A.World) -> LP.Plan:
 
 # the ledgers a dependency added leaves, once the root's ledger is read: each
 # that records it with its entry moved
-def spread.read(rd: W.Read, +text: String, +fs: List<&2, J.Found>, +dep: M.Dep) -> Ledgers:
+def spread.read(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>, +dep: M.Dep) -> Ledgers:
   match rd:
     case W.Root{+spec}:
-      Ledgers{Sp.root.text(spec, text, dep), Sp.founds(fs, Sp.dirs(spec, text, fs), dep)}
+      Ledgers{Sp.root.book(spec, book, dep), Sp.founds(fs, Sp.dirs(spec, book, fs), dep)}
     case W.Lone{}:
-      Ledgers{text, fs}
+      Ledgers{book, fs}
     case W.Bad{_why}:
-      Ledgers{text, fs}
+      Ledgers{book, fs}
 
 # the ledgers a dependency added leaves
 def spread(lg: Ledgers, +dep: M.Dep) -> Ledgers:
-  Ledgers{+text, +fs} = lg
-  spread.read(W.spec.of(text), text, fs, dep)
+  Ledgers{+book, +fs} = lg
+  spread.read(W.spec.of(Book.text(book)), book, fs, dep)
 
 # the dependency the add records, as the root reads it
 def add.dep(root: Rooted, +aw: A.World) -> M.Dep:
-  Rooted{_at, rel, _text, _found, _listing, _lock} = root
+  Rooted{_at, rel, _book, _found, _listing, _lock} = root
   J.dep.at(W.segs.text(rel), AR.dep(aw))
 
 # the ledgers the add's own plan leaves
@@ -371,10 +378,10 @@ def add.ledgers(+root: Rooted, +aw: A.World) -> Ledgers:
 
 # what the import lines of a workspace have to stop naming, once the root's
 # ledger is read: what each ledger's entry for the dependency moves from
-def swaps.read(rd: W.Read, +text: String, +fs: List<&2, J.Found>, +dep: M.Dep) -> List<&2, Upg.Swap>:
+def swaps.read(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>, +dep: M.Dep) -> List<&2, Upg.Swap>:
   match rd:
     case W.Root{+spec}:
-      Mvs.join(Sp.swaps.read(M.parse(text), "", dep), Sp.swaps.founds(fs, Sp.dirs(spec, text, fs), dep))
+      Mvs.join(Sp.swaps.read(Book.read(book), "", dep), Sp.swaps.founds(fs, Sp.dirs(spec, book, fs), dep))
     case W.Lone{}:
       []
     case W.Bad{_why}:
@@ -383,15 +390,15 @@ def swaps.read(rd: W.Read, +text: String, +fs: List<&2, J.Found>, +dep: M.Dep) -
 # what the import lines of a workspace have to stop naming, for a dependency
 # added to the ledgers a command found
 def swaps.of(lg: Ledgers, +dep: M.Dep) -> List<&2, Upg.Swap>:
-  Ledgers{+text, +fs} = lg
-  swaps.read(W.spec.of(text), text, fs, dep)
+  Ledgers{+book, +fs} = lg
+  swaps.read(W.spec.of(Book.text(book)), book, fs, dep)
 
 # the members imported by their hash that moves of import lines move in turn:
 # one whose own import lines move has another hash (ws/moved.bend,
 # laws/HashedMemberMovesCascade.bend), against the ledgers the add leaves
 def swaps.turn(lg: Ledgers, +ss: List<&2, Upg.Swap>, +listing: LW.Listing, +lock: String) -> List<&2, Upg.Swap>:
-  Ledgers{+text, +fs} = lg
-  Mv.swaps(Mv.cascade(Mv.ctx(text, fs, J.files(Mvs.listing(ss, listing)), lock, "")))
+  Ledgers{+book, +fs} = lg
+  Mv.swaps(Mv.cascade(Mv.ctx(book, fs, J.files(Mvs.listing(ss, listing)), lock, "")))
 
 # moves with those they make in turn, once it is known whether there are any
 def swaps.on(ss: List<&2, Upg.Swap>, +lg: Ledgers, +listing: LW.Listing, +lock: String) -> List<&2, Upg.Swap>:
@@ -409,8 +416,8 @@ def add.swaps(+root: Rooted, +aw: A.World) -> List<&2, Upg.Swap>:
 
 # the root with its files as moves of their import lines leave them
 def rooted.moved(root: Rooted, +ss: List<&2, Upg.Swap>) -> Rooted:
-  Rooted{at, rel, text, found, listing, lock} = root
-  Rooted{at, rel, text, found, Mvs.listing(ss, listing), lock}
+  Rooted{at, rel, book, found, listing, lock} = root
+  Rooted{at, rel, book, found, Mvs.listing(ss, listing), lock}
 
 # the root's lock over what the add leaves, with the answers the add has for
 # it first
@@ -424,7 +431,7 @@ def add.lock(+root: Rooted, world: AR.World) -> Lock:
 def spread.writes(was: Ledgers, now: Ledgers, +name: String) -> List<&2, LP.Effect>:
   Ledgers{+ot, os} = was
   Ledgers{+nt, ns} = now
-  Sp.write(name, R.toml(), ot, nt, Sp.writes(name, os, ns))
+  Sp.write(name, R.toml(), Book.text(ot), Book.text(nt), Sp.writes(name, os, ns))
 
 # what the add writes under the root besides its own effects, run from where
 # it runs: every other ledger it moves the dependency in, and every file

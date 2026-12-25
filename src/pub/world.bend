@@ -1,6 +1,6 @@
 # pub/world: what `ez publish` reads. The directory the project is in
-# (`here`), which git is asked about; the ledger's text, None when there is no
-# ez.toml; and the answers to the questions the planner (pub/plan.bend)
+# (`here`), which git is asked about; ez.toml beside its lock
+# (lock/book.bend), None when there is no ez.toml; and the answers to the questions the planner (pub/plan.bend)
 # asked. There is no field for BEND_LIB, the hub or the clock, because the
 # planner reads none of them.
 #
@@ -16,6 +16,7 @@
 # asks it last, once every check that can be made before it has passed.
 import Base
 import ../tool/world.bend as TW
+import ../lock/book.bend as Book
 
 # a question the planner asks
 type Ask is Data:
@@ -37,7 +38,7 @@ type Reply is Data:
 
 # everything `ez publish` reads
 type World is Data:
-  World{here: String, ledger: Maybe<&2, String>, replies: List<&2, Reply>}
+  World{here: String, ledger: Maybe<&2, Book.Book>, replies: List<&2, Reply>}
 
 # the ledger's path, which is fixed
 def toml() -> String:
@@ -48,8 +49,8 @@ def here(world: World) -> String:
   World{h, _ledger, _replies} = world
   h
 
-# the ledger's text, None when there is no ez.toml
-def ledger(world: World) -> Maybe<&2, String>:
+# the ledger, None when there is no ez.toml
+def ledger(world: World) -> Maybe<&2, Book.Book>:
   World{_here, l, _replies} = world
   l
 

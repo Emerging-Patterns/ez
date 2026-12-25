@@ -17,6 +17,7 @@ import ../io/file.bend as F
 import ../lock/run.bend as Run
 import ../lock/up.bend as Up
 import ../lock/world.bend as W
+import ../lock/book.bend as Book
 import ./world.bend as A
 import ../ws/run.bend as WsRun
 import ./relock.bend as AR
@@ -75,7 +76,7 @@ def run(  # noqa: L001 IO entry of the command
     h : Result<&1, &1, U32 & String, String> <- IO.get_env("HOME")
     +home : String <- IO.pure(String, Run.env.text(h))
     pinned : String <- WsRun.add.ref(home, target, ref)
-    led : Maybe<&2, String> <- F.read(A.toml())
+    led : Maybe<&2, Book.Book> <- WsRun.book.here()
     ig : Maybe<&2, String> <- F.read(A.ignore.file())
     ls : W.Listing <- Run.read.listing()
     ws : Rel.Ws <- WsRun.relock.ws()

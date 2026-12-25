@@ -4,7 +4,7 @@
 #
 # This guarantee is proved over the plan `ez doctor` runs
 # (`src/doctor/plan.bend`). `DP.relock(w, fs)` is the World doctor puts to
-# the lock planner: a plain `ez lock` over the ledger's text, the sources
+# the lock planner: a plain `ez lock` over the ledger, the sources
 # `fs` git listed, and every tree doctor read from `BEND_LIB`, a hub
 # package's judged as the hub's bytes and a git package's as `ez lock`
 # judges one it finds there. When a lock is there and the lock planner asks
@@ -24,7 +24,7 @@
 # reports absent has no manifest there.
 #
 # `DP.relock(w, fs)` is the World doctor puts to the lock planner over the
-# sources `fs`: a plain `ez lock` over the ledger's text, tools and all, the
+# sources `fs`: a plain `ez lock` over the ledger, tools and all, the
 # lock as it is, every tree the World read from BEND_LIB, and every name's
 # file it read there. `P.wants` of it is what the lock planner still asks
 # about packages, which once doctor has asked everything it can is the

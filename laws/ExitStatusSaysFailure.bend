@@ -79,6 +79,7 @@ import ../src/lock/plan.bend as P
 import ../src/doctor/world.bend as DW
 import ../src/doctor/plan.bend as DP
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/relock.bend as AR

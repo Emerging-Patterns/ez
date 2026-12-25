@@ -21,6 +21,8 @@ import ../ledger/manifest.bend as M
 import ../pkg/path.bend as P
 import ../pkg/pkg.bend as K
 import ../lock/world.bend as LW
+import ../lock/lock.bend as L
+import ../lock/book.bend as Book
 import ./doctor.bend as Doc
 import ./relock.bend as Rel
 
@@ -126,25 +128,25 @@ def at.root(go: Unit -> IO(Unit)) -> IO(Unit):
 # the ledger `ez lock` is planned from
 
 # every listed ez.toml, read
-def read.found(ps: List<&2, String>) -> IO(List<&2, J.Found>):
+def read.found(ps: List<&2, String>, +pn: L.Pins) -> IO(List<&2, J.Found>):
   match ps:
     case []:
       IO.pure(List<&2, J.Found>, [])
     case +hd <> tl:
       do IO<List<&2, J.Found>>:
         mm : Maybe<&2, String> <- F.read(hd)
-        rest : List<&2, J.Found> <- read.found(tl)
-        return J.Found{hd, F.text_of(mm)} <> rest
+        rest : List<&2, J.Found> <- read.found(tl, pn)
+        return J.found(hd, F.text_of(mm), pn) <> rest
 
 # the ledger `ez lock` is planned from, what an upgrade needs to write its
 # pins back, and the answers the lock reads the workspace's members from
 type Planned is Data:  # noqa: L001 carried between the IO driver's steps
-  Planned{ledger: Maybe<&2, String>, back: U.Back, seeds: List<&2, LW.Reply>}
+  Planned{ledger: Maybe<&2, Book.Book>, back: U.Back, seeds: List<&2, LW.Reply>}
 
 # the joint ledger, as the lock reads it, or the refusal that leaves none
 def joint.at(
   jj: J.Joint,
-  +text: String,
+  +book: Book.Book,
   +spec: W.Spec,
   +fs: List<&2, J.Found>,
   +files: List<&2, K.Source>,
@@ -152,17 +154,17 @@ def joint.at(
 ) -> IO(Planned):
   match jj:
     case J.Lone{}:
-      IO.pure(Planned, Planned{Some{text}, U.Alone{}, []})
+      IO.pure(Planned, Planned{Some{book}, U.Alone{}, []})
     case J.Clash{why}:
       IO.die(Planned, 1, why)
     case J.Joint{+mm}:
-      IO.pure(Planned, Planned{Some{Rend.show(mm)}, U.Back{text, spec, fs, lock},
+      IO.pure(Planned, Planned{Some{Book.alone(Rend.show(mm))}, U.Back{book, spec, fs, lock},
         J.seeds(J.Joint{mm}, files)})
 
 # a workspace root's ledger joined with every member's, once git listed them
 def joint.listed(
   ok: Bool,
-  +text: String,
+  +book: Book.Book,
   +spec: W.Spec,
   +out: String,
   +files: List<&2, K.Source>
@@ -170,44 +172,44 @@ def joint.listed(
   match ok:
     case True{}:
       do IO<Planned>:
-        +fs : List<&2, J.Found> <- read.found(Args.nonempty(String.lines(out)))
+        +fs : List<&2, J.Found> <- read.found(Args.nonempty(String.lines(out)), Book.held(book))
         lk : Maybe<&2, String> <- F.read("ez.lock.toml")
-        joint.at(J.joint(text, fs, files), text, spec, fs, files, F.text_of(lk))
+        joint.at(J.joint(book, fs, files), book, spec, fs, files, F.text_of(lk))
     case False{}:
       IO.die(Planned, 1,
         "ez: a workspace is locked from the ez.toml files git tracks, and git could not list them: " ++
           String.trim(out))
 
 # a workspace root's ledger joined with every member's
-def joint.go(+text: String, +spec: W.Spec, +files: List<&2, K.Source>) -> IO(Planned):
+def joint.go(+book: Book.Book, +spec: W.Spec, +files: List<&2, K.Source>) -> IO(Planned):
   do IO<Planned>:
     +out : String <- Sn.exec(["git", "-c", "core.quotepath=off", "ls-files", "--", ":(glob)**/ez.toml"])
-    joint.listed(Sn.ok(out), text, spec, Sn.text(out), files)
+    joint.listed(Sn.ok(out), book, spec, Sn.text(out), files)
 
 # what one ledger's text says: no workspace, read as it is; a workspace root,
 # whose members are read and joined; or a table that cannot be read, which
 # the joint ledger refuses
-def joint.read(rd: W.Read, +text: String, +files: List<&2, K.Source>) -> IO(Planned):
+def joint.read(rd: W.Read, +book: Book.Book, +files: List<&2, K.Source>) -> IO(Planned):
   match rd:
     case W.Lone{}:
-      IO.pure(Planned, Planned{Some{text}, U.Alone{}, []})
+      IO.pure(Planned, Planned{Some{book}, U.Alone{}, []})
     case W.Bad{why}:
       IO.die(Planned, 1, why)
     case W.Root{+spec}:
-      joint.go(text, spec, files)
+      joint.go(book, spec, files)
 
 # the ledger `ez lock` is planned from: ez.toml as it is, or, at a workspace
 # root, the joint ledger of the root and every member. `files` are the
 # committed `.bend` files, which a member's package is walked over.
 def ledger(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/app.bend)
-  led: Maybe<&2, String>,
+  led: Maybe<&2, Book.Book>,
   +files: List<&2, K.Source>
 ) -> IO(Planned):
   match led:
     case None{}:
       IO.pure(Planned, Planned{None{}, U.Alone{}, []})
-    case Some{+text}:
-      joint.read(W.spec.of(text), text, files)
+    case Some{+book}:
+      joint.read(W.spec.of(Book.text(book)), book, files)
 
 # ---------------------------------------------------------------------------
 # a member's own commands
@@ -262,15 +264,15 @@ def in.member(go: Unit -> IO(Unit)) -> IO(Unit):
     in.searched(st, env, go)
 
 # every listed ez.toml under a directory, read
-def read.under(+dir: String, ps: List<&2, String>) -> IO(List<&2, J.Found>):
+def read.under(+dir: String, ps: List<&2, String>, +pn: L.Pins) -> IO(List<&2, J.Found>):
   match ps:
     case []:
       IO.pure(List<&2, J.Found>, [])
     case +hd <> tl:
       do IO<List<&2, J.Found>>:
         mm : Maybe<&2, String> <- F.read(dir ++ "/" ++ hd)
-        rest : List<&2, J.Found> <- read.under(dir, tl)
-        return J.Found{hd, F.text_of(mm)} <> rest
+        rest : List<&2, J.Found> <- read.under(dir, tl, pn)
+        return J.found(hd, F.text_of(mm), pn) <> rest
 
 # the joint ledger's dependencies, or none when it has none
 def pins.joint(jj: J.Joint) -> List<&2, M.Dep>:
@@ -296,12 +298,14 @@ def files.under(+dir: String, ps: List<&2, String>) -> IO(List<&2, K.Source>):
 def pins.at(+dir: String) -> IO(List<&2, M.Dep>):
   do IO<List<&2, M.Dep>>:
     mm : Maybe<&2, String> <- F.read(dir ++ "/ez.toml")
+    lk : Maybe<&2, String> <- F.read(dir ++ "/ez.lock.toml")
+    +pn : L.Pins <- IO.pure(L.Pins, Book.pins.read(F.text_of(lk)))
     +out : String <- Sn.exec(["git", "-C", dir, "-c", "core.quotepath=off", "ls-files", "--",
       ":(glob)**/ez.toml"])
-    fs : List<&2, J.Found> <- read.under(dir, Args.nonempty(String.lines(Sn.text(out))))
+    fs : List<&2, J.Found> <- read.under(dir, Args.nonempty(String.lines(Sn.text(out))), pn)
     +bend : String <- Sn.exec(["git", "-C", dir, "-c", "core.quotepath=off", "ls-files", "--", "*.bend"])
     files : List<&2, K.Source> <- files.under(dir, Args.nonempty(String.lines(Sn.text(bend))))
-    return pins.joint(J.joint(F.text_of(mm), fs, files))
+    return pins.joint(J.joint(Book.Book{F.text_of(mm), "", pn}, fs, files))
 
 # the ref an add goes on with, in what the search found
 def ref.found(+top: String, found: R.Found, +home: String, +target: String, +ref: String) -> IO(String):
@@ -362,12 +366,13 @@ def listing.at(+dir: String) -> IO(LW.Listing):
 def rooted(+at: String, rel: List<&2, String>) -> IO(Rel.Rooted):  # noqa: L001 IO: reads the workspace
   do IO<Rel.Rooted>:
     mm : Maybe<&2, String> <- F.read(at ++ "/ez.toml")
+    +lk : Maybe<&2, String> <- F.read(at ++ "/ez.lock.toml")
+    +pn : L.Pins <- IO.pure(L.Pins, Book.pins.read(F.text_of(lk)))
     +out : String <- Sn.exec(["git", "-C", at, "-c", "core.quotepath=off", "ls-files", "--",
       ":(glob)**/ez.toml"])
-    fs : List<&2, J.Found> <- read.under(at, Args.nonempty(String.lines(Sn.text(out))))
+    fs : List<&2, J.Found> <- read.under(at, Args.nonempty(String.lines(Sn.text(out))), pn)
     ls : LW.Listing <- listing.at(at)
-    lk : Maybe<&2, String> <- F.read(at ++ "/ez.lock.toml")
-    return Rel.Rooted{at, rel, F.text_of(mm), fs, ls, F.text_of(lk)}
+    return Rel.Rooted{at, rel, Book.Book{F.text_of(mm), "", pn}, fs, ls, F.text_of(lk)}
 
 # where `ez add` or `ez remove` runs, in what the search found
 def ws.found(+top: String, found: R.Found) -> IO(Rel.Ws):
@@ -403,33 +408,48 @@ def lock.path() -> IO(String):
     st : Searched <- search()
     return lock.searched(st)
 
+# an ez.toml where ez runs with the pins of its lock, once the search was made
+def book.searched(st: Searched, toml: Maybe<&2, String>) -> IO(Maybe<&2, Book.Book>):
+  Searched{+top, +found} = st
+  do IO<Maybe<&2, Book.Book>>:
+    lk : Maybe<&2, String> <- F.read(H.lock(top, found))
+    return Book.of.files(toml, H.lock.under(found), lk)
+
+# the ez.toml where ez runs, with the pins of its lock: the root's, in a
+# workspace. None when there is no ez.toml.
+def book.here() -> IO(Maybe<&2, Book.Book>):
+  do IO<Maybe<&2, Book.Book>>:
+    mm : Maybe<&2, String> <- F.read("ez.toml")
+    st : Searched <- search()
+    book.searched(st, mm)
+
 # ---------------------------------------------------------------------------
 # `ez doctor` at a workspace root
 
 # a workspace root's ledger and every member's, read for the doctor
-def doctor.root(+text: String) -> IO(Doc.Doctored):
+def doctor.root(+book: Book.Book) -> IO(Doc.Doctored):
   do IO<Doc.Doctored>:
     +out : String <- Sn.exec(["git", "-c", "core.quotepath=off", "ls-files", "--", ":(glob)**/ez.toml"])
-    +fs : List<&2, J.Found> <- read.found(Args.nonempty(String.lines(Sn.text(out))))
+    +fs : List<&2, J.Found> <- read.found(Args.nonempty(String.lines(Sn.text(out))), Book.held(book))
     +bend : String <- Sn.exec(["git", "-c", "core.quotepath=off", "ls-files", "--", "*.bend"])
     files : List<&2, K.Source> <- files.under(".", Args.nonempty(String.lines(Sn.text(bend))))
-    return Doc.joint(J.joint(text, fs, files), text, fs)
+    return Doc.joint(J.joint(book, fs, files), book, fs)
 
 # what one ledger's text says, for the doctor
-def doctor.read(rd: W.Read, +text: String) -> IO(Doc.Doctored):
+def doctor.read(rd: W.Read, +book: Book.Book) -> IO(Doc.Doctored):
   match rd:
     case W.Lone{}:
-      IO.pure(Doc.Doctored, Doc.Doctored{Some{text}, Doc.Alone{}})
+      IO.pure(Doc.Doctored, Doc.Doctored{Some{book}, Doc.Alone{}})
     case W.Bad{why}:
-      IO.pure(Doc.Doctored, Doc.Doctored{Some{text}, Doc.Back{text, [], why}})
+      IO.pure(Doc.Doctored, Doc.Doctored{Some{book}, Doc.Back{book, [], why}})
     case W.Root{_spec}:
-      doctor.root(text)
+      doctor.root(book)
 
 # the ledger `ez doctor` judges: ez.toml as it is, or, at a workspace root,
 # the joint ledger of the root and every member
-def doctor.ledger(led: Maybe<&2, String>) -> IO(Doc.Doctored):
+def doctor.ledger(led: Maybe<&2, Book.Book>) -> IO(Doc.Doctored):
   match led:
     case None{}:
       IO.pure(Doc.Doctored, Doc.Doctored{None{}, Doc.Alone{}})
-    case Some{+text}:
-      doctor.read(W.spec.of(text), text)
+    case Some{+book}:
+      doctor.read(W.spec.of(Book.text(book)), book)

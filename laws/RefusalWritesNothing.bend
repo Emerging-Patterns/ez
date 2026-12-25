@@ -69,6 +69,7 @@ import ../src/pub/plan.bend as PP
 import ../src/lock/plan.bend as P
 import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/hub/hub.bend as Web
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
@@ -90,7 +91,7 @@ law pub_refusal_writes_nothing:
 # LAW: and its plan is that refusal and nothing else, so it writes nothing
 law pub_misnamed_writes_nothing:
   for +here: String
-  for +text: String
+  for +text: Book.Book
   for +rs: List<&2, PW.Reply>
   for +n: String
   for +e: String
@@ -101,7 +102,7 @@ law pub_misnamed_writes_nothing:
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
   for +why: String
-  for g: {M.parse(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
+  for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
   for u: {PP.naming(pa, pv) == PP.Unnamed{why} : PP.Named}
   {PP.plan(PW.World{here, Some{text}, rs}) == P.Plan{[], P.Refused{why}} : P.Plan}
 

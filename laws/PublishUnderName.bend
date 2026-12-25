@@ -38,6 +38,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/pub/world.bend as PW
 import ../src/pub/plan.bend as PP
 import ../src/lock/plan.bend as P
+import ../src/lock/book.bend as Book
 import ../src/git/git.bend as Git
 import ../src/init/plan.bend as IP
 
@@ -141,7 +142,7 @@ law upload_by_name:
 # nothing
 law pub_misnamed_stops:
   for +here: String
-  for +text: String
+  for +text: Book.Book
   for +rs: List<&2, PW.Reply>
   for +n: String
   for +e: String
@@ -152,7 +153,7 @@ law pub_misnamed_stops:
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
   for +why: String
-  for g: {M.parse(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
+  for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
   for u: {PP.naming(pa, pv) == PP.Unnamed{why} : PP.Named}
   {PP.stops(PW.World{here, Some{text}, rs}) == True{} : Bool}
 
@@ -160,7 +161,7 @@ law pub_misnamed_stops:
 # name
 law pub_named_uploads_named:
   for +here: String
-  for +text: String
+  for +text: Book.Book
   for +rs: List<&2, PW.Reply>
   for +n: String
   for +e: String
@@ -171,7 +172,7 @@ law pub_named_uploads_named:
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
   for +nv: String
-  for g: {M.parse(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
+  for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
   for u: {PP.naming(pa, pv) == PP.ByName{nv} : PP.Named}
   {PP.upload(PW.World{here, Some{text}, rs}) == PW.Upload{PP.entry(PW.World{here, Some{text}, rs}), nv,
     PP.said(PW.World{here, Some{text}, rs})} : PW.Ask}
@@ -179,7 +180,7 @@ law pub_named_uploads_named:
 # LAW: and one whose ledger names none asks for the upload by hash
 law pub_unnamed_uploads_by_hash:
   for +here: String
-  for +text: String
+  for +text: Book.Book
   for +rs: List<&2, PW.Reply>
   for +n: String
   for +e: String
@@ -189,7 +190,7 @@ law pub_unnamed_uploads_by_hash:
   for +pv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for g: {M.parse(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
+  for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
   for u: {PP.naming(pa, pv) == PP.ByHash{} : PP.Named}
   {PP.upload(PW.World{here, Some{text}, rs}) == PW.Upload{PP.entry(PW.World{here, Some{text}, rs}), "",
     PP.said(PW.World{here, Some{text}, rs})} : PW.Ask}
@@ -198,7 +199,7 @@ law pub_unnamed_uploads_by_hash:
 # import line by the name it was published under
 law pub_reports_name:
   for +here: String
-  for +text: String
+  for +text: Book.Book
   for +rs: List<&2, PW.Reply>
   for +n: String
   for +e: String
@@ -209,7 +210,7 @@ law pub_reports_name:
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
   for +nv: String
-  for g: {M.parse(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
+  for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
   for u: {PP.naming(pa, pv) == PP.ByName{nv} : PP.Named}
   for ok: {PP.succeeds(PW.World{here, Some{text}, rs}) == True{} : Bool}
   {P.said(PP.plan(PW.World{here, Some{text}, rs})) == [PP.hash(PW.World{here, Some{text}, rs}),

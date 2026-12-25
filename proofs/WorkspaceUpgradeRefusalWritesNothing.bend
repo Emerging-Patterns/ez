@@ -3,6 +3,7 @@ import Base
 import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
@@ -59,22 +60,22 @@ def plain_refused(
 # a workspace's plan that refuses writes nothing, upgrade or not
 def up_refused_at(
   up: Bool,
-  +text: String,
+  +book: Book.Book,
   +spec: WWorkspace.Spec,
   +fs: List<&2, J.Found>,
   +lock: String,
   +world: W.World,
-  +er: {P.refuses(UUp.world.at(up, text, fs, lock, world)) == True{} : Bool}
-) -> {P.writes(UUp.plan.at(up, UUp.Back{text, spec, fs, lock}, world)) == False{} : Bool}:
+  +er: {P.refuses(UUp.world.at(up, book, fs, lock, world)) == True{} : Bool}
+) -> {P.writes(UUp.plan.at(up, UUp.Back{book, spec, fs, lock}, world)) == False{} : Bool}:
   match up:
     case True{}:
-      +w2 = UUp.up.world(UUp.up.of(text, fs, lock, world))
+      +w2 = UUp.up.world(UUp.up.of(book, fs, lock, world))
       %Equal.sym(Bool, P.refuses(w2), True{}, er)
-        : {P.writes(UUp.edits.put(_, Mv.edits(Mv.swaps(Mv.cascade(Mv.ctx(text, fs, UUp.files.of(world), lock,
+        : {P.writes(UUp.edits.put(_, Mv.edits(Mv.swaps(Mv.cascade(Mv.ctx(book, fs, UUp.files.of(world), lock,
             W.args.only(world)))), UUp.files.of(world)),
-          UUp.plan.back(P.plan(w2), UUp.writes(UUp.Back{text, spec, fs, lock}, P.ledger.next(w2)))))
+          UUp.plan.back(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)))))
           == False{} : Bool}
-      back_plan_writes_none(P.plan(w2), UUp.writes(UUp.Back{text, spec, fs, lock}, P.ledger.next(w2)),
+      back_plan_writes_none(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)),
         L1.lock_refusal_writes_nothing(w2, er))
     case False{}:
       plain_refused(String.is_empty(Mv.stale.world(lock, world)), Mv.stale.world(lock, world), world, er)
@@ -83,5 +84,5 @@ def Laws.up_refusal_writes_nothing(back, world, er):
   match back:
     case UUp.Alone{}:
       L1.lock_refusal_writes_nothing(world, er)
-    case UUp.Back{+text, +spec, +fs, +lock}:
-      up_refused_at(W.args.upgrade(world), text, spec, fs, lock, world, er)
+    case UUp.Back{+book, +spec, +fs, +lock}:
+      up_refused_at(W.args.upgrade(world), book, spec, fs, lock, world, er)

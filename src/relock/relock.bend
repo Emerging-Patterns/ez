@@ -14,26 +14,27 @@
 import Base
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
+import ../lock/book.bend as Book
 
 # the ledger's path, which is fixed
 def toml() -> String:
   "ez.toml"
 
 # what ez.toml holds once a plan has run, when it held `was` before
-def ledger.of(wrote: P.Wrote, was: Maybe<&2, String>) -> Maybe<&2, String>:
+def ledger.of(wrote: P.Wrote, was: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
   match wrote:
     case P.Kept{}:
       was
     case P.Put{text}:
-      Some{text}
+      Some{Book.alone(text)}
 
 # the ledger an edit leaves, when ez.toml held `was` before it
-def ledger(pl: P.Plan, was: Maybe<&2, String>) -> Maybe<&2, String>:
+def ledger(pl: P.Plan, was: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
   ledger.of(P.put.plan(pl, toml()), was)
 
 # the World a plain `ez lock` reads, run in `here` over a ledger, the `.bend`
 # files git lists, and the answers it was given. It asks the upgrade nothing.
-def world(+here: String, ledger: Maybe<&2, String>, listing: W.Listing, rs: List<&2, W.Reply>) -> W.World:
+def world(+here: String, ledger: Maybe<&2, Book.Book>, listing: W.Listing, rs: List<&2, W.Reply>) -> W.World:
   W.World{W.Args{False{}, "", here}, ledger, listing, rs, []}
 
 # how a plan ends

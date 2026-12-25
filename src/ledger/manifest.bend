@@ -207,35 +207,6 @@ def tools(ss: List<&2, T.Sect>) -> List<&2, Cli>:
     case []:
       []
 
-# a dependency with no hash cannot be resolved, so it is reported by name
-def missing.at(bad: Bool, name: String, rest: String) -> String:
-  match bad:
-    case True{}:
-      name
-    case False{}:
-      rest
-
-# a `[deps.<name>]` section is missing its hash when the key is absent
-def missing.is(sect: T.Sect) -> Bool:
-  T.Sect{n, +ps} = sect
-  Bool.and(String.starts_with(n, "deps."),
-    Bool.and(Bool.not(flag(value(ps, "workspace"))), String.is_empty(value(ps, "hash"))))
-
-# the first dependency section with no hash, or "" when every one has one
-def missing(ss: List<&2, T.Sect>) -> String:
-  match ss:
-    case +h <> t:
-      missing.at(missing.is(h), name_of(h), missing(t))
-    case []:
-      ""
-
-# the first problem with the document, or "" when there is none. A syntax error
-# comes first, since a section that did not parse cannot be judged.
-def problem(+bad: String, +miss: String) -> String:
-  Bool.pick(String, String.is_empty(bad),
-    Bool.pick(String, String.is_empty(miss), "", miss ++ " has no hash"),
-    bad)
-
 # the ledger, once the document is known to be sound
 def build(+ss: List<&2, T.Sect>) -> Read:
   Good{Manifest{value(pairs_of(ss, "package"), "name"),
@@ -245,7 +216,7 @@ def build(+ss: List<&2, T.Sect>) -> Read:
     value(pairs_of(ss, "package"), "publish-as"),
     value(pairs_of(ss, "package"), "version"), deps(ss), tools(ss)}}
 
-# the ledger, or the problem that stopped it
+# the ledger's asks, or the syntax error that stopped it
 def read.go(ok: Bool, why: String, ss: List<&2, T.Sect>) -> Read:
   match ok:
     case True{}:
@@ -253,17 +224,18 @@ def read.go(ok: Bool, why: String, ss: List<&2, T.Sect>) -> Read:
     case False{}:
       Bad{why}
 
-# the sections judged, then read
+# the sections read, once the document is known to be sound
 def read(+bad: String, +ss: List<&2, T.Sect>) -> Read:
-  read.go(String.is_empty(problem(bad, missing(ss))),
-    problem(bad, missing(ss)), ss)
+  read.go(String.is_empty(bad), bad, ss)
 
 # the parsed document, taken apart
 def parse.go(toml: T.Toml) -> Read:
   T.Toml{bad, _name, _pairs, sects} = toml
   read(bad, sects)
 
-# the ledger written in an ez.toml
+# what an ez.toml asks for, on its own. A dependency may have no hash here:
+# lock/book.bend reads the asks with the pins the lock holds, and every
+# command that needs a pin reads the ledger there.
 def parse(text: String) -> Read:
   parse.go(T.parse(text))
 

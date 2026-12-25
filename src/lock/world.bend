@@ -4,9 +4,11 @@
 # the planner asks by IO, and executes the plan the planner returns. The
 # design is docs/rfc/ez-lock-planner.md.
 #
-# A World is the ledger's text, the committed `.bend` files, one answer per
-# package the planner asked about, and, under `--upgrade`, one answer per
-# question the upgrade asked (lock/up.bend). There is no field for the
+# A World is ez.toml beside its lock (lock/book.bend), the committed `.bend`
+# files, one answer per package the planner asked about, and, under
+# `--upgrade`, one answer per question the upgrade asked (lock/up.bend). The
+# lock is there for the pins it holds, which answer what ez.toml asks for
+# (laws/AskReadsWithItsPin.bend). There is no field for the
 # environment, the clock, untracked files, `.ez/origins.toml` or BEND_LIB's
 # path, because the lock reads none of them. A package a dependency imports
 # by `<name>@<version>` adds two questions, asked only when the ledger does
@@ -16,6 +18,7 @@
 # verdicts.
 import Base
 import ./lock.bend as L
+import ./book.bend as Book
 import ./up.bend as Up
 import ../ledger/upgrade.bend as U
 import ../ledger/manifest.bend as M
@@ -74,11 +77,11 @@ type Answer is Data:
 type Reply is Data:
   Reply{ask: Ask, answer: Answer}
 
-# everything `ez lock` reads. The ledger is ez.toml's text, or None when
-# there is no ez.toml. `ups` answers the upgrade's questions, and is empty for
+# everything `ez lock` reads. The ledger is ez.toml with the pins of the lock
+# beside it, or None when there is no ez.toml. `ups` answers the upgrade's questions, and is empty for
 # a plain lock, which asks none.
 type World is Data:
-  World{args: Args, ledger: Maybe<&2, String>, listing: Listing,
+  World{args: Args, ledger: Maybe<&2, Book.Book>, listing: Listing,
     replies: List<&2, Reply>, ups: List<&2, Up.Reply>}
 
 # what the planner makes of one answer: the files and their texts, once every
@@ -124,8 +127,8 @@ def args.here(world: World) -> String:
   World{args, _ledger, _listing, _replies, _ups} = world
   here.of(args)
 
-# the ledger's text
-def ledger.of(world: World) -> Maybe<&2, String>:
+# the ledger, with the pins of the lock beside it
+def ledger.of(world: World) -> Maybe<&2, Book.Book>:
   World{_args, ledger, _listing, _replies, _ups} = world
   ledger
 
@@ -439,15 +442,15 @@ def names.of(js: List<&2, Judged>) -> List<&2, L.Name>:
 
 # the ledger, read. A missing one is refused as a ledger that does not
 # parse: only `ez init` makes a ledger, and a lock of none is not a lock.
-def parsed(ledger: Maybe<&2, String>) -> M.Read:
+def parsed(ledger: Maybe<&2, Book.Book>) -> M.Read:
   match ledger:
     case None{}:
       M.Bad{"no ez.toml here; ez lock works on a project's ledger, and ez init makes one"}
-    case Some{text}:
-      M.parse(text)
+    case Some{book}:
+      Book.read(book)
 
 # the origins a ledger records
-def origins(+ledger: Maybe<&2, String>) -> List<&2, L.Origin>:
+def origins(+ledger: Maybe<&2, Book.Book>) -> List<&2, L.Origin>:
   L.ledger.read(parsed(ledger))
 
 # the dependency ez.toml names `name`, as `M.dep` finds it
@@ -456,7 +459,7 @@ def dep(world: World, name: String) -> M.Dep:
   M.dep(parsed(ledger), name)
 
 # the hub a ledger names
-def ledger.hub(+ledger: Maybe<&2, String>) -> String:
+def ledger.hub(+ledger: Maybe<&2, Book.Book>) -> String:
   M.hub_of(parsed(ledger))
 
 # ---------------------------------------------------------------------------
@@ -465,7 +468,7 @@ def ledger.hub(+ledger: Maybe<&2, String>) -> String:
 # a plain lock's is ez.toml as it is. An upgrade's is what the upgrade
 # decides on its answers: the ledger it writes, or its refusal, or the
 # questions it still has.
-def next.up(up: Bool, +only: String, +ledger: Maybe<&2, String>, ups: List<&2, Up.Reply>) -> Up.Next:
+def next.up(up: Bool, +only: String, +ledger: Maybe<&2, Book.Book>, ups: List<&2, Up.Reply>) -> Up.Next:
   match up:
     case False{}:
       Up.plain(parsed(ledger))
@@ -473,7 +476,7 @@ def next.up(up: Bool, +only: String, +ledger: Maybe<&2, String>, ups: List<&2, U
       Up.next(only, parsed(ledger), ups)
 
 # what the upgrade decides on a World, or nothing around a plain lock
-def next(args: Args, +ledger: Maybe<&2, String>, ups: List<&2, Up.Reply>) -> Up.Next:
+def next(args: Args, +ledger: Maybe<&2, Book.Book>, ups: List<&2, Up.Reply>) -> Up.Next:
   Args{up, +only, _here} = args
   next.up(up, only, ledger, ups)
 

@@ -10,6 +10,7 @@ import ../../src/ledger/ignore.bend as I
 import ../../src/ledger/upgrade.bend as U
 import ../../src/lock/world.bend as W
 import ../../src/lock/up.bend as Up
+import ../../src/lock/book.bend as Book
 import ../../src/add/world.bend as A
 import ../../laws/GitignoreAllowlistIsLedger.bend as L1
 import ../../laws/defs/LockInputs.bend as D1
@@ -632,7 +633,7 @@ def ok_next(only, r, rs):
 # LAW: and so does every decision `ez lock` makes on a World, plain or not
 law ok_world:
   for +args: W.Args
-  for +ledger: Maybe<&2, String>
+  for +ledger: Maybe<&2, Book.Book>
   for +ups: List<&2, Up.Reply>
   ok.next(W.next(args, ledger, ups), D2.ignore.said(Up.text.said(ups, Up.Ignore{})))
 

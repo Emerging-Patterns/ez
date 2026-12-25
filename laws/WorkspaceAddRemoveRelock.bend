@@ -21,6 +21,7 @@ import ../src/ledger/render.bend as Rend
 import ../src/ledger/upgrade.bend as U
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/moves.bend as Mvs
 import ../src/add/relock.bend as AR
@@ -97,7 +98,7 @@ law keep_root:
   for +spec: WWorkspace.Spec
   for +mm: M.Manifest
   for ws: {WWorkspace.spec.of(old) == WWorkspace.Root{spec} : WWorkspace.Read}
-  for rd: {M.parse(text) == M.Good{mm} : M.Read}
+  for rd: {Book.read(Book.alone(text)) == M.Good{mm} : M.Read}
   {Rel.keep(old, text) == UUp.root.text(mm, spec, WWorkspace.root.of(old)) : String}
 
 # LAW: and a root with no `[workspace]` table is written as it is
@@ -140,55 +141,55 @@ law edit_member:
 # LAW: the ledgers a command at the root leaves are the one it writes as the
 # root's, and every other as git lists it
 law ledgers_root:
-  for +new: String
-  for +text: String
+  for +new: Book.Book
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
-  {Rel.ledgers.at([], new, text, fs) == Rel.Ledgers{new, fs} : Rel.Ledgers}
+  {Rel.ledgers.at([], new, book, fs) == Rel.Ledgers{new, fs} : Rel.Ledgers}
 
 # LAW: and those a command in a member leaves are the root's, and every
 # other, the member's ez.toml holding the one it writes
 law ledgers_member:
   for hd: String
   for tl: List<&2, String>
-  for +new: String
-  for +text: String
+  for +new: Book.Book
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
-  {Rel.ledgers.at(hd <> tl, new, text, fs)
-    == Rel.Ledgers{text, Rel.put.found(fs, Path.join(WWorkspace.segs.text(hd <> tl), "ez.toml"), new)} : Rel.Ledgers}
+  {Rel.ledgers.at(hd <> tl, new, book, fs)
+    == Rel.Ledgers{book, Rel.put.found(fs, Path.join(WWorkspace.segs.text(hd <> tl), "ez.toml"), new)} : Rel.Ledgers}
 
-# LAW: a listed ez.toml at that path holds the text the command writes
+# LAW: a listed ez.toml at that path holds what the command writes
 law put_found_hit:
   for +path: String
-  for was: String
+  for was: Book.Book
   for tl: List<&2, J.Found>
-  for +text: String
-  {Rel.put.found(J.Found{path, was} <> tl, path, text) == J.Found{path, text} <> Rel.put.found(tl, path, text)
+  for +book: Book.Book
+  {Rel.put.found(J.Found{path, was} <> tl, path, book) == J.Found{path, book} <> Rel.put.found(tl, path, book)
     : List<&2, J.Found>}
 
 # LAW: and every other holds what it held
 law put_found_miss:
   for +fp: String
-  for was: String
+  for was: Book.Book
   for tl: List<&2, J.Found>
   for +path: String
-  for +text: String
+  for +book: Book.Book
   for other: {String.eq(fp, path) == False{} : Bool}
-  {Rel.put.found(J.Found{fp, was} <> tl, path, text) == J.Found{fp, was} <> Rel.put.found(tl, path, text)
+  {Rel.put.found(J.Found{fp, was} <> tl, path, book) == J.Found{fp, was} <> Rel.put.found(tl, path, book)
     : List<&2, J.Found>}
 
 # LAW: the ledger the command writes is the one those ledgers hold
 law ledgers_write:
   for at: String
   for rel: List<&2, String>
-  for +text: String
+  for +book: Book.Book
   for fs: List<&2, J.Found>
   for listing: W.Listing
   for lock: String
   for pl: P.Plan
-  for was: Maybe<&2, String>
+  for was: Maybe<&2, Book.Book>
   for +new: String
   for put: {P.put.plan(pl, "ez.toml") == P.Put{new} : P.Wrote}
-  {Rel.ledgers(Rel.Rooted{at, rel, text, fs, listing, lock}, pl, was) == Rel.ledgers.at(rel, new, text, fs)
+  {Rel.ledgers(Rel.Rooted{at, rel, book, fs, listing, lock}, pl, was) == Rel.ledgers.at(rel, Book.alone(new), book, fs)
     : Rel.Ledgers}
 
 # LAW: the lock over those ledgers is exactly the plan a plain `ez lock` at the
@@ -198,54 +199,55 @@ law ledgers_write:
 law lock_root_plain:
   for +at: String
   for rel: List<&2, String>
-  for was: String
+  for was: Book.Book
   for found: List<&2, J.Found>
   for +listing: W.Listing
   for +lock: String
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for rs: List<&2, W.Reply>
   for +spec: WWorkspace.Spec
   for +mm: M.Manifest
-  for ws: {WWorkspace.spec.of(text) == WWorkspace.Root{spec} : WWorkspace.Read}
-  for jj: {J.joint(text, fs, J.files(listing)) == J.Joint{mm} : J.Joint}
-  {Rel.lock.plan(Rel.lock.of(Rel.Ledgers{text, fs}, Rel.Rooted{at, rel, was, found, listing, lock}, rs))
-    == UUp.plan(UUp.Back{text, spec, fs, lock}, W.World{W.Args{False{}, "", at}, Some{Rend.show(mm)}, listing,
-      List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs), []}) : P.Plan}
+  for ws: {WWorkspace.spec.of(Book.text(book)) == WWorkspace.Root{spec} : WWorkspace.Read}
+  for jj: {J.joint(book, fs, J.files(listing)) == J.Joint{mm} : J.Joint}
+  {Rel.lock.plan(Rel.lock.of(Rel.Ledgers{book, fs}, Rel.Rooted{at, rel, was, found, listing, lock}, rs))
+    == UUp.plan(UUp.Back{book, spec, fs, lock}, W.World{W.Args{False{}, "", at},
+        Some{Book.alone(Rend.show(mm))}, listing,
+        List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs), []}) : P.Plan}
 
 # LAW: and when those ledgers cannot be joined it refuses with why, with no
 # effect
 law lock_root_clash:
   for +at: String
   for rel: List<&2, String>
-  for was: String
+  for was: Book.Book
   for found: List<&2, J.Found>
   for +listing: W.Listing
   for +lock: String
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for rs: List<&2, W.Reply>
   for +spec: WWorkspace.Spec
   for +why: String
-  for ws: {WWorkspace.spec.of(text) == WWorkspace.Root{spec} : WWorkspace.Read}
-  for jj: {J.joint(text, fs, J.files(listing)) == J.Clash{why} : J.Joint}
-  {Rel.lock.plan(Rel.lock.of(Rel.Ledgers{text, fs}, Rel.Rooted{at, rel, was, found, listing, lock}, rs))
+  for ws: {WWorkspace.spec.of(Book.text(book)) == WWorkspace.Root{spec} : WWorkspace.Read}
+  for jj: {J.joint(book, fs, J.files(listing)) == J.Clash{why} : J.Joint}
+  {Rel.lock.plan(Rel.lock.of(Rel.Ledgers{book, fs}, Rel.Rooted{at, rel, was, found, listing, lock}, rs))
     == P.Plan{[], P.Refused{why}} : P.Plan}
 
 # LAW: as it does when the root's `[workspace]` table cannot be read
 law lock_root_bad:
   for +at: String
   for rel: List<&2, String>
-  for was: String
+  for was: Book.Book
   for found: List<&2, J.Found>
   for +listing: W.Listing
   for +lock: String
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for rs: List<&2, W.Reply>
   for +why: String
-  for ws: {WWorkspace.spec.of(text) == WWorkspace.Bad{why} : WWorkspace.Read}
-  {Rel.lock.plan(Rel.lock.of(Rel.Ledgers{text, fs}, Rel.Rooted{at, rel, was, found, listing, lock}, rs))
+  for ws: {WWorkspace.spec.of(Book.text(book)) == WWorkspace.Bad{why} : WWorkspace.Read}
+  {Rel.lock.plan(Rel.lock.of(Rel.Ledgers{book, fs}, Rel.Rooted{at, rel, was, found, listing, lock}, rs))
     == P.Plan{[], P.Refused{why}} : P.Plan}
 
 # LAW: `ez add` in a workspace locks the ledgers it leaves and the files its
@@ -263,24 +265,24 @@ law add_ws_locks_what_it_writes:
 law rooted_moved_files:
   for at: String
   for rel: List<&2, String>
-  for text: String
+  for book: Book.Book
   for found: List<&2, J.Found>
   for +listing: W.Listing
   for lock: String
   for +ss: List<&2, U.Swap>
-  {Rel.rooted.moved(Rel.Rooted{at, rel, text, found, listing, lock}, ss)
-    == Rel.Rooted{at, rel, text, found, Mvs.listing(ss, listing), lock} : Rel.Rooted}
+  {Rel.rooted.moved(Rel.Rooted{at, rel, book, found, listing, lock}, ss)
+    == Rel.Rooted{at, rel, book, found, Mvs.listing(ss, listing), lock} : Rel.Rooted}
 
 # LAW: the ledgers it leaves are those its own plan leaves, each that records
 # the dependency with its entry moved to the one the add records
 law add_ws_leaves_moved_ledgers:
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +dep: M.Dep
   for +spec: WWorkspace.Spec
-  for ws: {WWorkspace.spec.of(text) == WWorkspace.Root{spec} : WWorkspace.Read}
-  {Rel.spread(Rel.Ledgers{text, fs}, dep) == Rel.Ledgers{Sp.root.text(spec, text, dep),
-    Sp.founds(fs, Sp.dirs(spec, text, fs), dep)} : Rel.Ledgers}
+  for ws: {WWorkspace.spec.of(Book.text(book)) == WWorkspace.Root{spec} : WWorkspace.Read}
+  {Rel.spread(Rel.Ledgers{book, fs}, dep) == Rel.Ledgers{Sp.root.book(spec, book, dep),
+    Sp.founds(fs, Sp.dirs(spec, book, fs), dep)} : Rel.Ledgers}
 
 # LAW: what it writes besides its own effects is each ledger that is not what
 # its own plan left it, and each file its moves change, every path taken from
@@ -294,13 +296,13 @@ law add_ws_writes_moves:
 
 # LAW: with the root's ledger among them, at its own path
 law spread_writes_root:
-  for +ot: String
+  for +ot: Book.Book
   for os: List<&2, J.Found>
-  for +nt: String
+  for +nt: Book.Book
   for ns: List<&2, J.Found>
   for +name: String
   {Rel.spread.writes(Rel.Ledgers{ot, os}, Rel.Ledgers{nt, ns}, name)
-    == Sp.write(name, "ez.toml", ot, nt, Sp.writes(name, os, ns)) : List<&2, P.Effect>}
+    == Sp.write(name, "ez.toml", Book.text(ot), Book.text(nt), Sp.writes(name, os, ns)) : List<&2, P.Effect>}
 
 # LAW: with no import line to move, no member is moved in turn
 law no_swap_moves_no_member:
@@ -315,12 +317,12 @@ law no_swap_moves_no_member:
 law swaps_carry_members:
   for +sw: U.Swap
   for +ss: List<&2, U.Swap>
-  for +text: String
+  for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +listing: W.Listing
   for +lock: String
-  {Rel.swaps.on(sw <> ss, Rel.Ledgers{text, fs}, listing, lock) == List.append(&2, U.Swap, sw <> ss,
-    Mv.swaps(Mv.cascade(Mv.ctx(text, fs, J.files(Mvs.listing(sw <> ss, listing)), lock, "")))) : List<&2, U.Swap>}
+  {Rel.swaps.on(sw <> ss, Rel.Ledgers{book, fs}, listing, lock) == List.append(&2, U.Swap, sw <> ss,
+    Mv.swaps(Mv.cascade(Mv.ctx(book, fs, J.files(Mvs.listing(sw <> ss, listing)), lock, "")))) : List<&2, U.Swap>}
 
 # LAW: `ez add` in a workspace that succeeds runs the add's effects as the
 # workspace runs them, then what it moves, then the note, then exactly the

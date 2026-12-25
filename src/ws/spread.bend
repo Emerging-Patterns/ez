@@ -14,6 +14,7 @@ import ../ledger/render.bend as Rend
 import ../ledger/upgrade.bend as U
 import ../pkg/path.bend as Path
 import ../lock/plan.bend as LP
+import ../lock/book.bend as Book
 import ../add/moves.bend as Mvs
 import ./workspace.bend as W
 import ./joint.bend as J
@@ -91,64 +92,70 @@ def repin.ledger(+dir: String, mm: M.Manifest, +dep: M.Dep) -> M.Manifest:
   M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts} = mm
   M.Manifest{name, entry, bin, hub, pubas, pubver, repins(dir, ds, dep), ts}
 
-# a ledger's text, once it is known whether the add moves an entry of it
-def text.put(same: Bool, old: String, new: String) -> String:
+# a ledger, once it is known whether the add moves an entry of it
+def book.put(same: Bool, old: Book.Book, new: Book.Book) -> Book.Book:
   match same:
     case True{}:
       old
     case False{}:
       new
 
-# a ledger's text after the add: the bytes it had when no entry of it moves,
-# and otherwise rendered with them moved
-def text.read(rd: M.Read, +dir: String, +text: String, +dep: M.Dep, render: M.Manifest -> String) -> String:
+# a ledger after the add: as it was when no entry of it moves, and otherwise
+# rendered with them moved
+def book.read(
+  rd: M.Read,
+  +dir: String,
+  +book: Book.Book,
+  +dep: M.Dep,
+  render: M.Manifest -> String
+) -> Book.Book:
   match rd:
     case M.Bad{_why}:
-      text
+      book
     case M.Good{+mm}:
       +next = repin.ledger(dir, mm, dep)
-      text.put(String.eq(Rend.show(next), Rend.show(mm)), text, render(next))
+      book.put(String.eq(Rend.show(next), Rend.show(mm)), book, Book.alone(render(next)))
 
 # a member's ledger after the add
-def member.text(+dir: String, +text: String, +dep: M.Dep) -> String:
-  text.read(M.parse(text), dir, text, dep, mm => Rend.show(mm))
+def member.book(+dir: String, +book: Book.Book, +dep: M.Dep) -> Book.Book:
+  book.read(Book.read(book), dir, book, dep, mm => Rend.show(mm))
 
 # the root's ledger after the add, keeping its `[workspace]` table
-def root.text(+spec: W.Spec, +text: String, +dep: M.Dep) -> String:
-  text.read(M.parse(text), "", text, dep, mm => Up.root.text(mm, spec, W.root.of(text)))
+def root.book(+spec: W.Spec, +book: Book.Book, +dep: M.Dep) -> Book.Book:
+  book.read(Book.read(book), "", book, dep, mm => Up.root.text(mm, spec, W.root.of(Book.text(book))))
 
 # ---------------------------------------------------------------------------
 # every ledger under the root
 
 # a listed ez.toml after the add, once it is known whether it is a member's
-def found.put(member: Bool, +dir: String, +at: String, +text: String, +dep: M.Dep) -> J.Found:
+def found.put(member: Bool, +dir: String, +at: String, +book: Book.Book, +dep: M.Dep) -> J.Found:
   match member:
     case True{}:
-      J.Found{at, member.text(dir, text, dep)}
+      J.Found{at, member.book(dir, book, dep)}
     case False{}:
-      J.Found{at, text}
+      J.Found{at, book}
 
 # a listed ez.toml after the add, by the ledger it is
 def found.at(
   lg: Maybe<&2, W.Ledger>,
   +dirs: List<&2, List<&2, String>>,
   +at: String,
-  +text: String,
+  +book: Book.Book,
   +dep: M.Dep
 ) -> J.Found:
   match lg:
     case None{}:
-      J.Found{at, text}
+      J.Found{at, book}
     case Some{+ll}:
-      found.put(W.has(dirs, W.ledger.dir(ll)), W.segs.text(W.ledger.dir(ll)), at, text, dep)
+      found.put(W.has(dirs, W.ledger.dir(ll)), W.segs.text(W.ledger.dir(ll)), at, book, dep)
 
 # every listed ez.toml after the add, `dirs` the members' directories
 def founds(fs: List<&2, J.Found>, +dirs: List<&2, List<&2, String>>, +dep: M.Dep) -> List<&2, J.Found>:
   match fs:
     case []:
       []
-    case J.Found{+at, +text} <> tl:
-      found.at(W.ledger.of(at, text), dirs, at, text, dep) <> founds(tl, dirs, dep)
+    case J.Found{+at, +book} <> tl:
+      found.at(W.ledger.of(at, Book.text(book)), dirs, at, book, dep) <> founds(tl, dirs, dep)
 
 # the members' directories, none when the member set is refused, which the
 # join refuses too
@@ -160,8 +167,8 @@ def dirs.of(ms: W.Members) -> List<&2, List<&2, String>>:
       ds
 
 # the members' directories of a workspace
-def dirs(+spec: W.Spec, +text: String, +fs: List<&2, J.Found>) -> List<&2, List<&2, String>>:
-  dirs.of(W.members(spec, W.root.of(text), J.ledgers(fs)))
+def dirs(+spec: W.Spec, +book: Book.Book, +fs: List<&2, J.Found>) -> List<&2, List<&2, String>>:
+  dirs.of(W.members(spec, W.root.of(Book.text(book)), J.ledgers(fs)))
 
 # ---------------------------------------------------------------------------
 # what is written
@@ -187,7 +194,7 @@ def write(+name: String, +at: String, +old: String, +new: String, rest: List<&2,
 def write.found(+name: String, od: J.Found, nd: J.Found, rest: List<&2, LP.Effect>) -> List<&2, LP.Effect>:
   J.Found{+at, +old} = od
   J.Found{_at, +new} = nd
-  write(name, at, old, new, rest)
+  write(name, at, Book.text(old), Book.text(new), rest)
 
 # every listed ledger the add changed, written: `os` as they were and `ns` as
 # the lock reads them, which are the same files in the same order
@@ -221,10 +228,10 @@ def swaps.read(rd: M.Read, +dir: String, +dep: M.Dep) -> List<&2, U.Swap>:
       swaps.deps(dir, J.deps.of(mm), dep)
 
 # and of a listed ez.toml, once it is known whether it is a member's
-def swaps.put(member: Bool, +dir: String, +text: String, +dep: M.Dep) -> List<&2, U.Swap>:
+def swaps.put(member: Bool, +dir: String, +book: Book.Book, +dep: M.Dep) -> List<&2, U.Swap>:
   match member:
     case True{}:
-      swaps.read(M.parse(text), dir, dep)
+      swaps.read(Book.read(book), dir, dep)
     case False{}:
       []
 
@@ -232,19 +239,19 @@ def swaps.put(member: Bool, +dir: String, +text: String, +dep: M.Dep) -> List<&2
 def swaps.at(
   lg: Maybe<&2, W.Ledger>,
   +dirs: List<&2, List<&2, String>>,
-  +text: String,
+  +book: Book.Book,
   +dep: M.Dep
 ) -> List<&2, U.Swap>:
   match lg:
     case None{}:
       []
     case Some{+ll}:
-      swaps.put(W.has(dirs, W.ledger.dir(ll)), W.segs.text(W.ledger.dir(ll)), text, dep)
+      swaps.put(W.has(dirs, W.ledger.dir(ll)), W.segs.text(W.ledger.dir(ll)), book, dep)
 
 # and of every listed ez.toml
 def swaps.founds(fs: List<&2, J.Found>, +dirs: List<&2, List<&2, String>>, +dep: M.Dep) -> List<&2, U.Swap>:
   match fs:
     case []:
       []
-    case J.Found{+at, +text} <> tl:
-      Mvs.join(swaps.at(W.ledger.of(at, text), dirs, text, dep), swaps.founds(tl, dirs, dep))
+    case J.Found{+at, +book} <> tl:
+      Mvs.join(swaps.at(W.ledger.of(at, Book.text(book)), dirs, book, dep), swaps.founds(tl, dirs, dep))

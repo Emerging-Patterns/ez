@@ -1,8 +1,8 @@
 # add/world: what `ez add` reads. The arguments it was given; the directory
 # it runs in (`here`), which every git question anchors a relative path to;
-# HOME, which a `~/` target is expanded against; the ledger's text, None when
-# there is no ez.toml; `.gitignore`'s text, "" when there is none; and the
-# answers to the questions the planner (add/plan.bend) asked. The questions
+# HOME, which a `~/` target is expanded against; ez.toml beside its lock
+# (lock/book.bend), None when there is no ez.toml; `.gitignore`'s text, "" when
+# there is none; and the answers to the questions the planner (add/plan.bend) asked. The questions
 # and answers are the upgrade's (lock/up.bend), which the lock's interpreter
 # answers: `Tags`, `Head` and `Refs` for what a ref names, and `Clone` for the
 # checkout at the rev, with its NAR hash and every file's text. A hub
@@ -17,6 +17,7 @@
 import Base
 import ../lock/up.bend as Up
 import ../lock/world.bend as W
+import ../lock/book.bend as Book
 import ../ledger/manifest.bend as M
 import ../pkg/path.bend as P
 import ../ez/target.bend as Tgt
@@ -29,7 +30,7 @@ type Args is Data:
 
 # everything `ez add` reads
 type World is Data:
-  World{args: Args, here: String, home: String, ledger: Maybe<&2, String>,
+  World{args: Args, here: String, home: String, ledger: Maybe<&2, Book.Book>,
     ignore: String, replies: List<&2, Up.Reply>, hubs: List<&2, W.Reply>}
 
 # the ledger's path, which is fixed
@@ -86,8 +87,8 @@ def home(world: World) -> String:
   World{_args, _here, h, _ledger, _ignore, _replies, _hubs} = world
   h
 
-# the ledger's text, None when there is no ez.toml
-def ledger(world: World) -> Maybe<&2, String>:
+# ez.toml beside its lock, None when there is no ez.toml
+def ledger(world: World) -> Maybe<&2, Book.Book>:
   World{_args, _here, _home, l, _ignore, _replies, _hubs} = world
   l
 
@@ -108,13 +109,13 @@ def hubs(world: World) -> List<&2, W.Reply>:
 
 # the ledger as read: what the file says, or, with no file, a read that did
 # not parse and says why. A missing ledger is not an empty one to write back.
-def read.of(got: Maybe<&2, String>) -> M.Read:
+def read.of(got: Maybe<&2, Book.Book>) -> M.Read:
   match got:
     case None{}:
       M.Bad{"no " ++ toml() ++ " here; ez add works on a project's " ++
         "ledger, and ez init makes one"}
-    case Some{text}:
-      M.parse(text)
+    case Some{book}:
+      Book.read(book)
 
 # the ledger, read
 def read(world: World) -> M.Read:

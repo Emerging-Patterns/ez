@@ -55,6 +55,7 @@ import ../toml/toml.bend as T
 import ./world.bend as DW
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
+import ../lock/book.bend as Book
 import ../lock/lock.bend as L
 import ../ledger/manifest.bend as M
 import ../share/args.bend as Args
@@ -611,14 +612,14 @@ def held(rs: List<&2, DW.Reply>) -> List<&2, W.Reply>:
     case DW.Reply{ask, answer} <> t:
       name.reply(ask, answer, held(t))
 
-# the World doctor puts to the lock planner: a plain lock over the ledger's
-# text as it is, the sources as git listed them, the lock as it is, which
+# the World doctor puts to the lock planner: a plain lock over the ledger
+# as it is, the sources as git listed them, the lock as it is, which
 # answers the lock's question about the names it records, every tree
 # BEND_LIB held, and every name's file it held, never the network. The
 # directory a lock runs in only anchors the questions it asks, which doctor
 # answers by hash from BEND_LIB, so it is left empty.
 def relock.world(
-  ledger: Maybe<&2, String>,
+  ledger: Maybe<&2, Book.Book>,
   lock: Maybe<&2, String>,
   listing: W.Listing,
   +rs: List<&2, DW.Reply>
@@ -745,7 +746,7 @@ def trees.world(+lw: W.World) -> List<&2, DW.Ask>:
   List.append(&2, DW.Ask, trees.asked(P.wants(lw)), names.asked(P.wants.names(lw)))
 
 def trees.listing(
-  ledger: Maybe<&2, String>,
+  ledger: Maybe<&2, Book.Book>,
   lock: Maybe<&2, String>,
   listing: W.Listing,
   rs: List<&2, DW.Reply>
@@ -759,7 +760,7 @@ def trees.listing(
 # the lock questions, once the sources were heard
 def trees.heard(
   got: DW.Heard,
-  ledger: Maybe<&2, String>,
+  ledger: Maybe<&2, Book.Book>,
   lock: Maybe<&2, String>,
   rs: List<&2, DW.Reply>
 ) -> List<&2, DW.Ask>:
@@ -777,7 +778,7 @@ def trees.heard(
 # to check. These depend on the sources and on the trees already read, so
 # they come in rounds, as the lock's own do.
 def trees.of(
-  ledger: Maybe<&2, String>,
+  ledger: Maybe<&2, Book.Book>,
   lock: Maybe<&2, String>,
   held: Maybe<&2, String>,
   +rs: List<&2, DW.Reply>

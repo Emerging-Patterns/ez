@@ -7,7 +7,7 @@
 # read-back as a premise, `ReadsBack`: every ledger `Rend.renderable`
 # accepts reads back, from the text `Rend.show` writes, as itself.
 # `Rend.show` is eztoml's `render` of the document ez assembles
-# (`Rend.text`) and `M.parse` reads through eztoml's `parse`, so the premise
+# (`Rend.text`) and `Book.read` reads through eztoml's `parse`, so the premise
 # is eztoml's round trip, proved in eztoml v0.9.0, and ez's gate does not
 # re-check it. What ez proves is the rest: every command that writes ez.toml
 # refuses a ledger that is not renderable, with no effect
@@ -26,6 +26,7 @@ import Base
 import ../src/ledger/manifest.bend as M
 import ../src/ledger/render.bend as Rend
 import ../src/lock/plan.bend as P
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/hub.bend as H
@@ -43,7 +44,7 @@ law add_ledger_reads_back:
   for +text: String
   for put: {P.put.plan(AP.plan(w), "ez.toml") == P.Put{text} : P.Wrote}
   for rb: D1.ReadsBack()
-  {M.parse(text) == M.Good{Rend.add.keep(m, AP.added(w))} : M.Read}
+  {Book.read(Book.alone(text)) == M.Good{Rend.add.keep(m, AP.added(w))} : M.Read}
 
 # LAW: a ledger that could not be written so that it reads back is refused
 law add_named_refuses_unrenderable:
@@ -61,7 +62,7 @@ law add_named_reads_back:
   for +text: String
   for put: {P.put.plan(H.plan(w), "ez.toml") == P.Put{text} : P.Wrote}
   for rb: D1.ReadsBack()
-  {M.parse(text) == M.Good{Rend.add.keep(m, H.added(w))} : M.Read}
+  {Book.read(Book.alone(text)) == M.Good{Rend.add.keep(m, H.added(w))} : M.Read}
 
 # LAW: the ledger `ez init` writes reads back as the one it made: the package
 # and entry asked for, or `app` and `main.bend`, and nothing else. A name or
@@ -78,20 +79,20 @@ law init_ledger_reads_back:
   for +text: String
   for put: {P.put.plan(IP.plan(IP.World{n, e, d, led, ig, mn, lb}), "ez.toml") == P.Put{text} : P.Wrote}
   for rb: D1.ReadsBack()
-  {M.parse(text) == M.Good{IP.model(IP.name.or(n), IP.entry.or(e))} : M.Read}
+  {Book.read(Book.alone(text)) == M.Good{IP.model(IP.name.or(n), IP.entry.or(e))} : M.Read}
 
 # LAW: and the ledger it writes there reads back as the ledger `Rend.remove`
 # gave. A ledger that, with the dependency dropped, could not be written so
 # that it reads back is refused, with no effect.
 law remove_ledger_reads_back:
   for +name: String
-  for +s: String
+  for +s: Book.Book
   for +ignore: String
   for +m: M.Manifest
   for +text: String
-  for +good: {M.Good{m} == M.parse(s) : M.Read}
+  for +good: {M.Good{m} == Book.read(s) : M.Read}
   for +ok: {RP.refuses(RP.World{name, Some{s}, ignore}) == False{} : Bool}
   for put: {P.put.plan(RP.plan(RP.World{name, Some{s}, ignore}), "ez.toml") == P.Put{text}
     : P.Wrote}
   for rb: D1.ReadsBack()
-  {M.parse(text) == M.Good{Rend.remove(m, name)} : M.Read}
+  {Book.read(Book.alone(text)) == M.Good{Rend.remove(m, name)} : M.Read}

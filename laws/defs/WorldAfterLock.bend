@@ -9,6 +9,7 @@ import ../../src/lock/plan.bend as P
 import ../../src/lock/lock.bend as L
 import ../../src/lock/world.bend as W
 import ../../src/lock/up.bend as Up
+import ../../src/lock/book.bend as Book
 import ../../src/add/world.bend as A
 import ./LockInputs.bend as D1
 
@@ -101,24 +102,6 @@ def after.all(+orgs: List<&2, L.Origin>, +hub: String, rs: List<&2, W.Reply>) ->
     case W.Reply{+ask, answer} <> t:
       W.Reply{ask, after.one(orgs, hub, W.ask.hash(ask), answer)} <> after.all(orgs, hub, t)
 
-# the World after a lock that succeeded: the same flags, ledger and listing,
-# and every tree it laid read from BEND_LIB. The trees are judged against the
-# ledger the lock was made from, which for a plain lock is ez.toml. What an
-# upgrade leaves besides, the ledger and sources it wrote, is WP5b's.
-def after.laid(world: W.World) -> W.World:
-  W.World{+args, +ledger, listing, replies, +ups} = world
-  W.World{args, ledger, listing,
-    after.all(W.next.origins(W.next(args, ledger, ups)),
-      W.next.hub(W.next(args, ledger, ups)), replies), ups}
-
-# a refused lock writes and lays nothing, so it leaves the World it read
-def after.pick(refused: Bool, world: W.World) -> W.World:
-  match refused:
-    case True{}:
-      world
-    case False{}:
-      after.laid(world)
-
 # What `ez lock --upgrade` leaves besides. An upgrade that succeeds writes
 # ez.toml when a pin moved, `.gitignore` when its allowlist changed, and every
 # source whose imports name a moved hash, and lays each tree it moved to, under
@@ -141,19 +124,43 @@ def after.pick(refused: Bool, world: W.World) -> W.World:
 
 # the text the upgrade's edits leave at ez.toml: the first edit there, or the
 # ledger as it was when there is none. An upgrade edits ez.toml once at most.
-def ledger.pick(hit: Bool, text: String, rest: Maybe<&2, String>) -> Maybe<&2, String>:
+def ledger.pick(hit: Bool, text: String, rest: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
   match hit:
     case True{}:
-      Some{text}
+      Some{Book.alone(text)}
     case False{}:
       rest
 
-def ledger.left(es: List<&2, Up.Edit>, ledger: Maybe<&2, String>) -> Maybe<&2, String>:
+def ledger.left(es: List<&2, Up.Edit>, ledger: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
   match es:
     case []:
       ledger
     case Up.Edit{at, text} <> t:
       ledger.pick(String.eq(at, "ez.toml"), text, ledger.left(t, ledger))
+
+# The next command finds the lock the run wrote beside that text, so it reads
+# ez.toml with the pins of that lock. The lock's tables are its ledger's pins
+# (`lock_text`, laws/LockRecordsItsPins.bend), and what the reader takes from
+# them is `pins.back`.
+
+# the pins of a ledger as the lock's tables give them back: without
+# `vendor`, and without a workspace member, neither of which a lock records
+def pins.back(led: M.Read) -> L.Pins:
+  +ss = L.pin.sects(L.pins(led))
+  L.Pins{M.deps(ss), M.tools(ss)}
+
+# an ez.toml beside the lock made from a ledger
+def relocked(ledger: Maybe<&2, Book.Book>, led: M.Read) -> Maybe<&2, Book.Book>:
+  match ledger:
+    case None{}:
+      None{}
+    case Some{book}:
+      Some{Book.Book{Book.text(book), "", pins.back(led)}}
+
+# the ledger a lock leaves for the next command: ez.toml as its edits leave
+# it, beside the lock it wrote
+def ledger.after(+nx: Up.Next, ledger: Maybe<&2, Book.Book>) -> Maybe<&2, Book.Book>:
+  relocked(ledger.left(Up.next.edits(nx), ledger), Up.next.read(nx))
 
 # and at `.gitignore`: the first edit there, or the text the upgrade read
 def ig.pick(hit: Bool, text: String, rest: String) -> String:
@@ -184,14 +191,33 @@ def ig.said(said: Up.Said) -> String:
 def ig.read(+ups: List<&2, Up.Reply>) -> String:
   ig.said(Up.text.said(ups, Up.Ignore{}))
 
+# the World after a lock that succeeded: the same flags and listing, ez.toml
+# as it was beside the lock it wrote, and every tree it laid read from
+# BEND_LIB. The trees are judged against the ledger the lock was made from,
+# which for a plain lock is ez.toml.
+def after.laid(world: W.World) -> W.World:
+  W.World{+args, +ledger, listing, replies, +ups} = world
+  W.World{args, ledger.after(W.next(args, ledger, ups), ledger), listing,
+    after.all(W.next.origins(W.next(args, ledger, ups)),
+      W.next.hub(W.next(args, ledger, ups)), replies), ups}
+
+# a refused lock writes and lays nothing, so it leaves the World it read
+def after.pick(refused: Bool, world: W.World) -> W.World:
+  match refused:
+    case True{}:
+      world
+    case False{}:
+      after.laid(world)
+
 # the World after an upgrade that succeeded: the same flags; the ledger it
-# wrote; the committed sources as it rewrote them; every tree the lock read,
-# including the ones the upgrade checked out, read from BEND_LIB when it was
-# laid; and the same remote answers, behind `.gitignore` as it left it
+# wrote, beside its lock; the committed sources as it rewrote them; every
+# tree the lock read, including the ones the upgrade checked out, read from
+# BEND_LIB when it was laid; and the same remote answers, behind `.gitignore`
+# as it left it
 def after.up.laid(world: W.World) -> W.World:
   W.World{+args, +ledger, listing, replies, +ups} = world
   +nx = W.next(args, ledger, ups)
-  W.World{args, ledger.left(Up.next.edits(nx), ledger), W.listing.of(nx, listing),
+  W.World{args, ledger.after(nx, ledger), W.listing.of(nx, listing),
     after.all(W.next.origins(nx), W.next.hub(nx), W.replies.of(nx, replies)),
     Up.Reply{Up.Ignore{}, Up.Plain{ig.left(Up.next.edits(nx), ig.read(ups))}} <> ups}
 

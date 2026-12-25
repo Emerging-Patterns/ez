@@ -10,6 +10,7 @@
 import Base
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/fetch/world.bend as F
 import ../src/doctor/world.bend as DW
 import ../src/pub/world.bend as PW
@@ -23,7 +24,7 @@ import ../src/remove/plan.bend as RP
 # the ones the World held, each to its own list
 law lock_replies_join:
   for args: W.Args
-  for ledger: Maybe<&2, String>
+  for ledger: Maybe<&2, Book.Book>
   for listing: W.Listing
   for replies: List<&2, W.Reply>
   for ups: List<&2, Up.Reply>
@@ -47,7 +48,7 @@ law fetch_replies_join:
 law doctor_replies_join:
   for cc: String
   for lib: String
-  for ledger: Maybe<&2, String>
+  for ledger: Maybe<&2, Book.Book>
   for lock: Maybe<&2, String>
   for replies: List<&2, DW.Reply>
   for rs: List<&2, DW.Reply>
@@ -57,7 +58,7 @@ law doctor_replies_join:
 # LAW: `ez publish` adds its answers after the ones the World held
 law publish_replies_join:
   for here: String
-  for ledger: Maybe<&2, String>
+  for ledger: Maybe<&2, Book.Book>
   for replies: List<&2, PW.Reply>
   for rs: List<&2, PW.Reply>
   {PW.more(PW.World{here, ledger, replies}, rs)
@@ -87,7 +88,7 @@ law add_replies_join:
   for args: A.Args
   for here: String
   for home: String
-  for ledger: Maybe<&2, String>
+  for ledger: Maybe<&2, Book.Book>
   for ignore: String
   for replies: List<&2, Up.Reply>
   for hubs: List<&2, W.Reply>
@@ -101,7 +102,7 @@ law add_hub_replies_join:
   for args: A.Args
   for here: String
   for home: String
-  for ledger: Maybe<&2, String>
+  for ledger: Maybe<&2, Book.Book>
   for ignore: String
   for replies: List<&2, Up.Reply>
   for hubs: List<&2, W.Reply>

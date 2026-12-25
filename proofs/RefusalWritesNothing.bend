@@ -8,6 +8,7 @@ import ../src/pub/world.bend as PW
 import ../src/pub/plan.bend as PP
 import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
+import ../src/lock/book.bend as Book
 import ../src/hub/hub.bend as Web
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
@@ -43,7 +44,7 @@ def Laws.pub_refusal_writes_nothing(w, _r):
   quiet_pub(PP.decide(w), w)
 
 def Laws.pub_misnamed_writes_nothing(here, text, rs, n, e, b, h, pa, pv, ds, ts, why, g, u):
-  %Equal.sym(M.Read, M.parse(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
+  %Equal.sym(M.Read, Book.read(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
     : {PP.plan.v(PP.decide.led(PP.led.read(_), PW.World{here, Some{text}, rs}), PW.World{here, Some{text},
       rs}) == P.Plan{[], P.Refused{why}} : P.Plan}
   %Equal.sym(PP.Named, PP.naming(pa, pv), PP.Unnamed{why}, u)

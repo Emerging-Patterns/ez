@@ -30,6 +30,7 @@ import ../src/check/str.bend as Str
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/remove/plan.bend as RP
@@ -185,10 +186,10 @@ law add_syncs_allowlist:
 # `allowlist_keeps_other_lines` say what that file's lines are.
 law remove_syncs_allowlist:
   for +name: String
-  for +s: String
+  for +s: Book.Book
   for +ignore: String
   for +m: M.Manifest
-  for +good: {M.Good{m} == M.parse(s) : M.Read}
+  for +good: {M.Good{m} == Book.read(s) : M.Read}
   for ok: {RP.refuses(RP.World{name, Some{s}, ignore}) == False{} : Bool}
   {RP.after(P.put.plan(RP.plan(RP.World{name, Some{s}, ignore}), ".gitignore"), ignore)
     == I.sync(RP.deps.of(Rend.remove(m, name)), ignore) : String}

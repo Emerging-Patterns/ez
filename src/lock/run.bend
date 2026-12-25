@@ -26,6 +26,7 @@ import ../share/say.bend as Say
 import ../share/spin.bend as Spin
 import ./lock.bend as L
 import ./world.bend as W
+import ./book.bend as Book
 import ./up.bend as Up
 import ./plan.bend as Plan
 import ../ws/run.bend as WsRun
@@ -52,10 +53,6 @@ def bend.lib() -> IO(String):
   do IO<String>:
     r : Result<&1, &1, U32 & String, String> <- IO.get_env("BEND_LIB")
     return lib.or(String.trim(env.text(r)))
-
-# the ledger's text, or None when there is no ez.toml
-def read.ledger() -> IO(Maybe<&2, String>):
-  F.read("ez.toml")
 
 # every listed path, read
 def read.all(ps: List<&2, String>) -> IO(List<&2, W.Source>):
@@ -718,7 +715,7 @@ def run(up: Bool, +only: String) -> IO(Unit):  # noqa: L001 IO entry of the comm
     IO.print_err(Say.resolving())
     lib : String <- bend.lib()
     +pwd : String <- R.exec(["pwd"])
-    own : Maybe<&2, String> <- read.ledger()
+    own : Maybe<&2, Book.Book> <- WsRun.book.here()
     +ls : W.Listing <- read.listing()
     pd : WsRun.Planned <- WsRun.ledger(own, J.files(ls))
     run.planned(pd, lib, up, only, String.trim(R.text(pwd)), ls)

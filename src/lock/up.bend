@@ -21,6 +21,7 @@
 # hashes to the pin is `Drift` and refused.
 import Base
 import ./lock.bend as L
+import ./book.bend as Book
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../ledger/upgrade.bend as U
@@ -1156,7 +1157,7 @@ def drops.of(ss: List<&2, U.Swap>) -> List<&2, String>:
 def read.next(moved: Bool, +text: String, old: M.Manifest) -> M.Read:
   match moved:
     case True{}:
-      M.parse(text)
+      Book.read(Book.alone(text))
     case False{}:
       M.Good{old}
 

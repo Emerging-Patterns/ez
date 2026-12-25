@@ -40,6 +40,7 @@ import Base
 import ./world.bend as TW
 import ../lock/plan.bend as P
 import ../lock/up.bend as Up
+import ../lock/book.bend as Book
 import ../ledger/manifest.bend as M
 import ../toml/toml.bend as T
 import ../pkg/pkg.bend as K
@@ -537,16 +538,16 @@ def label(+world: TW.World) -> String:
 
 # the checkout's ledger as read. A checkout with no ez.toml is a plain Bend
 # repository, whose ledger names nothing: no package, no entry, no deps.
-def led.of(got: Maybe<&2, String>) -> M.Read:
+def led.of(got: Maybe<&2, Book.Book>) -> M.Read:
   match got:
     case None{}:
       M.Good{M.Manifest{"", "", "", "", "", "", [], []}}
-    case Some{text}:
-      M.parse(text)
+    case Some{book}:
+      Book.read(book)
 
 # the checkout's ledger, read
 def led(+world: TW.World) -> M.Read:
-  led.of(co.toml(co(world)))
+  led.of(Book.of.files(co.toml(co(world)), "", co.lock(co(world))))
 
 # whether the checkout is a plain Bend repository: it has no ez.toml, so no
 # git dependencies and no lock. Its program's hub imports are bend's to
@@ -1165,13 +1166,13 @@ def sync.read(led: M.Read, got: Maybe<&2, String>) -> Sync:
 # `ez tool sync` over the project's ledger and lock. With no ledger there is
 # no project to sync, and it is refused, as `ez lock` and `ez fetch` refuse
 # one.
-def sync(ledger: Maybe<&2, String>, lock: Maybe<&2, String>) -> Sync:
+def sync(ledger: Maybe<&2, String>, +lock: Maybe<&2, String>) -> Sync:
   match ledger:
     case None{}:
       SyncNo{"ez: no ez.toml here; ez tool sync installs the tools a project's " ++
         "ledger pins, and ez init makes one"}
     case Some{text}:
-      sync.read(M.parse(text), lock)
+      sync.read(TW.project.of(Book.of.files(Some{text}, "", lock)), lock)
 
 # how a sync ends once every install it runs has ended: 1 with the reason
 # when it refused, and 0 when it did not (laws/ExitStatusSaysFailure.bend).

@@ -102,6 +102,17 @@ def lock.within(+top: String, root: List<&2, String>, rel: List<&2, String>) -> 
     case _hd <> _tl:
       P.join(P.join(top, W.segs.text(root)), "ez.lock.toml")
 
+# the directory the command runs in, from that lock's, "" when it is the same
+# one
+def lock.under(found: R.Found) -> String:
+  match found:
+    case R.Alone{}:
+      ""
+    case R.Within{_root, rel}:
+      W.segs.text(rel)
+    case R.Broken{_why}:
+      ""
+
 # the lock a command run in a directory reads: the root's, which is the only
 # one a workspace has, or its own in a project of its own and at the root
 def lock(+top: String, found: R.Found) -> String:
