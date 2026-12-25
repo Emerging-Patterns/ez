@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.25.0](https://github.com/Emerging-Patterns/ez/compare/v1.24.0...v1.25.0) (2026-12-25)
+
+
+### Features
+
+* **lock:** read a locked hub package from its tree on disk ([#192](https://github.com/Emerging-Patterns/ez/issues/192)) ([bc3a135](https://github.com/Emerging-Patterns/ez/commit/bc3a135a06796fc3f4de1d961e89e1bfeacb96d4))
+
+
+### Performance Improvements
+
+* **lock:** stop reading a source at the end of its header ([#193](https://github.com/Emerging-Patterns/ez/issues/193)) ([4b31935](https://github.com/Emerging-Patterns/ez/commit/4b31935cd424825a468f43befa80427e1f28f34f))
+
 ## [1.24.0](https://github.com/Emerging-Patterns/ez/compare/v1.23.0...v1.24.0) (2026-12-25)
 
 
