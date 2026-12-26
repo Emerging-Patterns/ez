@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.32.0](https://github.com/Emerging-Patterns/ez/compare/v1.31.0...v1.32.0) (2026-12-26)
+
+
+### Performance Improvements
+
+* **lock:** read a source's imports once, and plan once ([#209](https://github.com/Emerging-Patterns/ez/issues/209)) ([b05c8b1](https://github.com/Emerging-Patterns/ez/commit/b05c8b18ac48f171e0bcc4738195fd8e883c16b7))
+* **pkg:** count a package's lines once while walking it ([#210](https://github.com/Emerging-Patterns/ez/issues/210)) ([131bafd](https://github.com/Emerging-Patterns/ez/commit/131bafde93207272adb1d07256ec9cd70f1646d6))
+
 ## [1.31.0](https://github.com/Emerging-Patterns/ez/compare/v1.30.0...v1.31.0) (2026-12-26)
 
 
