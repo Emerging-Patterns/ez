@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.0](https://github.com/Emerging-Patterns/ez/compare/v1.29.0...v1.30.0) (2026-12-26)
+
+
+### Bug Fixes
+
+* **add:** suggest the file a hub package is named after ([#205](https://github.com/Emerging-Patterns/ez/issues/205)) ([c14f713](https://github.com/Emerging-Patterns/ez/commit/c14f7136dcedc0734bdaa78fb2e4288ec9ddb5e8))
+
 ## [1.29.0](https://github.com/Emerging-Patterns/ez/compare/v1.28.0...v1.29.0) (2026-12-25)
 
 
