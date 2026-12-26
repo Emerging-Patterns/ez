@@ -1,0 +1,202 @@
+# ws/rounds: what `ez add` goes round on (laws/AddRoundsPlanOnce.bend). The
+# add asks for the package first, then the lock after it asks for what it
+# reads, a round for each level of the import graph. `add.next`
+# (ws/relock.bend) says what to do next from everything answered so far, and
+# reads the whole package again wherever it needs its hash, its name or its
+# files. The rounds keep what is decided instead: once the package is
+# answered, the add is planned, once, and what is left is the lock, which
+# goes round on the World that add leaves. Each round takes the step
+# `add.next` takes, and the last runs the plan it runs.
+import Base
+import ../lock/plan.bend as LP
+import ../lock/world.bend as LW
+import ../lock/up.bend as Up
+import ../relock/relock.bend as R
+import ../add/world.bend as A
+import ../add/plan.bend as AP
+import ../add/hub.bend as H
+import ../add/relock.bend as AR
+import ../add/moves.bend as Mvs
+import ./up.bend as U
+import ./relock.bend as Rel
+
+# where an add stands: its package is still asked for, or it ends on a
+# refusal, with the World it was read from; or its own half is planned, and
+# what is left is the lock after it: the add's own plan, what it moves
+# besides, the hash of the package it records, and the lock
+type At is Data:
+  Open{world: AR.World, next: AR.Next}
+  Locking{edit: LP.Plan, moves: List<&2, LP.Effect>, hash: String, lock: Rel.Lock}
+
+# ---------------------------------------------------------------------------
+# the lock after the add
+
+# the lock as its rounds begin, which leaves out the files that import no
+# package (`U.begin`, laws/PlainLockReadsImporters.bend)
+def begun(lk: Rel.Lock) -> Rel.Lock:
+  match lk:
+    case Rel.Lock{back, world}:
+      +bg = U.begin(back, world)
+      Rel.Lock{U.begin.back(bg), U.begin.world(bg)}
+    case Rel.Stop{why}:
+      Rel.Stop{why}
+
+# the lock with more answers in it
+def heard(lk: Rel.Lock, rs: List<&2, LW.Reply>) -> Rel.Lock:
+  match lk:
+    case Rel.Lock{back, world}:
+      Rel.Lock{back, LW.more(world, rs, [])}
+    case Rel.Stop{why}:
+      Rel.Stop{why}
+
+# the lock's plan as it is run from where the add runs
+def placed(ws: Rel.Ws, pl: LP.Plan) -> LP.Plan:
+  match ws:
+    case Rel.Own{}:
+      pl
+    case Rel.Inside{root}:
+      Rel.at.plan(Rel.rooted.at(root), pl)
+
+# the add, what it moves, the note and the lock as one plan
+def joined(+ws: Rel.Ws, +edit: LP.Plan, moves: List<&2, LP.Effect>, +hash: String, +lk: Rel.Lock) -> LP.Plan:
+  R.join(edit, placed(ws, Rel.lock.plan(lk)), List.append(&2, LP.Effect, moves,
+    AR.notes.of(AR.held(Rel.lock.packs(lk), hash), hash)), AR.tail())
+
+# ---------------------------------------------------------------------------
+# the add, planned once
+
+# an add that ends on a refusal, which its own plan gives
+def ended(pl: LP.Plan, world: AR.World) -> At:
+  Open{world, AR.Planned{LP.Plan{[], LP.Refused{LP.why(R.outcome(pl))}}}}
+
+# the lock after an add in a project of its own
+def locking.own(did: AR.Did, +aw: A.World, +listing: LW.Listing, locks: List<&2, LW.Reply>) -> At:
+  AR.Did{+command, +dep, hash, seeds} = did
+  +ss = AR.swaps.of(dep, aw)
+  Locking{command, Mvs.writes(ss, listing, dep), hash,
+    begun(Rel.Lock{U.Alone{}, R.world(A.here(aw), R.ledger(command, AR.left.of(dep, aw), A.ledger(aw)),
+      Mvs.listing(ss, listing), List.append(&2, LW.Reply, seeds, locks))})}
+
+# the lock after an add in a workspace, which is its root's
+def locking.root(+root: Rel.Rooted, did: AR.Did, +aw: A.World, locks: List<&2, LW.Reply>) -> At:
+  AR.Did{command, +dep, hash, seeds} = did
+  +edit = Rel.edit(root, command)
+  +was = Rel.ledgers(root, edit, AR.left.of(dep, aw), A.ledger(aw))
+  +mv = Rel.add.moving.of(root, Rel.add.dep.of(root, dep), aw)
+  +now = Rel.spread(was, mv)
+  +ss = Rel.add.swaps.of(root, AR.swaps.of(dep, aw), mv, now)
+  Locking{edit, Rel.add.moves.of(root, was, now, ss, dep), hash,
+    begun(Rel.lock.of(now, Rel.rooted.moved(root, ss), List.append(&2, LW.Reply, seeds, locks)))}
+
+# the lock after an add that decided this
+def locking(ws: Rel.Ws, did: AR.Did, world: AR.World) -> At:
+  match ws:
+    case Rel.Own{}:
+      AR.World{+aw, +listing, locks} = world
+      locking.own(did, aw, listing, locks)
+    case Rel.Inside{+root}:
+      AR.World{+aw, _listing, locks} = world
+      locking.root(root, did, aw, locks)
+
+# where an add that decided this stands, once it is known whether it refuses
+def ready.at(refused: Bool, ws: Rel.Ws, did: AR.Did, world: AR.World) -> At:
+  match refused:
+    case True{}:
+      AR.Did{command, _dep, _hash, _seeds} = did
+      ended(command, world)
+    case False{}:
+      locking(ws, did, world)
+
+# where an add that decided this stands
+def ready(ws: Rel.Ws, +did: AR.Did, world: AR.World) -> At:
+  AR.Did{command, _dep, _hash, _seeds} = did
+  ready.at(R.refuses(command), ws, did, world)
+
+# an add of a git package, by where its World stands before the walk
+def settle.git(verdict: AP.Verdict, ws: Rel.Ws, +aw: A.World, world: AR.World) -> At:
+  match verdict:
+    case AP.Go{}:
+      ready(ws, AR.did.git(AP.walked(aw), aw), world)
+    case AP.Pending{qs}:
+      Open{world, AR.AskGit{AP.asks.of(qs, A.from(aw))}}
+    case AP.Stop{why}:
+      ended(AP.plan.v(AP.Stop{why}, aw), world)
+
+# an add of a hub package that is still asked for: a round with no question
+# brings no answer, so it is refused
+def settle.asks(asks: List<&2, LW.Ask>, +aw: A.World, world: AR.World) -> At:
+  match asks:
+    case []:
+      ended(H.plan.v(H.Pending{[]}, aw), world)
+    case hd <> tl:
+      Open{world, AR.AskHub{hd <> tl}}
+
+# an add of a hub package, by where its World stands
+def settle.hub(verdict: H.Verdict, ws: Rel.Ws, +aw: A.World, world: AR.World) -> At:
+  match verdict:
+    case H.Go{+hash, +fs, ss}:
+      ready(ws, AR.did.hub(hash, fs, ss, aw), world)
+    case H.Pending{asks}:
+      settle.asks(asks, aw, world)
+    case H.Stop{why}:
+      ended(H.plan.v(H.Stop{why}, aw), world)
+
+# where an add stands, once it is known whether its target is a hub name
+def settle.of(named: Bool, ws: Rel.Ws, +aw: A.World, world: AR.World) -> At:
+  match named:
+    case True{}:
+      settle.hub(H.decide(aw), ws, aw, world)
+    case False{}:
+      settle.git(AP.decide(aw), ws, aw, world)
+
+# where an add stands on its World
+def settle(ws: Rel.Ws, +world: AR.World) -> At:
+  +aw = AR.add(world)
+  settle.of(A.named(aw), ws, aw, world)
+
+# ---------------------------------------------------------------------------
+# a round
+
+# the lock's step after an add: its questions, or the whole plan
+def round.lock(
+  st: LP.Step,
+  +ws: Rel.Ws,
+  +edit: LP.Plan,
+  +moves: List<&2, LP.Effect>,
+  +hash: String,
+  +lk: Rel.Lock
+) -> AR.Next:
+  AR.next.asks(R.asks(st), _u => joined(ws, edit, moves, hash, lk))
+
+# what the interpreter does next for an add that stands here
+def round(+ws: Rel.Ws, at: At) -> AR.Next:
+  match at:
+    case Open{_world, next}:
+      next
+    case Locking{+edit, +moves, +hash, +lk}:
+      round.lock(Rel.lock.step(lk), ws, edit, moves, hash, lk)
+
+# where an add stands once git has answered a round of its questions. Only an
+# add whose package is still asked for asks git.
+def more.git(ws: Rel.Ws, at: At, rs: List<&2, Up.Reply>) -> At:
+  match at:
+    case Open{world, _next}:
+      settle(ws, AR.more(world, rs))
+    case Locking{edit, moves, hash, lk}:
+      Locking{edit, moves, hash, lk}
+
+# where it stands once the hub has, which only such an add asks
+def more.hub(ws: Rel.Ws, at: At, rs: List<&2, LW.Reply>) -> At:
+  match at:
+    case Open{world, _next}:
+      settle(ws, AR.more.hub(world, rs))
+    case Locking{edit, moves, hash, lk}:
+      Locking{edit, moves, hash, lk}
+
+# where it stands once the lock's questions are answered
+def more.lock(at: At, rs: List<&2, LW.Reply>) -> At:
+  match at:
+    case Open{world, next}:
+      Open{world, next}
+    case Locking{edit, moves, hash, lk}:
+      Locking{edit, moves, hash, heard(lk, rs)}

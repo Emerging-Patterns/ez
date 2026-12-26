@@ -13,6 +13,7 @@ import ./proofs/AddMovesImports.bend as PAddMovesImports
 import ./proofs/AddNotesUnlockedPackage.bend as PAddNotesUnlockedPackage
 import ./proofs/AddPinsChosenRef.bend as PAddPinsChosenRef
 import ./proofs/AddRemoveRelock.bend as PAddRemoveRelock
+import ./proofs/AddRoundsPlanOnce.bend as PAddRoundsPlanOnce
 import ./proofs/AskReadsWithItsPin.bend as PAskReadsWithItsPin
 import ./proofs/BenchScanAnswersMode.bend as PBenchScanAnswersMode
 import ./proofs/BodyLineEndsHeader.bend as PBodyLineEndsHeader

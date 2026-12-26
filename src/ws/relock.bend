@@ -363,10 +363,14 @@ def spread(lg: Ledgers, +mv: Sp.Moving) -> Ledgers:
   Ledgers{+book, +fs} = lg
   spread.read(W.spec.of(Book.text(book)), book, fs, mv)
 
+# a dependency the add records, as the root reads it
+def add.dep.of(root: Rooted, new: M.Dep) -> M.Dep:
+  Rooted{_at, rel, _book, _found, _listing, _lock} = root
+  J.dep.at(W.segs.text(rel), new)
+
 # the dependency the add records, as the root reads it
 def add.dep(root: Rooted, +aw: A.World) -> M.Dep:
-  Rooted{_at, rel, _book, _found, _listing, _lock} = root
-  J.dep.at(W.segs.text(rel), AR.dep(aw))
+  add.dep.of(root, AR.dep(aw))
 
 # every dependency the ledgers of a workspace record, once the root's ledger
 # is read
@@ -384,11 +388,15 @@ def entries(lg: Ledgers) -> List<&2, M.Dep>:
   Ledgers{+book, +fs} = lg
   entries.read(W.spec.of(Book.text(book)), book, fs)
 
-# what the add moves, by what the workspace records before it
-def add.moving(+root: Rooted, +aw: A.World) -> Sp.Moving:
-  +dep = add.dep(root, aw)
+# what an add that records `dep`, as the root reads it, moves, by what the
+# workspace records before it
+def add.moving.of(root: Rooted, +dep: M.Dep, +aw: A.World) -> Sp.Moving:
   +ds = entries(rooted.ledgers(root))
   Sp.Moving{Sp.olds(A.rename(aw), M.dep.name(dep), Sp.several(M.source.dep(dep), ds), ds), dep}
+
+# what the add moves
+def add.moving(+root: Rooted, +aw: A.World) -> Sp.Moving:
+  add.moving.of(root, add.dep(root, aw), aw)
 
 # the ledgers the add's own plan leaves
 def add.own(+root: Rooted, +aw: A.World) -> Ledgers:
@@ -430,11 +438,15 @@ def swaps.on(ss: List<&2, Upg.Swap>, +lg: Ledgers, +listing: LW.Listing, +lock: 
     case +hd <> +tl:
       List.append(&2, Upg.Swap, hd <> tl, swaps.turn(lg, hd <> tl, listing, lock))
 
-# what the import lines under the root move from and to: the entry the add
-# replaces, those of every other ledger, and the members they move in turn
+# what the import lines under the root move from and to, by the entry the add
+# replaces, `own`, what it moves, and the ledgers it leaves: that entry, those
+# of every other ledger, and the members they move in turn
+def add.swaps.of(+root: Rooted, own: List<&2, Upg.Swap>, +mv: Sp.Moving, +lg: Ledgers) -> List<&2, Upg.Swap>:
+  swaps.on(Mvs.join(own, swaps.of(rooted.ledgers(root), mv)), lg, rooted.listing(root), rooted.lock(root))
+
+# what the import lines under the root move from and to
 def add.swaps(+root: Rooted, +aw: A.World) -> List<&2, Upg.Swap>:
-  swaps.on(Mvs.join(AR.swaps(aw), swaps.of(rooted.ledgers(root), add.moving(root, aw))),
-    add.ledgers(root, aw), rooted.listing(root), rooted.lock(root))
+  add.swaps.of(root, AR.swaps(aw), add.moving(root, aw), add.ledgers(root, aw))
 
 # the root with its files as moves of their import lines leave them
 def rooted.moved(root: Rooted, +ss: List<&2, Upg.Swap>) -> Rooted:
@@ -455,13 +467,23 @@ def spread.writes(was: Ledgers, now: Ledgers, +name: String) -> List<&2, LP.Effe
   Ledgers{+nt, ns} = now
   Sp.write(name, R.toml(), Book.text(ot), Book.text(nt), Sp.writes(name, os, ns))
 
-# what the add writes under the root besides its own effects, run from where
-# it runs: every other ledger it moves the dependency in, and every file
-# whose import lines move
+# what an add that records `new` writes under the root besides its own
+# effects, by the ledgers its own plan leaves, those it leaves, and the moves
+# it makes of import lines, run from where it runs: every other ledger it
+# moves the dependency in, and every file whose import lines move
+def add.moves.of(
+  +root: Rooted,
+  was: Ledgers,
+  now: Ledgers,
+  ss: List<&2, Upg.Swap>,
+  +new: M.Dep
+) -> List<&2, LP.Effect>:
+  at.effects(rooted.at(root), List.append(&2, LP.Effect, spread.writes(was, now, M.dep.name(new)),
+    Mvs.writes(ss, rooted.listing(root), new)))
+
+# what the add writes under the root besides its own effects
 def add.moves(+root: Rooted, +aw: A.World) -> List<&2, LP.Effect>:
-  at.effects(rooted.at(root), List.append(&2, LP.Effect,
-    spread.writes(add.own(root, aw), add.ledgers(root, aw), M.dep.name(AR.dep(aw))),
-    Mvs.writes(add.swaps(root, aw), rooted.listing(root), AR.dep(aw))))
+  add.moves.of(root, add.own(root, aw), add.ledgers(root, aw), add.swaps(root, aw), AR.dep(aw))
 
 # the note (laws/AddNotesUnlockedPackage.bend), over the root's lock
 def add.notes(+lk: Lock, +aw: A.World) -> List<&2, LP.Effect>:

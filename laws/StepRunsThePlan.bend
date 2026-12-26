@@ -6,7 +6,8 @@
 # there are none. The workspace doctor runs its own plan and asks exactly
 # what the doctor asks. Holds for `ez fetch`, `ez doctor` (alone and in a
 # workspace), `ez lock` (alone and in a workspace, upgrade or not), `ez
-# publish` and `ez tool run`, `install` and `upgrade`.
+# add` (alone and in a workspace), `ez publish` and `ez tool run`, `install`
+# and `upgrade`.
 #
 # Internal, not interface: this ties each `step` to the `plan` and `wants`
 # the command's other laws are stated over.
@@ -23,6 +24,8 @@ import ../src/tool/world.bend as TW
 import ../src/tool/plan.bend as TP
 import ../src/lock/world.bend as LW
 import ../src/ws/up.bend as U
+import ../src/add/relock.bend as AR
+import ../src/ws/relock.bend as Rel
 
 # the plan a fetch step runs, or `other` when it asks instead
 def ran.fetch(st: FP.Step, other: P.Plan) -> P.Plan:
@@ -81,6 +84,19 @@ def ran.lock(st: P.Step, back: U.Back, +world: LW.World, other: P.Plan) -> P.Pla
     case P.Run{pl}:
       U.ran(back, pl, world)
 
+# the plan `ez add` runs when its step runs one, or `other` when it asks
+# instead
+def ran.add(nx: AR.Next, other: P.Plan) -> P.Plan:
+  match nx:
+    case AR.AskGit{_asks}:
+      other
+    case AR.AskHub{_asks}:
+      other
+    case AR.AskLock{_asks}:
+      other
+    case AR.Planned{pl}:
+      pl
+
 # LAW: a fetch step that runs a plan runs the fetch's plan of that World
 law fetch_step_runs_plan:
   for +world: F.World
@@ -128,3 +144,10 @@ law lock_step_runs_plan:
   for +back: U.Back
   for +world: LW.World
   {ran.lock(U.step(back, world), back, world, U.plan(back, world)) == U.plan(back, world) : P.Plan}
+
+# LAW: an add step that runs a plan runs the add's plan of that World, which
+# the rounds of `ez add` step as (laws/AddRoundsPlanOnce.bend)
+law add_step_runs_plan:
+  for +ws: Rel.Ws
+  for +world: AR.World
+  {ran.add(Rel.add.next(ws, world), Rel.add.planned(ws, world)) == Rel.add.planned(ws, world) : P.Plan}

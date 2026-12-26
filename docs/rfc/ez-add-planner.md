@@ -90,6 +90,8 @@ Before any question the planner checks what needs no answer: a missing ledger (E
 
 A round's cost is small here: at most one `ls-remote` and one clone, and the planner re-runs over at most three replies. We do not need the lock's `wants` and `plan` split, though `add/plan.bend` exposes the same `wants`, `plan` and `step` so the interpreter loop can be shared.
 
+**Update (one walk):** a round's cost is not small for a large package. Once the add became one plan with the lock after it, its planner read the package again wherever it needed the hash, the root or the files, about twenty walks in all: 8 s of computing to add ez itself. The interpreter now goes round on `ws/rounds.bend`. Once the package is answered, the add is planned, from one walk, and what it decided is kept (`AR.Did`); what is left is the lock, which goes round on the World the add leaves, with the files that import no package left out as `ez lock` leaves them out. `Rel.add.next` still says what to do next from everything answered so far, and the laws are stated over it. `laws/AddRoundsPlanOnce.bend` holds each round to its step, and `laws/StepRunsThePlan.bend` holds the last round to the command's plan. Adding ez itself computes 1.5 s.
+
 ## The World for ez remove
 
 ```

@@ -111,15 +111,22 @@ def dep.of(named: Bool, +aw: A.World) -> M.Dep:
 def dep(+aw: A.World) -> M.Dep:
   dep.of(A.named(aw), aw)
 
-# what the import lines have to stop naming, and what they name instead: the
-# entry the add replaces, moved to the one it records
-def swaps(+aw: A.World) -> List<&2, U.Swap>:
-  +new = dep(aw)
+# what the import lines have to stop naming once the add records `new`, and
+# what they name instead: the entry it replaces, moved to it
+def swaps.of(+new: M.Dep, +aw: A.World) -> List<&2, U.Swap>:
   Mvs.of(M.find(A.deps(aw), M.dep.name(new)), new)
+
+# what the import lines have to stop naming on the add's World
+def swaps(+aw: A.World) -> List<&2, U.Swap>:
+  swaps.of(dep(aw), aw)
+
+# the ledger an add that records `new` leaves
+def left.of(new: M.Dep, +aw: A.World) -> M.Manifest:
+  Rend.add.keep(A.manifest.of(A.read(aw)), new)
 
 # the ledger the add leaves
 def left(+aw: A.World) -> M.Manifest:
-  Rend.add.keep(A.manifest.of(A.read(aw)), dep(aw))
+  left.of(dep(aw), aw)
 
 # the World a plain `ez lock` reads once the add has run: the ledger it
 # writes, the `.bend` files git lists with their import lines moved, and the
@@ -256,3 +263,26 @@ def more.hub(world: World, rs: List<&2, W.Reply>) -> World:
 def more.lock(world: World, rs: List<&2, W.Reply>) -> World:
   World{a, listing, locks} = world
   World{a, listing, List.append(&2, W.Reply, locks, rs)}
+
+# ---------------------------------------------------------------------------
+# what the add decided, once
+
+# what an add decided, which is all the lock after it, the import lines it
+# moves and the note are planned from: its plan, the dependency it records,
+# that package's hash, and the answers it has for the lock
+type Did is Data:
+  Did{command: P.Plan, dep: M.Dep, hash: String, seeds: List<&2, W.Reply>}
+
+# what the add decided on its World, each part as the plan above reads it
+def did(+aw: A.World) -> Did:
+  Did{AP.command(aw), dep(aw), added(aw), seeds(aw)}
+
+# what an add of a git package decided, by the package its walk made. The
+# walk reads the whole package, and this reads it once.
+def did.git(+walk: K.Walked, +aw: A.World) -> Did:
+  Did{AP.made(walk, aw), AP.added.k(walk, aw), AP.hash.of(walk), seed.of(walk)}
+
+# what an add of a hub package decided, by its hash, its files and their
+# sources, as the hub answered them
+def did.hub(+hash: String, +fs: List<&2, K.Item>, ss: List<&2, String>, +aw: A.World) -> Did:
+  Did{H.made(hash, fs, ss, aw), H.dep.of(hash, fs, aw), hash, A.hubs(aw)}
