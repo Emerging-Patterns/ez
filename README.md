@@ -10,22 +10,25 @@ tools for a whole project.
 
 ## Install
 
-ez needs Bend 2.0.40 or later; it is built and checked on Bend 2.0.41, the
-version `flake.lock` pins. An older bend publishes a package without the
+ez needs Bend 2.0.40 or later; it is built and checked on
+the Bend [flake.nix](flake.nix) pins. An older bend publishes a package without the
 README.md beside its entry, so its hash and ez's differ. Building ez needs clang as well, since ez is one
 native binary. Every subcommand runs the `bend` and `git` on your PATH.
 
 ### From the hub
 
-With an installed `bend` and nothing else, build ez v1.7.0 from the Bend hub,
-where the whole program is published as `ezx@1.7.0.0`. Put this in `t.bend`:
+With an installed `bend` and nothing else, build ez from the Bend hub,
+where every release of the whole program is published as `ezx`. Put this in
+`t.bend`:
 
+<!-- x-release-please-start-version -->
 ```bend
-import ezx@1.7.0.0/main.bend as Ez
+import ezx@1.33.0.0/main.bend as Ez
 
 def main() -> IO(Unit):
   Ez.main()
 ```
+<!-- x-release-please-end -->
 
 and build it:
 
@@ -37,18 +40,24 @@ bend t.bend -o ez                # fetches ez and its libraries from the hub
 
 There is no install step: `bend` fetches the package and the libraries it
 imports by hash (shake, snap, ezhttp, eztoml and sha256) on the first build,
-into `~/.bend/lib`. `import 0x<hash>/main.bend`, with the hash the hub names
-for `ezx@1.7.0.0` (`0xd9eedaedd82ad7ac346aadcc1f92c7fb`), pins it by content.
+into `~/.bend/lib`.
+
+<!-- x-release-please-start-version -->
+To pin it by content instead, import `0x<hash>/main.bend`, with the hash
+<https://hub.bend-lang.com/name/ezx@1.33.0.0> answers with.
+<!-- x-release-please-end -->
 
 ez's ledger library, which reads `ez.toml`, comes in the same package, at
 `src/ledger/manifest.bend`:
 
+<!-- x-release-please-start-version -->
 ```bend
-import ezx@1.7.0.0/src/ledger/manifest.bend as Ledger
+import ezx@1.33.0.0/src/ledger/manifest.bend as Ledger
 
 def main() -> String:
   Ledger.show(Ledger.parse("[package]\nname = \"app\"\nentry = \"main.bend\"\n"))
 ```
+<!-- x-release-please-end -->
 
 In an ez project, `ez add Emerging-Patterns/ez` records the package in the
 ledger and writes the lock.

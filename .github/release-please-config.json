@@ -8,6 +8,10 @@
         {
           "type": "generic",
           "path": "flake.nix"
+        },
+        {
+          "type": "generic",
+          "path": "README.md"
         }
       ],
       "versioning": "always-bump-minor"
