@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/Emerging-Patterns/ez/compare/v1.30.0...v1.31.0) (2026-12-26)
+
+
+### Performance Improvements
+
+* **hub:** keep connections to the hub open for the whole command ([#207](https://github.com/Emerging-Patterns/ez/issues/207)) ([c8ecc24](https://github.com/Emerging-Patterns/ez/commit/c8ecc247f540ccfdda0cdef499a80606ba021f92))
+
 ## [1.30.0](https://github.com/Emerging-Patterns/ez/compare/v1.29.0...v1.30.0) (2026-12-26)
 
 
