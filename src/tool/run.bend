@@ -21,6 +21,7 @@
 import Base
 import snap@1.6.0.0/main.bend as R
 import ../io/file.bend as F
+import ../hub/get.bend as Net
 import ../lock/run.bend as Run
 import ../lock/plan.bend as LP
 import ../lock/up.bend as Up
@@ -267,12 +268,12 @@ def exec.plan(+pl: TP.Plan) -> IO(Unit):
 # ---------------------------------------------------------------------------
 # the loop
 
-def loop.step(st: TP.Step, world: TW.World, go: TW.World -> IO(Unit)) -> IO(Unit):
+def loop.step(st: TP.Step, line: Net.Line, world: TW.World, go: TW.World -> IO(Unit)) -> IO(Unit):
   match st:
     case TP.Asking{asks, ups}:
       do IO<Unit>:
         rs : List<&2, TW.Reply> <- answer.all(asks)
-        us : List<&2, Up.Reply> <- Run.answer.ups("", ups)
+        us : List<&2, Up.Reply> <- Run.answer.ups("", line, ups)
         go(TW.more(world, rs, us))
     case TP.Run{pl}:
       exec.plan(pl)
@@ -286,12 +287,12 @@ def rounds() -> Nat:  # noqa: L001 the IO loop's fuel
 # the loop, under fuel. Every round adds an answer, since the planner never
 # asks what the World answers already, and it asks at most five rounds, so
 # the fuel is only a guard.
-def loop(fuel: Nat, +world: TW.World) -> IO(Unit):  # noqa: L001 IO driver: the interpreter's loop
+def loop(fuel: Nat, +line: Net.Line, +world: TW.World) -> IO(Unit):  # noqa: L001 IO driver: the interpreter's loop
   match fuel:
     case 0n:
       IO.die(Unit, 1, "ez: ez tool kept asking questions")
     case 1n+f:
-      loop.step(TP.step(world), world, w => loop(f, w))
+      loop.step(TP.step(world), line, world, w => loop(f, line, w))
 
 # a variable, "" when it is unset
 def var(name: String) -> IO(String):  # noqa: L001 IO: reads an environment variable
@@ -328,7 +329,9 @@ def go(  # noqa: L001 IO driver
   +led: Maybe<&2, String>,
   +lock: Maybe<&2, String>
 ) -> IO(Unit):
-  loop(rounds(), TW.World{act, target, want, here, vars, bend, led, lock, [], []})
+  do IO<Unit>:
+    line : Net.Line <- Net.fetch.line()
+    loop(rounds(), line, TW.World{act, target, want, here, vars, bend, led, lock, [], []})
 
 # `ez tool run [--entry <file>] <target> [-- args…]`, `install` and `upgrade`
 def run(act: TW.Act, +target: String, +want: String) -> IO(Unit):  # noqa: L001 IO entry of the command

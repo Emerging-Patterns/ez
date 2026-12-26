@@ -13,7 +13,7 @@ hub = "snap@1.6.0.0"
 [deps.shake]
 hub = "shake@0.9.0.0"
 [deps.ezhttp]
-hub = "ezhttp@0.26.0.0"
+hub = "ezhttp@0.29.0.0"
 [tools]
 [tools.bolt]
 git = "https://github.com/Emerging-Patterns/bolt"
