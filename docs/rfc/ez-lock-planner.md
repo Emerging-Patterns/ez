@@ -168,6 +168,8 @@ The planner is a total function of the World. On a World that lacks an answer it
 
 Re-running the planner every round re-verifies every package each round, and verification is a SHA-256 of every file. A plain lock takes one round more than the depth of the import graph, so we split the planner in two: `P.wants(w)` scans answered packages for imports without verifying them and returns the questions still open, and `P.plan(w)` verifies once. The interpreter loops on `wants` until it is empty, then calls `plan`. A law ties them: when `wants(w)` is empty, `plan(w)` asks nothing. A body that fails verification may cause `wants` to ask for more than needed, which costs a fetch and changes nothing, because `plan` refuses it.
 
+**Update (what a round reads):** a round that verifies nothing still read a lot: the header of every committed source, several times over, and the last round made the whole plan twice. On ez itself that was 2.5 s of a lock with nothing to do. Now a plain lock leaves out the committed sources that import no package, once, before its first round (`U.begin`), and the plan that runs is the one the last step made (`U.ran`). Neither may change a lock, so each is a law: `laws/PlainLockReadsImporters.bend`, and `ez lock` is now in `laws/StepRunsThePlan.bend`. An upgrade rewrites import lines, so it still begins with every source. Reading a header also passes over its comment lines without building them, which `laws/HeaderReadAsScanned.bend` holds to what a scan of the whole file finds.
+
 ## The Plan and the outcome
 
 ```

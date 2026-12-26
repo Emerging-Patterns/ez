@@ -10,6 +10,12 @@ import ../src/pub/world.bend as PW
 import ../src/pub/plan.bend as PP
 import ../src/tool/world.bend as TW
 import ../src/tool/plan.bend as TP
+import ../src/lock/world.bend as LW
+import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
+import ../src/ws/workspace.bend as WS
+import ../src/ws/joint.bend as J
+import ../src/ws/up.bend as U
 import ../src/ledger/manifest.bend as M
 import ../src/lock/lock.bend as L
 import ../laws/StepRunsThePlan.bend as Laws
@@ -248,3 +254,76 @@ def tool_v_ran(v, _world):
 
 def Laws.tool_step_runs_plan(world):
   tool_v_ran(TP.decide(world), world)
+
+# `ez lock`: the step and the plan are read from one decision
+
+# LAW: with nothing left to ask, the step of a project of its own runs the
+# plan of that decision
+law lock_pkgs_ran:
+  for asks: List<&2, LW.Ask>
+  for names: List<&2, LW.Ask>
+  for +nx: Up.Next
+  for +listing: LW.Listing
+  for +replies: List<&2, LW.Reply>
+  for +world: LW.World
+  {Laws.ran.lock(P.step.pkgs(asks, names, nx, listing, replies), U.Alone{}, world,
+    P.plan.of(nx, listing, replies)) == P.plan.of(nx, listing, replies) : P.Plan}
+
+def lock_pkgs_ran(asks, names, _nx, _listing, _replies, _world):
+  match asks:
+    case _h <> _t:
+      {==}
+    case []:
+      match names:
+        case []:
+          {==}
+        case _h <> _t:
+          {==}
+
+# LAW: whatever the upgrade still asks
+law lock_ups_ran:
+  for ups: List<&2, Up.Ask>
+  for +here: String
+  for +nx: Up.Next
+  for +listing: LW.Listing
+  for +replies: List<&2, LW.Reply>
+  for +world: LW.World
+  {Laws.ran.lock(P.step.ups(ups, here, nx, listing, replies), U.Alone{}, world,
+    P.plan.of(nx, listing, replies)) == P.plan.of(nx, listing, replies) : P.Plan}
+
+def lock_ups_ran(ups, here, nx, listing, replies, world):
+  match ups:
+    case []:
+      lock_pkgs_ran(P.wants.of(here, nx, listing, replies), P.names.wants.of(nx, listing, replies), nx,
+        listing, replies, world)
+    case _h <> _t:
+      {==}
+
+# LAW: whatever a workspace root's step, the plan it runs is the workspace's
+law lock_back_ran:
+  for st: P.Step
+  for +book: Book.Book
+  for +spec: WS.Spec
+  for +fs: List<&2, J.Found>
+  for +lock: String
+  for +world: LW.World
+  {Laws.ran.lock(st, U.Back{book, spec, fs, lock}, world, U.plan(U.Back{book, spec, fs, lock}, world))
+    == U.plan(U.Back{book, spec, fs, lock}, world) : P.Plan}
+
+def lock_back_ran(st, _book, _spec, _fs, _lock, _world):
+  match st:
+    case P.Asking{_asks, _ups, _names}:
+      {==}
+    case P.Run{_pl}:
+      {==}
+
+def Laws.lock_step_runs_plan(back, world):
+  match back:
+    case U.Back{+book, +spec, +fs, +lock}:
+      lock_back_ran(U.step(U.Back{book, spec, fs, lock}, world), book, spec, fs, lock, world)
+    case U.Alone{}:
+      match world:
+        case LW.World{+args, +ledger, +listing, +replies, +ups}:
+          +nx = LW.next(args, ledger, ups)
+          lock_ups_ran(Up.next.asks(nx), LW.here.of(args), nx, listing, replies,
+            LW.World{args, ledger, listing, replies, ups})

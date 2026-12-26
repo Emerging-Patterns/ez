@@ -5,7 +5,8 @@
 # the questions the World still leaves open (`wants`), and it runs only once
 # there are none. The workspace doctor runs its own plan and asks exactly
 # what the doctor asks. Holds for `ez fetch`, `ez doctor` (alone and in a
-# workspace), `ez publish` and `ez tool run`, `install` and `upgrade`.
+# workspace), `ez lock` (alone and in a workspace, upgrade or not), `ez
+# publish` and `ez tool run`, `install` and `upgrade`.
 #
 # Internal, not interface: this ties each `step` to the `plan` and `wants`
 # the command's other laws are stated over.
@@ -20,6 +21,8 @@ import ../src/pub/world.bend as PW
 import ../src/pub/plan.bend as PP
 import ../src/tool/world.bend as TW
 import ../src/tool/plan.bend as TP
+import ../src/lock/world.bend as LW
+import ../src/ws/up.bend as U
 
 # the plan a fetch step runs, or `other` when it asks instead
 def ran.fetch(st: FP.Step, other: P.Plan) -> P.Plan:
@@ -69,6 +72,15 @@ def ran.tool(st: TP.Step, other: TP.Plan) -> TP.Plan:
     case TP.Run{pl}:
       pl
 
+# the plan `ez lock` runs when its step runs one, or `other` when it asks
+# instead
+def ran.lock(st: P.Step, back: U.Back, +world: LW.World, other: P.Plan) -> P.Plan:
+  match st:
+    case P.Asking{_asks, _ups, _names}:
+      other
+    case P.Run{pl}:
+      U.ran(back, pl, world)
+
 # LAW: a fetch step that runs a plan runs the fetch's plan of that World
 law fetch_step_runs_plan:
   for +world: F.World
@@ -110,3 +122,9 @@ law publish_step_runs_plan:
 law tool_step_runs_plan:
   for +world: TW.World
   {ran.tool(TP.step(world), TP.plan(world)) == TP.plan(world) : TP.Plan}
+
+# LAW: a lock step that runs a plan runs the lock's plan of that World
+law lock_step_runs_plan:
+  for +back: U.Back
+  for +world: LW.World
+  {ran.lock(U.step(back, world), back, world, U.plan(back, world)) == U.plan(back, world) : P.Plan}

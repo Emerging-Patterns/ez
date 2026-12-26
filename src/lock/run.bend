@@ -769,8 +769,8 @@ def loop.step(
         us : List<&2, Up.Reply> <- answer.queries(lib, line, ups)
         ns : List<&2, W.Reply> <- answer.all(lib, line, names)
         go(W.more(world, List.append(&2, W.Reply, rs, ns), us))
-    case Plan.Run{_pl}:
-      exec.plan(lib, WsUp.plan(back, world))
+    case Plan.Run{pl}:
+      exec.plan(lib, WsUp.ran(back, pl, world))
 
 # the rounds the loop may take. Each round's questions come from the last
 # round's answers (a package's imports are known once git has answered for
@@ -830,6 +830,11 @@ def settle(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez
         rest : List<&2, W.Reply> <- settle(tl, lib)
         return rp <> rest
 
+# the loop, from where the planner says its rounds begin
+def loop.from(bg: WsUp.Begin, +lib: String, +line: Net.Line) -> IO(Unit):
+  WsUp.Begin{back, world} = bg
+  loop(rounds(), lib, line, back, world)
+
 # the loop, on the ledger the lock is planned from, with the workspace's
 # members already answered
 def run.planned(pd: WsRun.Planned, +lib: String, up: Bool, only: String, here: String, ls: W.Listing) -> IO(Unit):
@@ -837,7 +842,7 @@ def run.planned(pd: WsRun.Planned, +lib: String, up: Bool, only: String, here: S
   do IO<Unit>:
     rs : List<&2, W.Reply> <- settle(seeds, lib)
     line : Net.Line <- Net.fetch.line()
-    loop(rounds(), lib, line, back, W.World{W.Args{up, only, here}, led, ls, rs, []})
+    loop.from(WsUp.begin(back, W.World{W.Args{up, only, here}, led, ls, rs, []}), lib, line)
 
 # `ez lock` and `ez lock --upgrade [--package only]`: the directory it runs
 # in, the ledger and the listing read, every question answered, and the plan
