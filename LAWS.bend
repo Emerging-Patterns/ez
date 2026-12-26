@@ -147,6 +147,7 @@ import ./laws/NarBuildsTree.bend as NarBuildsTree
 import ./laws/NarHashForm.bend as NarHashForm
 import ./laws/NarIgnoresEntryOrder.bend as NarIgnoresEntryOrder
 import ./laws/NarListingRows.bend as NarListingRows
+import ./laws/NarNodeIsItsParts.bend as NarNodeIsItsParts
 import ./laws/NarReadsNamesVerbatim.bend as NarReadsNamesVerbatim
 import ./laws/NarlessToolPinRefused.bend as NarlessToolPinRefused
 import ./laws/NoLicenseAsBefore.bend as NoLicenseAsBefore
