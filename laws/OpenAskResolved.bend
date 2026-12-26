@@ -1,7 +1,7 @@
 # A section of ez.toml that holds no pin, and that the lock being rewritten
 # holds none for, is an open ask, and a plain `ez lock` resolves it. A hub
 # package's name resolves to the hash the hub gives it, and its entry is the
-# one asked for or the package's own. A tag or a commit resolves to the
+# one asked for or the package's own (laws/HubEntryNamedLikePackage.bend). A tag or a commit resolves to the
 # checkout at the commit the remote names for it: the package is the walk from
 # the entry over that checkout, under the one of its names the project imports
 # (laws/LostNameReadFromImports.bend), and its NAR hash is that checkout's. A tool's
@@ -29,6 +29,7 @@ import Base
 import ../src/pkg/pkg.bend as K
 import ../src/pkg/path.bend as Path
 import ../src/pkg/entry.bend as Ent
+import ../src/ez/named.bend as Named
 import ../src/hub/hub.bend as Web
 import ../src/git/git.bend as Git
 import ../src/ledger/manifest.bend as M
@@ -59,7 +60,8 @@ law hub_ask_resolved:
     == True{} : Bool}
   {Open.dep.one(dir, hub, M.Dep{name, "", entry, M.Hub{nv}}, rs)
     == Open.Got{M.Dep{name, String.trim(text),
-        Ent.pick(String.is_empty(entry), L.manifest.files(String.lines(body)), entry), M.Hub{nv}},
+        Ent.pick(String.is_empty(entry), Named.hub.part(nv), L.manifest.files(String.lines(body)), entry),
+        M.Hub{nv}},
       Open.hub.says(nv, String.trim(text)), []} : Open.Res}
 
 # whether something was found for an ask
