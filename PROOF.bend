@@ -122,6 +122,7 @@ import ./proofs/NarBuildsTree.bend as PNarBuildsTree
 import ./proofs/NarHashForm.bend as PNarHashForm
 import ./proofs/NarIgnoresEntryOrder.bend as PNarIgnoresEntryOrder
 import ./proofs/NarListingRows.bend as PNarListingRows
+import ./proofs/NarNodeIsItsParts.bend as PNarNodeIsItsParts
 import ./proofs/NarReadsNamesVerbatim.bend as PNarReadsNamesVerbatim
 import ./proofs/NarlessToolPinRefused.bend as PNarlessToolPinRefused
 import ./proofs/NoLicenseAsBefore.bend as PNoLicenseAsBefore

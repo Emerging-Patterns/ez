@@ -63,6 +63,16 @@ def str(+text: String) -> String:
   +n = String.length(text)
   le64(n) ++ text ++ zeros(pad.of(n))
 
+# A node is written onto the text that follows it, so what it holds is copied
+# once. Joined from its parts it would be copied for each of them, and a
+# file's bytes are inside the node of every directory above it. Each node is
+# its parts in order all the same (laws/NarNodeIsItsParts.bend).
+
+# one NAR string and then the rest
+def str.onto(+text: String, rest: String) -> String:
+  +n = String.length(text)
+  String.append(le64(n), String.append(text, String.append(zeros(pad.of(n)), rest)))
+
 def exec.fields(ex: Bool) -> String:
   match ex:
     case False{}:
@@ -72,31 +82,31 @@ def exec.fields(ex: Bool) -> String:
 
 # a regular file's node, marked executable when it is
 def regular(ex: Bool, +contents: String) -> String:
-  str("(") ++ str("type") ++ str("regular") ++ exec.fields(ex)
-    ++ str("contents") ++ str(Sha.utf8(contents)) ++ str(")")
+  str.onto("(", str.onto("type", str.onto("regular", String.append(exec.fields(ex),
+    str.onto("contents", str.onto(Sha.utf8(contents), str.onto(")", "")))))))
 
 # a symlink's node
 def symlink(+target: String) -> String:
   str("(") ++ str("type") ++ str("symlink") ++ str("target")
     ++ str(Sha.utf8(target)) ++ str(")")
 
-# one directory entry: its name and its node
-def entry(+ent: K.Item) -> String:
+# one directory entry, its name and its node, and then the rest
+def entry.onto(+ent: K.Item, rest: String) -> String:
   K.Item{name, node} = ent
-  str("entry") ++ str("(") ++ str("name") ++ str(Sha.utf8(name))
-    ++ str("node") ++ node ++ str(")")
+  str.onto("entry", str.onto("(", str.onto("name", str.onto(Sha.utf8(name),
+    str.onto("node", String.append(node, str.onto(")", rest)))))))
 
-# a directory's entries, in the order given
-def entries(es: List<&2, K.Item>) -> String:
+# a directory's entries, in the order given, and then the rest
+def entries.onto(es: List<&2, K.Item>, rest: String) -> String:
   match es:
     case []:
-      ""
+      rest
     case h <> t:
-      entry(h) ++ entries(t)
+      entry.onto(h, entries.onto(t, rest))
 
 # a directory's node, its entries in the order given
 def directory(es: List<&2, K.Item>) -> String:
-  str("(") ++ str("type") ++ str("directory") ++ entries(es) ++ str(")")
+  str.onto("(", str.onto("type", str.onto("directory", entries.onto(es, str.onto(")", "")))))
 
 # a directory's node as NAR writes it: its entries sorted by name, whatever
 # order they were listed in. `String.is_le` is codepoint order, which is nix's

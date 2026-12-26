@@ -65,10 +65,9 @@ def fill(text: String, +index: U32, arr: Array<U32>) -> Array<U32>:
     case SCon{w, SCon{x, SCon{y, SCon{z, t}}}}:
       fill(t, U32.inc(index), Array.set(U32, arr, index, pack(byte(w), byte(x), byte(y), byte(z))))
 
-# the string packed into big-endian words, four bytes each
-def bytes(+text: String) -> Array<U32>:
-  +n = String.length(text)
-  fill(text, 0, Array.new(U32, depth(words.of(n)), 0))
+# a string of this many bytes packed into big-endian words, four bytes each
+def bytes(+len: Nat, text: String) -> Array<U32>:
+  fill(text, 0, Array.new(U32, depth(words.of(len)), 0))
 
 # a length that does not fit is not a digest. A digest is sixty-four hex
 # characters, so this empty answer cannot be mistaken for one.
@@ -79,14 +78,18 @@ def show(answer: Maybe<&1, Array<U32>>) -> String:
     case Some{digest}:
       S.hex(digest)
 
+# the hex sha256 digest of a string of this many bytes
+def digest(+len: Nat, text: String) -> String:
+  show(S.sha256(bytes(len, text), len))
+
 # the hex sha256 digest of a string whose characters are bytes: each one is
 # reduced to its low eight bits. NAR serials are held this way.
 def raw(+text: String) -> String:
   match text:
     case SNil{}:
-      show(S.sha256(bytes(text), 0n))
+      digest(0n, text)
     case SCon{_c, _t}:
-      show(S.sha256(bytes(text), String.length(text)))
+      digest(String.length(text), text)
 
 # one byte as a character: a UTF-8 string is held in a Bend string one byte to
 # a character, the shape `raw` hashes
