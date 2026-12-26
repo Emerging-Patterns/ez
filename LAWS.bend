@@ -177,6 +177,7 @@ import ./laws/PlainComponentKept.bend as PlainComponentKept
 import ./laws/PlainLockAsksNoUpgrade.bend as PlainLockAsksNoUpgrade
 import ./laws/PlainLockKeepsLedger.bend as PlainLockKeepsLedger
 import ./laws/PlainLockLeavesLedger.bend as PlainLockLeavesLedger
+import ./laws/PlainLockReadsImporters.bend as PlainLockReadsImporters
 import ./laws/PlainLockWritesOnlyLock.bend as PlainLockWritesOnlyLock
 import ./laws/PlainPathHasNoClimbs.bend as PlainPathHasNoClimbs
 import ./laws/PopulatedLockPasses.bend as PopulatedLockPasses

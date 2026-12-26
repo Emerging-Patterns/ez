@@ -431,3 +431,53 @@ def step(+back: Back, +world: LW.World) -> LP.Step:
   +why = stale(back, world)
   step.plain(String.is_empty(why), why, plans.on(back, world))
 
+# the plan the interpreter runs when a step says to run one: that plan, which
+# is the command's own for a project of its own (laws/StepRunsThePlan.bend).
+# At a workspace root an upgrade also writes back every ledger it moved, so
+# its plan is made here.
+def ran(back: Back, pl: LP.Plan, +world: LW.World) -> LP.Plan:
+  match back:
+    case Alone{}:
+      pl
+    case Back{+book, +spec, +fs, +lock}:
+      plan(Back{book, spec, fs, lock}, world)
+
+# ---------------------------------------------------------------------------
+# where the rounds begin
+
+# what `ez lock` goes round on: what it writes back, and the World
+type Begin is Data:
+  Begin{back: Back, world: LW.World}
+
+def begin.back(bg: Begin) -> Back:
+  Begin{back, _world} = bg
+  back
+
+def begin.world(bg: Begin) -> LW.World:
+  Begin{_back, world} = bg
+  world
+
+# a plain lock with no stale line writes no ledger back, and reads nothing
+# from a source that imports no package
+def begin.plain(fine: Bool, back: Back, world: LW.World) -> Begin:
+  match fine:
+    case True{}:
+      Begin{Alone{}, LP.world.sift(world)}
+    case False{}:
+      Begin{back, world}
+
+def begin.at(up: Bool, +back: Back, +world: LW.World) -> Begin:
+  match up:
+    case True{}:
+      Begin{back, world}
+    case False{}:
+      begin.plain(String.is_empty(stale(back, world)), back, world)
+
+# what the rounds of `ez lock` begin with. Every round reads the imports of
+# every source in the World again, and most of a project's sources import only
+# each other, so a plain lock leaves those out once, before the first round.
+# Each round then takes the step it would have taken on all of them
+# (laws/PlainLockReadsImporters.bend). An upgrade rewrites import lines, and
+# begins with every source.
+def begin(+back: Back, +world: LW.World) -> Begin:
+  begin.at(LW.args.upgrade(world), back, world)

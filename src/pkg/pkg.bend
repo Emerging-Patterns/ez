@@ -389,23 +389,34 @@ def header.char(
     case False{}:
       more(Unit{})
 
+# whether a character opens a comment line: a `#` with nothing before it
+def header.hash(line: String, +ch: Char) -> Bool:
+  Bool.and(String.is_empty(line), Char.is_eq(ch, '#'))
+
 # the modules a text imports before its header ends, last first, behind the
-# ones already found. `line` is the line being read, back to front.
-def header.go(text: String, +line: String, +mods: List<&2, String>) -> List<&2, String>:
-  match text:
-    case SNil{}:
+# ones already found. `line` is the line being read, back to front. Under
+# `skip` it is a comment line, which names nothing, and is passed over to its
+# end without being kept: most of a header is comments.
+def header.go(text: String, skip: Bool, +line: String, +mods: List<&2, String>) -> List<&2, String>:
+  match text skip:
+    case SNil{} True{}:
+      mods
+    case SNil{} False{}:
       header.line(stmt_of(trim(String.reverse(line))), mods, ms => ms)
-    case SCon{+h, +t}:
+    case SCon{+h, t} True{}:
+      header.go(t, Bool.not(Char.is_eq(h, '\n')), "", mods)
+    case SCon{+h, +t} False{}:
       header.char(Char.is_eq(h, '\n'),
-        _u => header.line(stmt_of(trim(String.reverse(line))), mods, ms => header.go(t, "", ms)),
-        _v => header.go(t, SCon{h, line}, mods))
+        _u => header.line(stmt_of(trim(String.reverse(line))), mods,
+          ms => header.go(t, False{}, "", ms)),
+        _v => header.go(t, header.hash(line, h), SCon{h, line}, mods))
 
 # the modules a source file's header imports: what a scan of the whole file
 # finds (laws/HeaderReadAsScanned.bend), read no further than the line that
 # ends the header. `ez lock` reads every committed source and every package's
 # this way, more than once, and most of a source is past its header.
 def header(text: String) -> List<&2, String>:
-  List.reverse(&2, String, header.go(text, "", []))
+  List.reverse(&2, String, header.go(text, False{}, "", []))
 
 # the foreign bodies a scan found
 def scan.foreign(scanned: Scan) -> List<&2, String>:

@@ -153,6 +153,7 @@ import ./proofs/PlainComponentKept.bend as PPlainComponentKept
 import ./proofs/PlainLockAsksNoUpgrade.bend as PPlainLockAsksNoUpgrade
 import ./proofs/PlainLockKeepsLedger.bend as PPlainLockKeepsLedger
 import ./proofs/PlainLockLeavesLedger.bend as PPlainLockLeavesLedger
+import ./proofs/PlainLockReadsImporters.bend as PPlainLockReadsImporters
 import ./proofs/PlainLockWritesOnlyLock.bend as PPlainLockWritesOnlyLock
 import ./proofs/PlainPathHasNoClimbs.bend as PPlainPathHasNoClimbs
 import ./proofs/PopulatedLockPasses.bend as PPopulatedLockPasses

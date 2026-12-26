@@ -227,6 +227,44 @@ def roots.named(fs: List<&2, W.Source>) -> List<&2, String>:
     case +h <> t:
       List.append(&2, String, roots.named.one(h), roots.named(t))
 
+# whether a header's imports name no package, by hash or by name
+def unpacked(+ms: List<&2, String>) -> Bool:
+  Bool.and(List.is_empty(&2, String, L.specs(ms)), List.is_empty(&2, String, L.named(ms)))
+
+# whether a committed source gives the walk no root and no name: it stands
+# under `.ez/`, or it imports no package
+def rootless(+src: W.Source) -> Bool:
+  W.Source{at, text} = src
+  Bool.or(String.starts_with(at, ".ez/"), unpacked(K.header(text)))
+
+def sift.put(gone: Bool, src: W.Source, rest: List<&2, W.Source>) -> List<&2, W.Source>:
+  match gone:
+    case True{}:
+      rest
+    case False{}:
+      src <> rest
+
+# the committed sources that import a package, which are all a plain lock
+# reads its roots and names from (laws/PlainLockReadsImporters.bend)
+def sift(fs: List<&2, W.Source>) -> List<&2, W.Source>:
+  match fs:
+    case []:
+      []
+    case +h <> t:
+      sift.put(rootless(h), h, sift(t))
+
+def listing.sift(listing: W.Listing) -> W.Listing:
+  match listing:
+    case W.Unlisted{why}:
+      W.Unlisted{why}
+    case W.Listed{fs}:
+      W.Listed{sift(fs)}
+
+# a World with only the committed sources that import a package
+def world.sift(world: W.World) -> W.World:
+  W.World{args, ledger, listing, replies, ups} = world
+  W.World{args, ledger, listing.sift(listing), replies, ups}
+
 # the table of names a lock resolves names by: those ez.toml records, each
 # with the hash it is pinned to, first, then those the answers resolve, the lock
 # being rewritten's before the hub's
