@@ -584,3 +584,62 @@ def Laws.begun_plan_same(back, world, rs, us):
               fresh_plan(String.is_empty(U.stale(back,
                 W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups})), back, only, here,
                 ledger, listing, replies, ups, rs, us, {==})
+
+# LAW: a plain lock's packages are the same packages
+law sifted_packs_same:
+  for +only: String
+  for +here: String
+  for +ledger: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for +replies: List<&2, W.Reply>
+  for +ups: List<&2, Up.Reply>
+  {P.packs(P.world.sift(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}))
+    == P.packs(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}) : List<&2, L.Pack>}
+
+def sifted_packs_same(_only, _here, ledger, listing, replies, ups):
+  +nx = W.next.plain(ledger, ups)
+  %M1.plain_bare(ledger, ups)
+    : {P.packs.of(_, P.listing.sift(listing), replies) == P.packs.of(_, listing, replies) : List<&2, L.Pack>}
+  +js = W.judged.of(M1.bare(nx), replies)
+  +ns = P.table(Up.next.model(nx), js)
+  Equal.cong(P.Walk, List<&2, L.Pack>, wk => P.walk.packs(wk),
+    P.walk.of(Up.next.model(nx), P.listing.sift(listing), ns, js),
+    P.walk.of(Up.next.model(nx), listing, ns, js), walk_same(Up.next.model(nx), listing, ns, js))
+
+# LAW: and are, once a lock knows no line is stale
+law fresh_packs:
+  for fine: Bool
+  for +back: U.Back
+  for +only: String
+  for +here: String
+  for +ledger: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for +replies: List<&2, W.Reply>
+  for +ups: List<&2, Up.Reply>
+  for +rs: List<&2, W.Reply>
+  for +us: List<&2, Up.Reply>
+  {P.packs(W.more(U.begin.world(U.begin.plain(fine, back,
+      W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups})), rs, us))
+    == P.packs(W.more(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}, rs, us))
+    : List<&2, L.Pack>}
+
+def fresh_packs(fine, _back, only, here, ledger, listing, replies, ups, rs, us):
+  match fine:
+    case False{}:
+      {==}
+    case True{}:
+      sifted_packs_same(only, here, ledger, listing, List.append(&2, W.Reply, replies, rs),
+        List.append(&2, Up.Reply, ups, us))
+
+def Laws.begun_packs_same(back, world, rs, us):
+  match world:
+    case W.World{args, +ledger, +listing, +replies, +ups}:
+      match args:
+        case W.Args{up, +only, +here}:
+          match up:
+            case True{}:
+              {==}
+            case False{}:
+              fresh_packs(String.is_empty(U.stale(back,
+                W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups})), back, only, here,
+                ledger, listing, replies, ups, rs, us)

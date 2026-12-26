@@ -37,6 +37,7 @@ import ./laws/AddMovesImports.bend as AddMovesImports
 import ./laws/AddNotesUnlockedPackage.bend as AddNotesUnlockedPackage
 import ./laws/AddPinsChosenRef.bend as AddPinsChosenRef
 import ./laws/AddRemoveRelock.bend as AddRemoveRelock
+import ./laws/AddRoundsPlanOnce.bend as AddRoundsPlanOnce
 import ./laws/AskReadsWithItsPin.bend as AskReadsWithItsPin
 import ./laws/BenchScanAnswersMode.bend as BenchScanAnswersMode
 import ./laws/BodyLineEndsHeader.bend as BodyLineEndsHeader

@@ -18,6 +18,10 @@ import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as U
 import ../src/ledger/manifest.bend as M
 import ../src/lock/lock.bend as L
+import ../src/relock/relock.bend as R
+import ../src/add/plan.bend as AP
+import ../src/add/relock.bend as AR
+import ../src/ws/relock.bend as Rel
 import ../laws/StepRunsThePlan.bend as Laws
 
 # `ez fetch`. The step and the plan take the ledger and the lock apart the
@@ -327,3 +331,86 @@ def Laws.lock_step_runs_plan(back, world):
           +nx = LW.next(args, ledger, ups)
           lock_ups_ran(Up.next.asks(nx), LW.here.of(args), nx, listing, replies,
             LW.World{args, ledger, listing, replies, ups})
+
+# ---------------------------------------------------------------------------
+# the add
+
+# LAW: a round of the lock's questions runs the plan when there are none
+law add_asks_ran:
+  for asks: List<&2, LW.Ask>
+  for +pl: P.Plan
+  {Laws.ran.add(AR.next.asks(asks, _u => pl), pl) == pl : P.Plan}
+
+def add_asks_ran(asks, _pl):
+  match asks:
+    case []:
+      {==}
+    case _hd <> _tl:
+      {==}
+
+# LAW: so an add in a project of its own, once it is planned
+law add_made_ran:
+  for refused: Bool
+  for +world: AR.World
+  {Laws.ran.add(AR.next.made(refused, world), AR.plan(world)) == AR.plan(world) : P.Plan}
+
+def add_made_ran(refused, world):
+  match refused:
+    case True{}:
+      {==}
+    case False{}:
+      add_asks_ran(R.asks(P.step(AR.lock.world(world))), AR.plan(world))
+
+# LAW: and in a workspace
+law add_ws_made_ran:
+  for refused: Bool
+  for +root: Rel.Rooted
+  for +world: AR.World
+  {Laws.ran.add(Rel.add.next.made(refused, root, world), Rel.add.plan(root, world)) == Rel.add.plan(root, world)
+    : P.Plan}
+
+def add_ws_made_ran(refused, root, world):
+  match refused:
+    case True{}:
+      {==}
+    case False{}:
+      add_asks_ran(R.asks(Rel.lock.step(Rel.add.lock(root, world))), Rel.add.plan(root, world))
+
+# LAW: whatever the add's own step is
+law add_own_ran:
+  for nx: AP.Next
+  for +world: AR.World
+  {Laws.ran.add(AR.next.add(nx, world), AR.plan(world)) == AR.plan(world) : P.Plan}
+
+def add_own_ran(nx, world):
+  match nx:
+    case AP.AskGit{_asks}:
+      {==}
+    case AP.AskHub{_asks}:
+      {==}
+    case AP.Planned{pl}:
+      add_made_ran(R.refuses(pl), world)
+
+# LAW: and in a workspace
+law add_ws_ran:
+  for nx: AP.Next
+  for +root: Rel.Rooted
+  for +world: AR.World
+  {Laws.ran.add(Rel.add.next.add(nx, root, world), Rel.add.plan(root, world)) == Rel.add.plan(root, world)
+    : P.Plan}
+
+def add_ws_ran(nx, root, world):
+  match nx:
+    case AP.AskGit{_asks}:
+      {==}
+    case AP.AskHub{_asks}:
+      {==}
+    case AP.Planned{pl}:
+      add_ws_made_ran(R.refuses(pl), root, world)
+
+def Laws.add_step_runs_plan(ws, world):
+  match ws:
+    case Rel.Own{}:
+      add_own_ran(AP.next(AR.add(world)), world)
+    case Rel.Inside{+root}:
+      add_ws_ran(AP.next(AR.add(world)), root, world)
