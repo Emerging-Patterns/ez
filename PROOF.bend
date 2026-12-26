@@ -250,6 +250,7 @@ import ./proofs/UpgradeRewritesSources.bend as PUpgradeRewritesSources
 import ./proofs/UpgradeTagFollows.bend as PUpgradeTagFollows
 import ./proofs/Utf8OfJoinIsJoined.bend as PUtf8OfJoinIsJoined
 import ./proofs/VendorBitIsVendorKey.bend as PVendorBitIsVendorKey
+import ./proofs/WalkFuelCountsFiles.bend as PWalkFuelCountsFiles
 import ./proofs/WalkKeepsHashesDistinct.bend as PWalkKeepsHashesDistinct
 import ./proofs/WalkPinsLedgerSources.bend as PWalkPinsLedgerSources
 import ./proofs/WorkspaceAddMovesMembers.bend as PWorkspaceAddMovesMembers

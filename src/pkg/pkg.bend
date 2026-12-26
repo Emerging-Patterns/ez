@@ -1554,6 +1554,15 @@ def tree.add(got: Maybe<&2, String>, tree: Tree, +at: String) -> Tree:
     case Some{text}:
       tree.have(tree, Source{at, text})
 
+# the lines of the files read so far, which `walk.fuel` counts, with those of
+# what a read answered (laws/WalkFuelCountsFiles.bend)
+def lines.add(got: Maybe<&2, String>, lines: Nat) -> Nat:
+  match got:
+    case None{}:
+      lines
+    case Some{text}:
+      Nat.add(List.length(&2, String, String.lines(text)), lines)
+
 # a walk that stopped to ask, taken up again where it stopped
 def resume(st: State) -> State:
   State{seen, out, _stop, queue} = st
@@ -1582,14 +1591,15 @@ def readme.io(
   +top: String,
   +entry: String,
   +tree: Tree,
+  +lines: Nat,
   +st: State,
-  go: Tree -> State -> IO(Pkg)
+  go: Tree -> Nat -> State -> IO(Pkg)
 ) -> IO(Pkg):
   match got:
     case Unasked{}:
       do IO<Pkg>:
-        m : Maybe<&2, String> <- F.read(P.join(top, readme(entry)))
-        go(tree.add(m, tree, readme(entry)), st)
+        +m : Maybe<&2, String> <- F.read(P.join(top, readme(entry)))
+        go(tree.add(m, tree, readme(entry)), lines.add(m, lines), st)
     case Here{_text}:
       made.io(top, made.all(tree, entry, st))
     case Absent{}:
@@ -1601,16 +1611,17 @@ def pkg.next(
   +top: String,
   +entry: String,
   +tree: Tree,
+  +lines: Nat,
   +st: State,
-  go: Tree -> State -> IO(Pkg)
+  go: Tree -> Nat -> State -> IO(Pkg)
 ) -> IO(Pkg):
   match stop:
     case Asking{+at}:
       do IO<Pkg>:
-        m : Maybe<&2, String> <- F.read(P.join(top, at))
-        go(tree.add(m, tree, at), resume(st))
+        +m : Maybe<&2, String> <- F.read(P.join(top, at))
+        go(tree.add(m, tree, at), lines.add(m, lines), resume(st))
     case Going{}:
-      readme.io(find(tree, readme(entry)), top, entry, tree, st, go)
+      readme.io(find(tree, readme(entry)), top, entry, tree, lines, st, go)
     case Missing{_at}:
       made.io(top, made(entry, st))
     case Climbs{_at}:
@@ -1622,22 +1633,31 @@ def pkg.next(
 
 # fuel enough for a walk taken up again over the files read so far: a step
 # for every file still queued, and `walk.fuel`'s step for every import those
-# files can queue
-def resumed.fuel(+tree: Tree, +st: State) -> Nat:
-  Tree{_whole, fs, _gone} = tree
+# files can queue. Its count is carried from read to read, since the walk is
+# taken up again after each of them.
+def resumed.fuel(lines: Nat, st: State) -> Nat:
   State{_seen, _out, _stop, queue} = st
-  (List.length(&2, Task, queue) + walk.fuel(fs) : Nat)
+  (List.length(&2, Task, queue) + lines : Nat)
 
 # the walk over what has been read so far, and each file it asks for read
-# and handed back, until it no longer asks
-def pkg.ask(fuel: Nat, +top: String, +entry: String, +eb: String, +tree: Tree, +st: State) -> IO(Pkg):
+# and handed back, until it no longer asks. `lines` is `walk.fuel` of the
+# files read so far.
+def pkg.ask(
+  fuel: Nat,
+  +top: String,
+  +entry: String,
+  +eb: String,
+  +tree: Tree,
+  +lines: Nat,
+  +st: State
+) -> IO(Pkg):
   match fuel:
     case 0n:
       IO.die(Pkg, 1, "ez: the walk from " ++ entry ++ " asked too many questions")
     case 1n+f:
-      +now = walk(resumed.fuel(tree, st), tree, eb, st)
-      pkg.next(state.stop(now), top, entry, tree, now,
-        t => s => pkg.ask(f, top, entry, eb, t, s))
+      +now = walk(resumed.fuel(lines, st), tree, eb, st)
+      pkg.next(state.stop(now), top, entry, tree, lines, now,
+        t => n => s => pkg.ask(f, top, entry, eb, t, n, s))
 
 # the package an entry would be published as, walked over its checkout: the
 # entry and every file the walk reaches are paths from `top`, read from disk
@@ -1648,7 +1668,7 @@ def pkg.ask(fuel: Nat, +top: String, +entry: String, +eb: String, +tree: Tree, +
 # more files than this is refused, never hashed short.
 def walk.io(+top: String, +entry: String) -> IO(Pkg):
   pkg.ask(100000n, top, entry, P.base(entry), Tree{False{}, [], []},
-    start(entry))
+    walk.fuel([]), start(entry))
 
 # the package an entry of a checkout would be published as
 def pkg_in(+top: String, +entry: String) -> IO(Pkg):  # noqa: L001 IO driver
