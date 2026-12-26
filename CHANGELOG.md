@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.33.0](https://github.com/Emerging-Patterns/ez/compare/v1.32.0...v1.33.0) (2026-12-26)
+
+
+### Performance Improvements
+
+* **add:** walk the package once ([#212](https://github.com/Emerging-Patterns/ez/issues/212)) ([1cc9012](https://github.com/Emerging-Patterns/ez/commit/1cc9012c94379b0433a8fa515683462ab22aa4f5))
+* **nar:** write a checkout's NAR without copying it over and over ([#213](https://github.com/Emerging-Patterns/ez/issues/213)) ([fc2200d](https://github.com/Emerging-Patterns/ez/commit/fc2200d3afa7df96bf852dc92fc9675b8b1c824c))
+
 ## [1.32.0](https://github.com/Emerging-Patterns/ez/compare/v1.31.0...v1.32.0) (2026-12-26)
 
 
