@@ -15,6 +15,7 @@ import ../lock/world.bend as W
 import ../lock/book.bend as Book
 import ../lock/lock.bend as L
 import ../relock/run.bend as Pins
+import ../hub/get.bend as Net
 import ./plan.bend as RP
 import ./relock.bend as RR
 import ../ws/relock.bend as Rel
@@ -23,11 +24,17 @@ import ../ws/run.bend as WsRun
 
 # the planner's step: its questions answered and the loop gone round again,
 # or its plan run
-def loop.step(st: RR.Next, +lib: String, world: RR.World, go: RR.World -> IO(Unit)) -> IO(Unit):
+def loop.step(
+  st: RR.Next,
+  +lib: String,
+  line: Net.Line,
+  world: RR.World,
+  go: RR.World -> IO(Unit)
+) -> IO(Unit):
   match st:
     case RR.AskLock{asks}:
       do IO<Unit>:
-        rs : List<&2, W.Reply> <- Run.answer.all(lib, asks)
+        rs : List<&2, W.Reply> <- Run.answer.all(lib, line, asks)
         go(RR.more(world, rs))
     case RR.Planned{pl}:
       Run.exec.plan(lib, pl)
@@ -37,6 +44,7 @@ def loop.step(st: RR.Next, +lib: String, world: RR.World, go: RR.World -> IO(Uni
 def loop(  # noqa: L001 IO driver: the interpreter's loop
   fuel: Nat,
   +lib: String,
+  +line: Net.Line,
   +ws: Rel.Ws,
   +world: RR.World
 ) -> IO(Unit):
@@ -44,7 +52,7 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
     case 0n:
       IO.die(Unit, 1, "ez: ez remove kept asking questions")
     case 1n+f:
-      loop.step(Rel.remove.next(ws, world), lib, world, w => loop(f, lib, ws, w))
+      loop.step(Rel.remove.next(ws, world), lib, line, world, w => loop(f, lib, line, ws, w))
 
 # `ez remove <name>`
 def run(+name: String) -> IO(Unit):  # noqa: L001 IO entry of the command
@@ -55,6 +63,7 @@ def run(+name: String) -> IO(Unit):  # noqa: L001 IO entry of the command
     ig : Maybe<&2, String> <- F.read(RP.ignore.file())
     +ls : W.Listing <- Run.read.listing()
     +ws : Rel.Ws <- WsRun.relock.ws()
-    +pins : L.Pins <- Pins.pins(lib, String.trim(R.text(pwd)), ws, led, ls)
-    loop(Run.rounds(), lib, O.ws(ws, pins), RR.World{RP.World{name, O.own(led, pins), F.text_of(ig)},
+    +line : Net.Line <- Net.fetch.line()
+    +pins : L.Pins <- Pins.pins(lib, line, String.trim(R.text(pwd)), ws, led, ls)
+    loop(Run.rounds(), lib, line, O.ws(ws, pins), RR.World{RP.World{name, O.own(led, pins), F.text_of(ig)},
       String.trim(R.text(pwd)), ls, []})

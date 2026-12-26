@@ -71,7 +71,7 @@ def answer.seen() -> IO(FW.Answer):
 # asked for is put on its way, and then waited for
 def answer(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/app.bend)
   +lib: String,
-  +slots: Chan(Unit),
+  +line: Net.Line,
   ask: FW.Ask
 ) -> IO(IO(FW.Answer)):
   match ask:
@@ -79,11 +79,11 @@ def answer(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez
       IO.pure(IO(FW.Answer), answer.read(laid(lib, hash)))
     case FW.Git{_hash, q}:
       do IO<IO(FW.Answer)>:
-        a : IO(Up.Answer) <- Run.answer.up(lib, slots, q)
+        a : IO(Up.Answer) <- Run.answer.up(lib, line, q)
         return answer.said(a)
     case FW.Hub{q}:
       do IO<IO(FW.Answer)>:
-        a : IO(W.Answer) <- Run.answer(lib, slots, q)
+        a : IO(W.Answer) <- Run.answer(lib, line, q)
         return answer.read(a)
     case FW.Named{nv}:
       IO.pure(IO(FW.Answer), answer.held(lib ++ "/names/" ++ nv))
@@ -98,30 +98,29 @@ def reply.then(+ask: FW.Ask, a: IO(FW.Answer), rest: IO(List<&2, FW.Reply>)) -> 
     return FW.Reply{ask, x} <> xs
 
 # every question on its way, and then every answer
-def answer.each(+lib: String, +slots: Chan(Unit), asks: List<&2, FW.Ask>) -> IO(IO(List<&2, FW.Reply>)):
+def answer.each(+lib: String, +line: Net.Line, asks: List<&2, FW.Ask>) -> IO(IO(List<&2, FW.Reply>)):
   match asks:
     case []:
       IO.pure(IO(List<&2, FW.Reply>), IO.pure(List<&2, FW.Reply>, []))
     case +h <> t:
       do IO<IO(List<&2, FW.Reply>)>:
-        a : IO(FW.Answer) <- answer(lib, slots, h)
-        rest : IO(List<&2, FW.Reply>) <- answer.each(lib, slots, t)
+        a : IO(FW.Answer) <- answer(lib, line, h)
+        rest : IO(List<&2, FW.Reply>) <- answer.each(lib, line, t)
         return reply.then(h, a, rest)
 
 # every question, answered
-def answer.all(+lib: String, asks: List<&2, FW.Ask>) -> IO(List<&2, FW.Reply>):
+def answer.all(+lib: String, +line: Net.Line, asks: List<&2, FW.Ask>) -> IO(List<&2, FW.Reply>):
   do IO<List<&2, FW.Reply>>:
-    +slots : Chan(Unit) <- Net.fetch.line()
-    go : IO(List<&2, FW.Reply>) <- answer.each(lib, slots, asks)
+    go : IO(List<&2, FW.Reply>) <- answer.each(lib, line, asks)
     go
 
 # the planner's step: its questions answered and the loop gone round again,
 # or its plan run
-def loop.step(st: FP.Step, +lib: String, world: FW.World, go: FW.World -> IO(Unit)) -> IO(Unit):
+def loop.step(st: FP.Step, +lib: String, +line: Net.Line, world: FW.World, go: FW.World -> IO(Unit)) -> IO(Unit):
   match st:
     case FP.Asking{asks}:
       do IO<Unit>:
-        rs : List<&2, FW.Reply> <- answer.all(lib, asks)
+        rs : List<&2, FW.Reply> <- answer.all(lib, line, asks)
         go(FW.more(world, rs))
     case FP.Run{pl}:
       Run.exec.plan(lib, pl)
@@ -136,12 +135,17 @@ def rounds() -> Nat:  # noqa: L001 the IO loop's fuel
 # the loop, under fuel. A package asks at most twice, for its tree under
 # BEND_LIB and for its fetch, and every round answers what it asked, so the
 # fuel is only a guard.
-def loop(fuel: Nat, +lib: String, +world: FW.World) -> IO(Unit):  # noqa: L001 IO driver: the interpreter's loop
+def loop(  # noqa: L001 IO driver: the interpreter's loop
+  fuel: Nat,
+  +lib: String,
+  +line: Net.Line,
+  +world: FW.World
+) -> IO(Unit):
   match fuel:
     case 0n:
       IO.die(Unit, 1, "ez: ez fetch kept asking questions")
     case 1n+f:
-      loop.step(FP.step(world), lib, world, w => loop(f, lib, w))
+      loop.step(FP.step(world), lib, line, world, w => loop(f, lib, line, w))
 
 # a file of the project, read
 def at(+here: String, +file: String) -> String:  # noqa: L001 the IO driver's read path
@@ -154,7 +158,8 @@ def fill(+here: String, +lib: String) -> IO(Unit):  # noqa: L001 IO entry of the
   do IO<Unit>:
     led : Maybe<&2, String> <- F.read(at(here, FW.toml()))
     lk : Maybe<&2, String> <- F.read(at(here, FW.lockfile()))
-    loop(rounds(), lib, FW.World{here, Maybe.is_some(&2, String, led), lk, []})
+    line : Net.Line <- Net.fetch.line()
+    loop(rounds(), lib, line, FW.World{here, Maybe.is_some(&2, String, led), lk, []})
 
 # `ez fetch`: BEND_LIB filled from the lock of the project ez runs in
 def run() -> IO(Unit):  # noqa: L001 IO entry of the command

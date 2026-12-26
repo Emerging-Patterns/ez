@@ -115,33 +115,33 @@ def answer.away(-A: Type, +msg: String, act: IO(A)) -> IO(IO(A)):
     return answer.arriving(A, msg, ch)
 
 # every file of a hub package, fetched and checked against its sum
-def hub.all(+slots: Chan(Unit), +hub: String, +hash: String, fs: List<&2, K.Item>) -> IO(List<&2, Web.Got>):
+def hub.all(+line: Net.Line, +hub: String, +hash: String, fs: List<&2, K.Item>) -> IO(List<&2, Web.Got>):
   match fs:
     case []:
       IO.pure(List<&2, Web.Got>, [])
     case +h <> t:
       do IO<List<&2, Web.Got>>:
         ch : Chan(Web.Got) <- IO.fork(Web.Got,
-          Net.fetch.in(slots, L.url_of(hub, hash, K.file.at(h)), K.file.sum(h)))
-        rest : List<&2, Web.Got> <- hub.all(slots, hub, hash, t)
+          Net.fetch.in(line, L.url_of(hub, hash, K.file.at(h)), K.file.sum(h)))
+        rest : List<&2, Web.Got> <- hub.all(line, hub, hash, t)
         g : Web.Got <- IO.join(Web.Got, ch)
         return g <> rest
 
 # a hub package's files, once its manifest arrived
-def hub.got(got: Web.Got, +slots: Chan(Unit), +hub: String, +hash: String) -> IO(W.Answer):
+def hub.got(got: Web.Got, +line: Net.Line, +hub: String, +hash: String) -> IO(W.Answer):
   match got:
     case Web.Miss{why}:
       IO.pure(W.Answer, W.Miss{why})
     case Web.Have{+body}:
       do IO<W.Answer>:
-        gs : List<&2, Web.Got> <- hub.all(slots, hub, hash, L.manifest.files(String.lines(body)))
+        gs : List<&2, Web.Got> <- hub.all(line, hub, hash, L.manifest.files(String.lines(body)))
         return W.got.all(W.Served{}, body, gs, [])
 
 # a hub package, served by the hub: its manifest, then every file it names
-def answer.hub(+slots: Chan(Unit), +hub: String, +hash: String) -> IO(W.Answer):
+def answer.hub(+line: Net.Line, +hub: String, +hash: String) -> IO(W.Answer):
   do IO<W.Answer>:
-    g : Web.Got <- Net.fetch.in(slots, L.url_of(hub, hash, "manifest"), L.want(hash))
-    hub.got(g, slots, hub, hash)
+    g : Web.Got <- Net.fetch.in(line, L.url_of(hub, hash, "manifest"), L.want(hash))
+    hub.got(g, line, hub, hash)
 
 # every file a tree's manifest names, read from beside it. A file that is not
 # there reads as "", which does not hash to its sum.
@@ -157,36 +157,36 @@ def disk.all(+dir: String, fs: List<&2, K.Item>) -> IO(List<&2, String>):
 
 # a hub package, from the tree under BEND_LIB when it answers for the hub, and
 # from the hub when it does not
-def hub.pick(laid: Maybe<&2, W.Answer>, +slots: Chan(Unit), +hub: String, +hash: String) -> IO(IO(W.Answer)):
+def hub.pick(laid: Maybe<&2, W.Answer>, +line: Net.Line, +hub: String, +hash: String) -> IO(IO(W.Answer)):
   match laid:
     case Some{answer}:
       IO.pure(IO(W.Answer), IO.pure(W.Answer, answer))
     case None{}:
-      answer.away(W.Answer, Say.dep.hub(hash), answer.hub(slots, hub, hash))
+      answer.away(W.Answer, Say.dep.hub(hash), answer.hub(line, hub, hash))
 
 # a hub package's tree under BEND_LIB, put to `W.laid.hub` with the lock being
 # rewritten; one that is not there is asked of the hub
 def hub.seen(
   got: Maybe<&2, String>,
   +lib: String,
-  +slots: Chan(Unit),
+  +line: Net.Line,
   +hub: String,
   +hash: String
 ) -> IO(IO(W.Answer)):
   match got:
     case None{}:
-      hub.pick(None{}, slots, hub, hash)
+      hub.pick(None{}, line, hub, hash)
     case Some{+manifest}:
       do IO<IO(W.Answer)>:
         lock : Maybe<&2, String> <- F.read(W.lockfile())
         ss : List<&2, String> <- disk.all(lib ++ "/" ++ hash, L.manifest.files(String.lines(manifest)))
-        hub.pick(W.laid.hub(F.text_of(lock), hub, hash, manifest, ss), slots, hub, hash)
+        hub.pick(W.laid.hub(F.text_of(lock), hub, hash, manifest, ss), line, hub, hash)
 
 # a hub package
-def answer.laid(+lib: String, +slots: Chan(Unit), +hub: String, +hash: String) -> IO(IO(W.Answer)):
+def answer.laid(+lib: String, +line: Net.Line, +hub: String, +hash: String) -> IO(IO(W.Answer)):
   do IO<IO(W.Answer)>:
     m : Maybe<&2, String> <- F.read(lib ++ "/" ++ hash ++ "/manifest")
-    hub.seen(m, lib, slots, hub, hash)
+    hub.seen(m, lib, line, hub, hash)
 
 # a tree under BEND_LIB, as it is
 def answer.lib(+dir: String, +manifest: String) -> IO(W.Answer):
@@ -282,10 +282,10 @@ def answer.git(+lib: String, +hash: String, +url: String, +rev: String, +entry: 
     git.seen(m, lib, hash, url, rev, entry)
 
 # a package, from where its source says
-def answer.pkg(+lib: String, +slots: Chan(Unit), +hash: String, src: L.Src, +hub: String) -> IO(IO(W.Answer)):
+def answer.pkg(+lib: String, +line: Net.Line, +hash: String, src: L.Src, +hub: String) -> IO(IO(W.Answer)):
   match src:
     case L.Hub{}:
-      answer.laid(lib, slots, hub, hash)
+      answer.laid(lib, line, hub, hash)
     case L.Git{url, rev, entry, _root, _nar, _tag}:
       IO.pure(IO(W.Answer), answer.git(lib, hash, url, rev, entry))
     case L.Member{path, _entry}:
@@ -293,9 +293,9 @@ def answer.pkg(+lib: String, +slots: Chan(Unit), +hash: String, src: L.Src, +hub
         IO.pure(W.Answer, W.Miss{"ez: the workspace member at " ++ path ++ " was not walked"}))
 
 # a name, asked of the hub once: `GET <hub>/name/<nv>`
-def answer.name(+slots: Chan(Unit), +hub: String, +nv: String) -> IO(W.Answer):
+def answer.name(+line: Net.Line, +hub: String, +nv: String) -> IO(W.Answer):
   do IO<W.Answer>:
-    g : Web.Got <- Net.fetch.in(slots, hub ++ "/name/" ++ nv, "")
+    g : Web.Got <- Net.fetch.in(line, hub ++ "/name/" ++ nv, "")
     return W.got.said(g)
 
 # the lock being rewritten, "" when there is none
@@ -307,14 +307,14 @@ def answer.lock() -> IO(W.Answer):
 # one question, answered in its two steps
 def answer(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/app.bend)
   +lib: String,
-  +slots: Chan(Unit),
+  +line: Net.Line,
   ask: W.Ask
 ) -> IO(IO(W.Answer)):
   match ask:
     case W.Pkg{+hash, src, +hub}:
-      answer.pkg(lib, slots, hash, src, hub)
+      answer.pkg(lib, line, hash, src, hub)
     case W.Name{+nv, +hub}:
-      answer.away(W.Answer, Say.dep.hub(nv), answer.name(slots, hub, nv))
+      answer.away(W.Answer, Say.dep.hub(nv), answer.name(line, hub, nv))
     case W.Lock{}:
       IO.pure(IO(W.Answer), answer.lock())
 
@@ -326,21 +326,20 @@ def reply.then(+ask: W.Ask, a: IO(W.Answer), rest: IO(List<&2, W.Reply>)) -> IO(
     return W.Reply{ask, x} <> xs
 
 # every question on its way, and then every answer
-def answer.each(+lib: String, +slots: Chan(Unit), asks: List<&2, W.Ask>) -> IO(IO(List<&2, W.Reply>)):
+def answer.each(+lib: String, +line: Net.Line, asks: List<&2, W.Ask>) -> IO(IO(List<&2, W.Reply>)):
   match asks:
     case []:
       IO.pure(IO(List<&2, W.Reply>), IO.pure(List<&2, W.Reply>, []))
     case +h <> t:
       do IO<IO(List<&2, W.Reply>)>:
-        a : IO(W.Answer) <- answer(lib, slots, h)
-        rest : IO(List<&2, W.Reply>) <- answer.each(lib, slots, t)
+        a : IO(W.Answer) <- answer(lib, line, h)
+        rest : IO(List<&2, W.Reply>) <- answer.each(lib, line, t)
         return reply.then(h, a, rest)
 
 # every question, answered
-def answer.all(+lib: String, asks: List<&2, W.Ask>) -> IO(List<&2, W.Reply>):
+def answer.all(+lib: String, +line: Net.Line, asks: List<&2, W.Ask>) -> IO(List<&2, W.Reply>):
   do IO<List<&2, W.Reply>>:
-    +slots : Chan(Unit) <- Net.fetch.line()
-    go : IO(List<&2, W.Reply>) <- answer.each(lib, slots, asks)
+    go : IO(List<&2, W.Reply>) <- answer.each(lib, line, asks)
     go
 
 # ---------------------------------------------------------------------------
@@ -424,9 +423,9 @@ def answer.weigh(+url: String, +rev: String) -> IO(Up.Answer):
     return Up.Weighed{nar}
 
 # the hub's manifest for a hash a dependency moved to
-def answer.hubhas(+slots: Chan(Unit), +hub: String, +hash: String) -> IO(Up.Answer):
+def answer.hubhas(+line: Net.Line, +hub: String, +hash: String) -> IO(Up.Answer):
   do IO<Up.Answer>:
-    g : Web.Got <- Net.fetch.in(slots, L.url_of(hub, hash, "manifest"), L.want(hash))
+    g : Web.Got <- Net.fetch.in(line, L.url_of(hub, hash, "manifest"), L.want(hash))
     return Up.HubSaid{g}
 
 # what the hub said a name names, as it was said
@@ -438,9 +437,9 @@ def hubname.of(got: Web.Got) -> Up.Answer:
       Up.Plain{body}
 
 # the hash the hub gives a name
-def answer.hubname(+slots: Chan(Unit), +hub: String, +nv: String) -> IO(Up.Answer):
+def answer.hubname(+line: Net.Line, +hub: String, +nv: String) -> IO(Up.Answer):
   do IO<Up.Answer>:
-    g : Web.Got <- Net.fetch.in(slots, hub ++ "/name/" ++ nv, "")
+    g : Web.Got <- Net.fetch.in(line, hub ++ "/name/" ++ nv, "")
     return hubname.of(g)
 
 # the ignore file, "" when it is missing
@@ -603,14 +602,14 @@ def answer.whole(+url: String, +rev: String) -> IO(Up.Answer):
     whole.dir(R.ok(tmp), String.trim(R.text(tmp)), url, rev)
 
 # one of the upgrade's questions, answered in its two steps
-def answer.up(+lib: String, +slots: Chan(Unit), ask: Up.Ask) -> IO(IO(Up.Answer)):
+def answer.up(+lib: String, +line: Net.Line, ask: Up.Ask) -> IO(IO(Up.Answer)):
   match ask:
     case Up.HubHas{+hub, +hash}:
       do IO<IO(Up.Answer)>:
-        ch : Chan(Up.Answer) <- IO.fork(Up.Answer, answer.hubhas(slots, hub, hash))
+        ch : Chan(Up.Answer) <- IO.fork(Up.Answer, answer.hubhas(line, hub, hash))
         return IO.join(Up.Answer, ch)
     case Up.HubName{+hub, +nv}:
-      answer.away(Up.Answer, Say.dep.hub(nv), answer.hubname(slots, hub, nv))
+      answer.away(Up.Answer, Say.dep.hub(nv), answer.hubname(line, hub, nv))
     case Up.Refs{url, ref}:
       IO.pure(IO(Up.Answer), answer.refs(url, ref))
     case Up.Head{url}:
@@ -642,21 +641,20 @@ def up.then(+ask: Up.Ask, a: IO(Up.Answer), rest: IO(List<&2, Up.Reply>)) -> IO(
 # every query of the lock's upgrade: git is asked the question as the planner
 # anchored it, and the answer is recorded under the question the upgrade
 # looks it up by
-def query.each(+lib: String, +slots: Chan(Unit), qs: List<&2, Plan.Query>) -> IO(IO(List<&2, Up.Reply>)):
+def query.each(+lib: String, +line: Net.Line, qs: List<&2, Plan.Query>) -> IO(IO(List<&2, Up.Reply>)):
   match qs:
     case []:
       IO.pure(IO(List<&2, Up.Reply>), IO.pure(List<&2, Up.Reply>, []))
     case Plan.Query{+ask, git} <> t:
       do IO<IO(List<&2, Up.Reply>)>:
-        a : IO(Up.Answer) <- answer.up(lib, slots, git)
-        rest : IO(List<&2, Up.Reply>) <- query.each(lib, slots, t)
+        a : IO(Up.Answer) <- answer.up(lib, line, git)
+        rest : IO(List<&2, Up.Reply>) <- query.each(lib, line, t)
         return up.then(ask, a, rest)
 
 # every query, answered
-def answer.queries(+lib: String, qs: List<&2, Plan.Query>) -> IO(List<&2, Up.Reply>):
+def answer.queries(+lib: String, +line: Net.Line, qs: List<&2, Plan.Query>) -> IO(List<&2, Up.Reply>):
   do IO<List<&2, Up.Reply>>:
-    +slots : Chan(Unit) <- Net.fetch.line()
-    go : IO(List<&2, Up.Reply>) <- query.each(lib, slots, qs)
+    go : IO(List<&2, Up.Reply>) <- query.each(lib, line, qs)
     go
 
 # each question asked as it is recorded
@@ -668,8 +666,8 @@ def queries.same(asks: List<&2, Up.Ask>) -> List<&2, Plan.Query>:
       Plan.Query{h, h} <> queries.same(t)
 
 # every one of the upgrade's questions, answered
-def answer.ups(+lib: String, asks: List<&2, Up.Ask>) -> IO(List<&2, Up.Reply>):
-  answer.queries(lib, queries.same(asks))
+def answer.ups(+lib: String, +line: Net.Line, asks: List<&2, Up.Ask>) -> IO(List<&2, Up.Reply>):
+  answer.queries(lib, line, queries.same(asks))
 
 # ---------------------------------------------------------------------------
 # executing a plan
@@ -756,13 +754,20 @@ def exec.plan(+lib: String, pl: Plan.Plan) -> IO(Unit):
 
 # the planner's step: its questions answered and the loop gone round again,
 # or its plan run
-def loop.step(st: Plan.Step, +lib: String, back: WsUp.Back, world: W.World, go: W.World -> IO(Unit)) -> IO(Unit):
+def loop.step(
+  st: Plan.Step,
+  +lib: String,
+  +line: Net.Line,
+  back: WsUp.Back,
+  world: W.World,
+  go: W.World -> IO(Unit)
+) -> IO(Unit):
   match st:
     case Plan.Asking{asks, ups, names}:
       do IO<Unit>:
-        rs : List<&2, W.Reply> <- answer.all(lib, asks)
-        us : List<&2, Up.Reply> <- answer.queries(lib, ups)
-        ns : List<&2, W.Reply> <- answer.all(lib, names)
+        rs : List<&2, W.Reply> <- answer.all(lib, line, asks)
+        us : List<&2, Up.Reply> <- answer.queries(lib, line, ups)
+        ns : List<&2, W.Reply> <- answer.all(lib, line, names)
         go(W.more(world, List.append(&2, W.Reply, rs, ns), us))
     case Plan.Run{_pl}:
       exec.plan(lib, WsUp.plan(back, world))
@@ -781,6 +786,7 @@ def rounds() -> Nat:  # noqa: L001 the IO loop's fuel
 def loop(  # noqa: L001 IO driver: the interpreter's loop
   fuel: Nat,
   +lib: String,
+  +line: Net.Line,
   +back: WsUp.Back,
   +world: W.World
 ) -> IO(Unit):
@@ -788,7 +794,7 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
     case 0n:
       IO.die(Unit, 1, "ez: the lock kept asking questions")
     case 1n+f:
-      loop.step(WsUp.step(back, world), lib, back, world, w => loop(f, lib, back, w))
+      loop.step(WsUp.step(back, world), lib, line, back, world, w => loop(f, lib, line, back, w))
 
 # a member's package as the lock reads it: from BEND_LIB when a tree is laid
 # there under its hash, as a git package's is (`git.seen`), and fresh from
@@ -830,7 +836,8 @@ def run.planned(pd: WsRun.Planned, +lib: String, up: Bool, only: String, here: S
   WsRun.Planned{led, back, seeds} = pd
   do IO<Unit>:
     rs : List<&2, W.Reply> <- settle(seeds, lib)
-    loop(rounds(), lib, back, W.World{W.Args{up, only, here}, led, ls, rs, []})
+    line : Net.Line <- Net.fetch.line()
+    loop(rounds(), lib, line, back, W.World{W.Args{up, only, here}, led, ls, rs, []})
 
 # `ez lock` and `ez lock --upgrade [--package only]`: the directory it runs
 # in, the ledger and the listing read, every question answered, and the plan
