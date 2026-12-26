@@ -97,6 +97,7 @@ import ./laws/HashedMemberMovesCascade.bend as HashedMemberMovesCascade
 import ./laws/HeaderModuleKept.bend as HeaderModuleKept
 import ./laws/HeaderReadAsScanned.bend as HeaderReadAsScanned
 import ./laws/HubEntryLendsNoName.bend as HubEntryLendsNoName
+import ./laws/HubEntryNamedLikePackage.bend as HubEntryNamedLikePackage
 import ./laws/HubImportNeeds0x.bend as HubImportNeeds0x
 import ./laws/HubImportNeedsSlash.bend as HubImportNeedsSlash
 import ./laws/HubNameResolvesToOneHash.bend as HubNameResolvesToOneHash

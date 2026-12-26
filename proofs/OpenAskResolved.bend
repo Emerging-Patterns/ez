@@ -5,6 +5,7 @@ import ../src/check/str.bend as Str
 import ../src/pkg/pkg.bend as K
 import ../src/pkg/path.bend as Path
 import ../src/pkg/entry.bend as Ent
+import ../src/ez/named.bend as Named
 import ../src/hub/hub.bend as Web
 import ../src/ledger/manifest.bend as M
 import ../src/lock/lock.bend as L
@@ -48,12 +49,13 @@ def named_some(h, ok):
 # LAW: the entry picked is the one asked for, when one was
 law pick_fits:
   for none: Bool
+  for part: String
   for +fs: List<&2, K.Item>
   for +entry: String
   for e: {String.is_empty(entry) == none : Bool}
-  {Bool.or(none, String.eq(entry, Ent.pick(none, fs, entry))) == True{} : Bool}
+  {Bool.or(none, String.eq(entry, Ent.pick(none, part, fs, entry))) == True{} : Bool}
 
-def pick_fits(none, _fs, entry, _e):
+def pick_fits(none, _part, _fs, entry, _e):
   match none:
     case True{}:
       {==}
@@ -72,15 +74,15 @@ law hub_fits:
   for given: {String.is_empty(nv) == False{} : Bool}
   for some: {String.is_empty(hash) == False{} : Bool}
   {Book.dep.answers(dir, M.Dep{name, "", entry, M.Hub{nv}},
-    M.Dep{name, hash, Ent.pick(String.is_empty(entry), fs, entry), M.Hub{nv}}) == True{} : Bool}
+    M.Dep{name, hash, Ent.pick(String.is_empty(entry), Named.hub.part(nv), fs, entry), M.Hub{nv}}) == True{} : Bool}
 
 def hub_fits(_dir, _name, entry, nv, hash, fs, given, some):
-  +at = Ent.pick(String.is_empty(entry), fs, entry)
+  +at = Ent.pick(String.is_empty(entry), Named.hub.part(nv), fs, entry)
   %Equal.sym(Bool, String.is_empty(hash), False{}, some)
     : {Bool.and(Bool.not(_), Bool.and(Bool.or(String.is_empty(entry), String.eq(entry, at)),
         Bool.and(Bool.not(String.is_empty(nv)), String.eq(nv, nv)))) == True{} : Bool}
   %Equal.sym(Bool, Bool.or(String.is_empty(entry), String.eq(entry, at)), True{},
-    pick_fits(String.is_empty(entry), fs, entry, {==}))
+    pick_fits(String.is_empty(entry), Named.hub.part(nv), fs, entry, {==}))
     : {Bool.and(_, Bool.and(Bool.not(String.is_empty(nv)), String.eq(nv, nv))) == True{} : Bool}
   %Equal.sym(Bool, String.is_empty(nv), False{}, given)
     : {Bool.and(Bool.not(_), String.eq(nv, nv)) == True{} : Bool}
@@ -90,7 +92,7 @@ def Laws.hub_ask_resolved(dir, hub, name, entry, nv, rs, text, body, given, rule
   +asked : M.Dep = M.Dep{name, "", entry, M.Hub{nv}}
   +hash = String.trim(text)
   +fs = L.manifest.files(String.lines(body))
-  +at = Ent.pick(String.is_empty(entry), fs, entry)
+  +at = Ent.pick(String.is_empty(entry), Named.hub.part(nv), fs, entry)
   +rec : M.Dep = M.Dep{name, hash, at, M.Hub{nv}}
   +want : Open.Res = Open.Got{rec, Open.hub.says(nv, hash), []}
   +ask : Up.Ask = Up.HubHas{hub, hash}
@@ -297,7 +299,7 @@ def ans_body(b, dir, dep, hash, nv, body):
       +fs = L.manifest.files(String.lines(body))
       +own = M.dep.entry(dep)
       ans_held(Bool.or(String.is_empty(own), Ent.holds(fs, Path.norm(own))), dir, dep, hash, nv,
-        Ent.pick(String.is_empty(own), fs, own))
+        Ent.pick(String.is_empty(own), Named.hub.part(nv), fs, own))
     case False{}:
       {==}
 

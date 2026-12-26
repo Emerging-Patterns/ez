@@ -39,6 +39,7 @@ import ../git/git.bend as Git
 import ../pkg/pkg.bend as K
 import ../pkg/path.bend as Path
 import ../pkg/entry.bend as Ent
+import ../ez/named.bend as Named
 import ../hub/hub.bend as Web
 
 # ---------------------------------------------------------------------------
@@ -126,7 +127,7 @@ def hub.body(right: Bool, +dir: String, +asked: M.Dep, +hash: String, +nv: Strin
       +fs = L.manifest.files(String.lines(body))
       +own = M.dep.entry(asked)
       hub.held(Bool.or(String.is_empty(own), Ent.holds(fs, Path.norm(own))), dir, asked, hash, nv,
-        Ent.pick(String.is_empty(own), fs, own))
+        Ent.pick(String.is_empty(own), Named.hub.part(nv), fs, own))
     case False{}:
       No{"ez: the hub's manifest for " ++ nv ++ " does not hash to " ++ hash}
 

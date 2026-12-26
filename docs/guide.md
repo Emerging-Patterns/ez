@@ -723,8 +723,10 @@ another version replaces it, else the name before the `@`. To keep both, see
 "Two versions of one package". A key ez.toml gives any other dependency is
 refused. The word after the name is the entry, since
 the version is already pinned. With none, the entry is the package's
-`main.bend`, else its first top-level `.bend` file, else none is recorded and
-no import line is printed. The entry only picks the import line ez prints,
+`main.bend`, else the file its name names (`bend-kit-bytes.bend`, then
+`kit-bytes.bend`, then `bytes.bend`), else its first top-level `.bend` file,
+where `LAWS.bend` and `PROOF.bend` come last. With no such file none is
+recorded and no import line is printed. The entry only picks the import line ez prints,
 since the hash covers the whole package, so only the lock records it. A name
 the hub does not have, a package that does not hash to it, and an entry the
 package lacks are refused, and a refused add writes nothing. You can also write

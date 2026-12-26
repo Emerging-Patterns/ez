@@ -296,7 +296,8 @@ def hasked_none(w, ne, nr):
 
 def Laws.add_named_entry_default(w, ne, nr):
   %Equal.sym(String, H.asked(w), "", hasked_none(w, ne, nr))
-    : {Ent.pick(String.is_empty(_), H.files(w), _) == Ent.of(H.files(w)) : String}
+    : {Ent.pick(String.is_empty(_), H.part(w), H.files(w), _) == Ent.of(H.part(w), H.files(w))
+      : String}
   {==}
 
 # LAW: the lines a hub add tells end with the import line when there is an

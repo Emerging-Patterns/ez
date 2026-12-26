@@ -2,8 +2,9 @@
 # `[package] bin`, then `main.bend`, and refuses if that file is not in the
 # revision. An add that succeeds prints the import line for that entry's path
 # inside the package, the line `ez publish` prints. `ez add <name>@<version>`
-# with no entry uses the package's `main.bend`, then its first top-level
-# `.bend` file, and records none when it has neither; it refuses an entry
+# with no entry uses the package's own, by the order in
+# laws/HubEntryNamedLikePackage.bend, and records none when the package has no
+# top-level `.bend` file; it refuses an entry
 # given that the package does not hold, and prints the import line with the
 # name in place of the hash.
 #
@@ -71,13 +72,13 @@ law add_says_import:
   for +ok: {AP.refuses(w) == False{} : Bool}
   {AP.last(AP.plan(w)) == Git.import.line(AP.hash(w), AP.at(w)) : String}
 
-# LAW: with no entry given, the one recorded is the package's `main.bend`,
-# else its first top-level `.bend` file, else none
+# LAW: with no entry given, the one recorded is the package's own
+# (laws/HubEntryNamedLikePackage.bend)
 law add_named_entry_default:
   for +w: A.World
   for ne: {A.entry.arg(w) == "" : String}
   for nr: {A.ref(w) == "" : String}
-  {M.dep.entry(H.added(w)) == Ent.of(H.files(w)) : String}
+  {M.dep.entry(H.added(w)) == Ent.of(H.part(w), H.files(w)) : String}
 
 # LAW: an entry given that the package does not hold is refused
 law add_named_entry_absent:

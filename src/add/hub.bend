@@ -15,8 +15,8 @@
 # sum, and the files hash to the name (laws/LaidTreeNamedByManifest.bend).
 #
 # With the package in hand, the entry is the one given, which the package must
-# hold, else its `main.bend`, else its first top-level `.bend` file in
-# manifest order, else none. The key is `Named.hub.key`'s: `--rename`, else
+# hold, else the package's own (laws/HubEntryNamedLikePackage.bend), else none.
+# The key is `Named.hub.key`'s: `--rename`, else
 # the key the ledger gives this name part, else the name part itself. The plan
 # of an add that succeeds, in order: the tree laid under `$BEND_LIB`; the
 # name's file, `$BEND_LIB/names/<name>@<version>`, so bend reads the name
@@ -191,7 +191,7 @@ def decide(+world: A.World) -> Verdict:
 
 # the entry recorded: the one asked for, else the package's own
 def entry(+fs: List<&2, K.Item>, +world: A.World) -> String:
-  Ent.pick(String.is_empty(asked(world)), fs, asked(world))
+  Ent.pick(String.is_empty(asked(world)), part(world), fs, asked(world))
 
 # ---------------------------------------------------------------------------
 # the plan
