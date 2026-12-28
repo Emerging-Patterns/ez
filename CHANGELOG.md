@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.0](https://github.com/Emerging-Patterns/ez/compare/v1.34.0...v1.35.0) (2026-12-28)
+
+
+### Performance Improvements
+
+* ez tool reads the project's lock once ([#221](https://github.com/Emerging-Patterns/ez/issues/221)) ([685323e](https://github.com/Emerging-Patterns/ez/commit/685323e48dd2168f8f5444158cfdf60e728a9f45))
+
 ## [1.34.0](https://github.com/Emerging-Patterns/ez/compare/v1.33.0...v1.34.0) (2026-12-28)
 
 
