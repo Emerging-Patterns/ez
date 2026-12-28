@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.0](https://github.com/Emerging-Patterns/ez/compare/v1.38.0...v1.39.0) (2026-12-28)
+
+
+### Features
+
+* **deps:** shake 0.10.0, so a mistyped command names the one it is close to ([#230](https://github.com/Emerging-Patterns/ez/issues/230)) ([1ae23cb](https://github.com/Emerging-Patterns/ez/commit/1ae23cb2368e99c34282f48c0c304c1b01c67e52))
+
 ## [1.38.0](https://github.com/Emerging-Patterns/ez/compare/v1.37.0...v1.38.0) (2026-12-28)
 
 
