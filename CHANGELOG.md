@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.44.0](https://github.com/Emerging-Patterns/ez/compare/v1.43.0...v1.44.0) (2026-12-28)
+
+
+### Features
+
+* ez add NAME adds the newest version of a hub package ([#242](https://github.com/Emerging-Patterns/ez/issues/242)) ([d1e4857](https://github.com/Emerging-Patterns/ez/commit/d1e48572d463b41b4aaa6d727d6fea27388fddea))
+
 ## [1.43.0](https://github.com/Emerging-Patterns/ez/compare/v1.42.0...v1.43.0) (2026-12-28)
 
 
