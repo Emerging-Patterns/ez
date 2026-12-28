@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.43.0](https://github.com/Emerging-Patterns/ez/compare/v1.42.0...v1.43.0) (2026-12-28)
+
+
+### Features
+
+* ez lock keeps the hub packages it fetched ([#240](https://github.com/Emerging-Patterns/ez/issues/240)) ([f404a46](https://github.com/Emerging-Patterns/ez/commit/f404a4666b9b7edddc6b852c16158bf3b6223506))
+
 ## [1.42.0](https://github.com/Emerging-Patterns/ez/compare/v1.41.0...v1.42.0) (2026-12-28)
 
 
