@@ -7,6 +7,8 @@
 # when its binary is to be built.
 import Base
 import ../src/ledger/manifest.bend as M
+import ../src/lock/book.bend as Book
+import ../src/toml/toml.bend as T
 import ../src/git/git.bend as Git
 import ../src/lock/up.bend as Up
 import ../src/ez/target.bend as Tgt
@@ -16,20 +18,52 @@ import ../src/tool/plan.bend as TP
 # ---------------------------------------------------------------------------
 # laws/ToolTargetBuildsPin.bend: what a target builds
 
-# LAW: a name the project's ledger pins is the pin the lock records under it
+# LAW: a name the project's ledger pins is the pin the lock records under it,
+# `ss` being the lock's tables
 law tool_pin_src:
   for +w: TW.World
   for +m: M.Manifest
-  for +body: String
+  for +ss: List<&2, T.Sect>
   for led: {TW.project(w) == M.Good{m} : M.Read}
   for named: {TP.unpinned(m, TW.target(w)) == False{} : Bool}
-  for lock: {TW.lock(w) == Some{body} : Maybe<&2, String>}
-  for pinned: {String.is_empty(M.tool.name(TP.pin.in(body, TW.target(w)))) == False{} : Bool}
+  for lock: {TW.lock(w) == Some{ss} : Maybe<&2, List<&2, T.Sect>>}
+  for pinned: {String.is_empty(M.tool.name(TP.pin.in(ss, TW.target(w)))) == False{} : Bool}
   {TP.src(w) == TP.Pin{TW.target(w),
-    M.source.url(M.tool.source(TP.pin.in(body, TW.target(w)))),
-    M.source.rev(M.tool.source(TP.pin.in(body, TW.target(w)))),
-    TP.over.of(M.tool.bin(TP.pin.in(body, TW.target(w))),
-      M.tool.entry(TP.pin.in(body, TW.target(w))))} : TP.Src}
+    M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+    M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+    TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))),
+      M.tool.entry(TP.pin.in(ss, TW.target(w))))} : TP.Src}
+
+# LAW: those tables are what the project's ez.lock.toml says, from the first
+# question to the last
+law tool_lock_is_the_file:
+  for act: TW.Act
+  for target: String
+  for want: String
+  for here: String
+  for env: TW.Env
+  for bend: String
+  for ledger: Maybe<&2, String>
+  for body: String
+  for rs: List<&2, TW.Reply>
+  for us: List<&2, Up.Reply>
+  {TW.lock(TW.more(TW.start(act, target, want, here, env, bend, ledger, Some{body}), rs, us))
+    == Some{T.sects(T.parse(body))} : Maybe<&2, List<&2, T.Sect>>}
+
+# LAW: and the ledger is what its ez.toml says, read with that lock
+law tool_ledger_is_the_file:
+  for act: TW.Act
+  for target: String
+  for want: String
+  for here: String
+  for env: TW.Env
+  for bend: String
+  for ledger: Maybe<&2, String>
+  for lock: Maybe<&2, String>
+  for rs: List<&2, TW.Reply>
+  for us: List<&2, Up.Reply>
+  {TW.project(TW.more(TW.start(act, target, want, here, env, bend, ledger, lock), rs, us))
+    == TW.project.of(Book.of.files(ledger, "", lock)) : M.Read}
 
 # LAW: and is built at the lock's rev
 law tool_pin_rev:

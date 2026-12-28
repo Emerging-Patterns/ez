@@ -3,9 +3,11 @@
 # relative cache root is taken from; the variables that place the cache and
 # the link (`EZ_TOOL_BIN`, `XDG_BIN_HOME`, `XDG_CACHE_HOME`, `HOME`, `PATH`);
 # the bend on the PATH, as its banner's first line; the file `--entry` names,
-# "" when it names none; the project's ledger and lock, None when there is
-# none; and the answers to the questions the planner (tool/plan.bend)
-# asked. `ez tool sync` reads only the ledger and the lock.
+# "" when it names none; the project's ledger as read and the tables of its
+# lock, None when there is none; and the answers to the questions the planner
+# (tool/plan.bend) asked. The two files are read once, when the World is made
+# (`start`), since the planner looks the target up in them for nearly every
+# question it settles. `ez tool sync` reads only the ledger and the lock.
 #
 # A question is a file's text, whether a binary is there, what git says of a
 # local path, or one of the upgrade's (lock/up.bend): `Head` for the commit a
@@ -19,6 +21,7 @@ import ../lock/up.bend as Up
 import ../lock/book.bend as Book
 import ../ledger/manifest.bend as M
 import ../pkg/path.bend as P
+import ../toml/toml.bend as T
 
 # what the command does with the binary once it is current: `Run` starts it
 # with these words, `Install` and `Upgrade` link it onto PATH
@@ -54,52 +57,52 @@ type Reply is Data:
 # everything `ez tool run`, `install` and `upgrade` read
 type World is Data:
   World{act: Act, target: String, want: String, here: String, env: Env, bend: String,
-    ledger: Maybe<&2, String>, lock: Maybe<&2, String>, replies: List<&2, Reply>,
+    project: M.Read, lock: Maybe<&2, List<&2, T.Sect>>, replies: List<&2, Reply>,
     ups: List<&2, Up.Reply>}
 
 # the act
 def act(world: World) -> Act:
-  World{a, _t, _want, _here, _env, _bend, _ledger, _lock, _rs, _ups} = world
+  World{a, _t, _want, _here, _env, _bend, _project, _lock, _rs, _ups} = world
   a
 
 # the target asked for
 def target(world: World) -> String:
-  World{_a, t, _want, _here, _env, _bend, _ledger, _lock, _rs, _ups} = world
+  World{_a, t, _want, _here, _env, _bend, _project, _lock, _rs, _ups} = world
   t
 
 # the file `--entry` names, "" when it names none
 def want(world: World) -> String:
-  World{_a, _t, w, _here, _env, _bend, _ledger, _lock, _rs, _ups} = world
+  World{_a, _t, w, _here, _env, _bend, _project, _lock, _rs, _ups} = world
   w
 
 # the variables
 def env(world: World) -> Env:
-  World{_a, _t, _want, _here, e, _bend, _ledger, _lock, _rs, _ups} = world
+  World{_a, _t, _want, _here, e, _bend, _project, _lock, _rs, _ups} = world
   e
 
 # the bend on the PATH, "" when it did not answer
 def bend(world: World) -> String:
-  World{_a, _t, _want, _here, _env, b, _ledger, _lock, _rs, _ups} = world
+  World{_a, _t, _want, _here, _env, b, _project, _lock, _rs, _ups} = world
   b
 
-# the project's ez.toml, None when there is none
-def ledger(world: World) -> Maybe<&2, String>:
+# the project's ledger as read
+def project(world: World) -> M.Read:
   World{_a, _t, _want, _here, _env, _bend, l, _lock, _rs, _ups} = world
   l
 
-# the project's ez.lock.toml, None when there is none
-def lock(world: World) -> Maybe<&2, String>:
-  World{_a, _t, _want, _here, _env, _bend, _ledger, l, _rs, _ups} = world
+# the tables of the project's ez.lock.toml, None when there is none
+def lock(world: World) -> Maybe<&2, List<&2, T.Sect>>:
+  World{_a, _t, _want, _here, _env, _bend, _project, l, _rs, _ups} = world
   l
 
 # every question of ours answered so far
 def replies(world: World) -> List<&2, Reply>:
-  World{_a, _t, _want, _here, _env, _bend, _ledger, _lock, rs, _ups} = world
+  World{_a, _t, _want, _here, _env, _bend, _project, _lock, rs, _ups} = world
   rs
 
 # every one of the upgrade's questions answered so far
 def ups(world: World) -> List<&2, Up.Reply>:
-  World{_a, _t, _want, _here, _env, _bend, _ledger, _lock, _rs, us} = world
+  World{_a, _t, _want, _here, _env, _bend, _project, _lock, _rs, us} = world
   us
 
 def env.tool_bin(vars: Env) -> String:
@@ -161,7 +164,7 @@ def cache.dir(+here: String, +xdg: String, +home: String) -> Maybe<&2, String>:
 
 # the cache root of a World
 def cache.of(world: World) -> Maybe<&2, String>:
-  World{_a, _t, _want, +here, vars, _bend, _ledger, _lock, _rs, _ups} = world
+  World{_a, _t, _want, +here, vars, _bend, _project, _lock, _rs, _ups} = world
   Env{_b, _x, +c, +h, _p} = vars
   cache.dir(here, c, h)
 
@@ -185,9 +188,27 @@ def project.of(got: Maybe<&2, Book.Book>) -> M.Read:
     case Some{book}:
       Book.read(book)
 
-# the project's ledger as read
-def project(+world: World) -> M.Read:
-  project.of(Book.of.files(ledger(world), "", lock(world)))
+# the tables of a lock's text
+def tables(lock: Maybe<&2, String>) -> Maybe<&2, List<&2, T.Sect>>:
+  match lock:
+    case None{}:
+      None{}
+    case Some{body}:
+      Some{T.sects(T.parse(body))}
+
+# the World a command starts from, over the texts of the project's ledger and
+# lock, with nothing answered yet
+def start(
+  act: Act,
+  target: String,
+  want: String,
+  here: String,
+  env: Env,
+  bend: String,
+  ledger: Maybe<&2, String>,
+  +lock: Maybe<&2, String>
+) -> World:
+  World{act, target, want, here, env, bend, project.of(Book.of.files(ledger, "", lock)), tables(lock), [], []}
 
 # ---------------------------------------------------------------------------
 # answers
@@ -229,6 +250,6 @@ def heard(+world: World, ask: Ask) -> Heard:
 
 # the World with more answers in it
 def more(world: World, rs: List<&2, Reply>, us: List<&2, Up.Reply>) -> World:
-  World{a, t, want, here, env, bend, ledger, lock, replies, ups} = world
-  World{a, t, want, here, env, bend, ledger, lock, List.append(&2, Reply, replies, rs),
+  World{a, t, want, here, env, bend, project, lock, replies, ups} = world
+  World{a, t, want, here, env, bend, project, lock, List.append(&2, Reply, replies, rs),
     List.append(&2, Up.Reply, ups, us)}
