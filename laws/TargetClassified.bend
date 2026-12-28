@@ -3,7 +3,7 @@
 # letters, digits, `-`, `_` and `.`, neither of them `.` or `..`, is
 # `https://github.com/<target>`, unless its second segment ends in `.bend`,
 # which makes it a path. Anything else is a path, except the empty word, which
-# is refused. For `ez add`, a path bend reads as a hub package's
+# is refused. A path bend reads as a hub package's
 # `<name>@<version>` names that package on the hub; a git URL, `owner/repo` or
 # other path never does.
 import Base
@@ -87,7 +87,7 @@ law classify_else:
   {Tgt.classify(text) == Tgt.Local{text} : Tgt.Place}
 
 # ---------------------------------------------------------------------------
-# a hub package's `<name>@<version>` as an `ez add` target (`Tgt.aim`)
+# a hub package's `<name>@<version>` as a target (`Tgt.aim`)
 
 # LAW: a word `classify` reads as a path is a hub package's name when bend's
 # NAMED rule rules it in. Every such name reads as a path: it holds no `/`

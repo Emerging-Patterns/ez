@@ -18,6 +18,10 @@
 #
 # `sync` asks the planner which pins to install (`TP.sync`) and installs
 # each in turn as `ez tool install <name>` would.
+#
+# A target that is a hub package's `<name>@<version>` has a lock made for it
+# first, by the lock's own loop, or read from the cache where the last one was
+# written (tool/named.bend). The rest is the same loop, on that lock.
 import Base
 import snap@1.6.0.0/main.bend as R
 import ../io/file.bend as F
@@ -25,6 +29,8 @@ import ../hub/get.bend as Net
 import ../lock/run.bend as Run
 import ../lock/plan.bend as LP
 import ../lock/up.bend as Up
+import ../ws/up.bend as WsUp
+import ../relock/relock.bend as Relock
 import ../git/git.bend as Git
 import ../fetch/run.bend as FetchRun
 import ../pkg/path.bend as P
@@ -36,6 +42,7 @@ import ../share/spin.bend as Spin
 import ../share/pass.bend as Pass
 import ./world.bend as TW
 import ./plan.bend as TP
+import ./named.bend as Named
 
 # ---------------------------------------------------------------------------
 # answering
@@ -317,6 +324,56 @@ def env() -> IO(TW.Env):  # noqa: L001 IO: reads the environment
     +p : String <- var("PATH")
     return TW.Env{b, x, c, h, p}
 
+# the loop, on a World with nothing answered yet
+def loop.on(+world: TW.World) -> IO(Unit):
+  do IO<Unit>:
+    line : Net.Line <- Net.fetch.line()
+    loop(rounds(), line, world)
+
+# the lock made for a hub package, kept in the cache; or, for a lock that
+# could not be made, the reason said and the command over
+def named.made(wrote: LP.Wrote, +outcome: LP.Outcome, +at: String) -> IO(String):
+  match wrote:
+    case LP.Put{+text}:
+      do IO<String>:
+        Run.write(at, text)
+        return text
+    case LP.Kept{}:
+      IO.die(String, LP.status(outcome), LP.why(outcome))
+
+# the lock of the project a hub package is built as, made as `ez lock` makes
+# one, with nothing read from a library
+def named.lock(world: TW.World, +hub: String, +nv: String, +at: String) -> IO(String):
+  do IO<String>:
+    line : Net.Line <- Net.fetch.line()
+    +pl : LP.Plan <- Run.loop.from(WsUp.begin(WsUp.Alone{}, Named.locking(world, hub, nv)), "", line)
+    named.made(LP.put.plan(pl, "ez.lock.toml"), Relock.outcome(pl), at)
+
+# the tool built from the lock that was kept, or from one made now
+def named.go(whole: Bool, +kept: TW.World, +world: TW.World, +hub: String, +nv: String, +at: String) -> IO(Unit):
+  match whole:
+    case True{}:
+      loop.on(kept)
+    case False{}:
+      do IO<Unit>:
+        lock : String <- named.lock(world, hub, nv, at)
+        loop.on(Named.world.of(world, hub, nv, Some{lock}))
+
+# a command, from where `Named.begin` says it begins
+def begun(begin: Named.Begin, +world: TW.World) -> IO(Unit):  # noqa: L001 IO driver
+  match begin:
+    case Named.Given{}:
+      loop.on(world)
+    case Named.Homeless{hub, nv}:
+      loop.on(Named.world.of(world, hub, nv, None{}))
+    case Named.Refused{why}:
+      IO.die(Unit, 1, why)
+    case Named.Named{+hub, +nv, +at}:
+      do IO<Unit>:
+        got : Maybe<&2, String> <- F.read(at)
+        +kept : TW.World <- IO.pure(TW.World, Named.world.of(world, hub, nv, got))
+        named.go(Named.whole(kept), kept, world, hub, nv, at)
+
 # one target, run, installed or upgraded, over the project's ledger and lock,
 # building the file `want` names when it names one
 def go(  # noqa: L001 IO driver
@@ -329,9 +386,8 @@ def go(  # noqa: L001 IO driver
   +led: Maybe<&2, String>,
   +lock: Maybe<&2, String>
 ) -> IO(Unit):
-  do IO<Unit>:
-    line : Net.Line <- Net.fetch.line()
-    loop(rounds(), line, TW.start(act, target, want, here, vars, bend, led, lock))
+  +world = TW.start(act, target, want, here, vars, bend, led, lock)
+  begun(Named.begin(world), world)
 
 # `ez tool run [--entry <file>] <target> [-- args…]`, `install` and `upgrade`
 def run(act: TW.Act, +target: String, +want: String) -> IO(Unit):  # noqa: L001 IO entry of the command

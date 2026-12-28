@@ -1,9 +1,9 @@
 # ez/target: what `ez add`, `ez tool run`, `install` and `upgrade` were asked
 # for, decided from the word alone. `owner/repo` is GitHub. A URL is that URL.
 # Anything else is a path, and a path written `./…`, `../…`, `/…` or `~/…` is
-# a path even when it would otherwise read as a repository. For `ez add`, a
-# word bend reads as a hub package's `<name>@<version>` names that package,
-# where it would otherwise be a path (`aim`).
+# a path even when it would otherwise read as a repository. A word bend reads
+# as a hub package's `<name>@<version>` names that package, where it would
+# otherwise be a path (`aim`).
 import Base
 import ../pkg/pkg.bend as K
 
@@ -386,7 +386,7 @@ def classify.empty(empty: Bool, +text: String) -> Place:
 def classify(+text: String) -> Place:
   classify.empty(String.is_empty(text), text)
 
-# what `ez add` was asked for: a hub package by its `<name>@<version>`, or a
+# what a command was asked for: a hub package by its `<name>@<version>`, or a
 # place as `classify` reads it
 type Aim is Data:
   Named{nv: String}
@@ -413,7 +413,7 @@ def aim.place(place: Place, +text: String) -> Aim:
     case Remote{url, slug}:
       Placed{Remote{url, slug}}
 
-# what an `ez add` target names. A name holds no `/` and no `:`, and starts
+# what a target names. A name holds no `/` and no `:`, and starts
 # with a letter, so a word bend reads as a name is one `classify` reads as a
 # path, and only such a word is asked.
 def aim(+text: String) -> Aim:

@@ -1,11 +1,13 @@
 # A target naming a `[tools.*]` pin in ez.toml builds the lock's rev, url,
 # entry and bin; one the lock pins by a hub name builds the package that name
-# names (laws/HubToolBuiltFromLock.bend). An `owner/repo` or URL target builds the commit `git
-# ls-remote <url> HEAD` names. A path builds its clean `HEAD`. A checkout with
-# no ez.toml is a plain Bend repository: it is built with no lock fetched and
-# with BEND_LIB at a library of its own under the cache, where bend fetches
-# its hub imports. A checkout with an ez.toml and no ez.lock.toml is refused
-# when its binary is to be built.
+# names (laws/HubToolBuiltFromLock.bend). A hub package's `<name>@<version>`
+# that no pin has is built as if one did (laws/HubNameTargetBuilt.bend). An
+# `owner/repo` or URL target builds the commit `git ls-remote <url> HEAD`
+# names. A path builds its clean `HEAD`. A checkout with no ez.toml is a plain
+# Bend repository: it is built with no lock fetched and with BEND_LIB at a
+# library of its own under the cache, where bend fetches its hub imports. A
+# checkout with an ez.toml and no ez.lock.toml is refused when its binary is
+# to be built.
 import Base
 import ../src/ledger/manifest.bend as M
 import ../src/lock/book.bend as Book

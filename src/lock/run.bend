@@ -753,24 +753,24 @@ def exec.plan(+lib: String, pl: Plan.Plan) -> IO(Unit):
 # the loop
 
 # the planner's step: its questions answered and the loop gone round again,
-# or its plan run
+# or its plan, which is the caller's to run
 def loop.step(
   st: Plan.Step,
   +lib: String,
   +line: Net.Line,
   back: WsUp.Back,
   world: W.World,
-  go: W.World -> IO(Unit)
-) -> IO(Unit):
+  go: W.World -> IO(Plan.Plan)
+) -> IO(Plan.Plan):
   match st:
     case Plan.Asking{asks, ups, names}:
-      do IO<Unit>:
+      do IO<Plan.Plan>:
         rs : List<&2, W.Reply> <- answer.all(lib, line, asks)
         us : List<&2, Up.Reply> <- answer.queries(lib, line, ups)
         ns : List<&2, W.Reply> <- answer.all(lib, line, names)
         go(W.more(world, List.append(&2, W.Reply, rs, ns), us))
     case Plan.Run{pl}:
-      exec.plan(lib, WsUp.ran(back, pl, world))
+      IO.pure(Plan.Plan, WsUp.ran(back, pl, world))
 
 # the rounds the loop may take. Each round's questions come from the last
 # round's answers (a package's imports are known once git has answered for
@@ -789,10 +789,10 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
   +line: Net.Line,
   +back: WsUp.Back,
   +world: W.World
-) -> IO(Unit):
+) -> IO(Plan.Plan):
   match fuel:
     case 0n:
-      IO.die(Unit, 1, "ez: the lock kept asking questions")
+      IO.die(Plan.Plan, 1, "ez: the lock kept asking questions")
     case 1n+f:
       loop.step(WsUp.step(back, world), lib, line, back, world, w => loop(f, lib, line, back, w))
 
@@ -831,7 +831,7 @@ def settle(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez
         return rp <> rest
 
 # the loop, from where the planner says its rounds begin
-def loop.from(bg: WsUp.Begin, +lib: String, +line: Net.Line) -> IO(Unit):
+def loop.from(bg: WsUp.Begin, +lib: String, +line: Net.Line) -> IO(Plan.Plan):
   WsUp.Begin{back, world} = bg
   loop(rounds(), lib, line, back, world)
 
@@ -842,7 +842,8 @@ def run.planned(pd: WsRun.Planned, +lib: String, up: Bool, only: String, here: S
   do IO<Unit>:
     rs : List<&2, W.Reply> <- settle(seeds, lib)
     line : Net.Line <- Net.fetch.line()
-    loop.from(WsUp.begin(back, W.World{W.Args{up, only, here}, led, ls, rs, []}), lib, line)
+    pl : Plan.Plan <- loop.from(WsUp.begin(back, W.World{W.Args{up, only, here}, led, ls, rs, []}), lib, line)
+    exec.plan(lib, pl)
 
 # `ez lock` and `ez lock --upgrade [--package only]`: the directory it runs
 # in, the ledger and the listing read, every question answered, and the plan

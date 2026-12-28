@@ -7,7 +7,9 @@
 # lock, None when there is none; and the answers to the questions the planner
 # (tool/plan.bend) asked. The two files are read once, when the World is made
 # (`start`), since the planner looks the target up in them for nearly every
-# question it settles. `ez tool sync` reads only the ledger and the lock.
+# question it settles. `ez tool sync` reads only the ledger and the lock. For
+# a hub package asked for by its name, both are those of the project it is
+# built as (tool/named.bend).
 #
 # A question is a file's text, whether a binary is there, what git says of a
 # local path, or one of the upgrade's (lock/up.bend): `Head` for the commit a
@@ -74,6 +76,11 @@ def target(world: World) -> String:
 def want(world: World) -> String:
   World{_a, _t, w, _here, _env, _bend, _project, _lock, _rs, _ups} = world
   w
+
+# the directory the command runs in
+def here(world: World) -> String:
+  World{_a, _t, _want, h, _env, _bend, _project, _lock, _rs, _ups} = world
+  h
 
 # the variables
 def env(world: World) -> Env:

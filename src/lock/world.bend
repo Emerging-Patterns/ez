@@ -418,7 +418,7 @@ def miss.hub(hashed: Bool, named: Bool, +asked: String, +hub: String, +why: Stri
       hub.why(named, asked, hub, why)
     case False{}:
       "ez: the hub at " ++ hub ++ " did not resolve " ++ asked ++ " (" ++ why ++ "). " ++
-        "Check the name and version in ez.toml, or in the import that names it."
+        "Check the name and version where you asked for it: in ez.toml, in an import, or in the command."
 
 # why IO could not answer, said for where the package comes from
 def miss.src(src: L.Src, named: Bool, +hash: String, +hub: String, +why: String) -> String:
