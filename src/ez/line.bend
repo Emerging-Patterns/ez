@@ -68,7 +68,7 @@ def spec.add() -> Shake.Sub:
       Shake.pos("ref", "commit, tag or branch", False{}, None{}, []),
       Shake.pos("entry", "entry file", False{}, None{}, []),
       Shake.opt("rename", None{}, Some{"rename"},
-        "record it under this name; a new one keeps the versions ez.toml has",
+        "record it under this name, replacing what ez.toml has there; a new name keeps the rest",
         False{}, None{}, [])
     ], [])
 

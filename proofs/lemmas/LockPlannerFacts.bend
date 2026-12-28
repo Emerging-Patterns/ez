@@ -19,6 +19,7 @@ import ../../src/lock/up.bend as Up
 import ../../src/add/world.bend as A
 import ../../src/add/plan.bend as AP
 import ../../src/add/hub.bend as H
+import ../../src/add/gone.bend as Gone
 import ../../src/tool/world.bend as TW
 import ../../src/tool/plan.bend as TP
 import ../../laws/LedgerAddIdempotent.bend as L1
@@ -5529,7 +5530,7 @@ def nxt(+d: M.Dep, +m: M.Manifest, +w: A.World) -> String:
   I.sync(A.deps.of(Rend.add.keep(m, d)), A.ignore(w))
 
 def gss(+d: M.Dep, +h: String, +m: M.Manifest) -> List<&2, String>:
-  AP.gone(M.find(A.deps.of(m), M.dep.name(d)), h, A.deps.of(Rend.add.keep(m, d)))
+  Gone.gone(M.find(A.deps.of(m), M.dep.name(d)), h, A.deps.of(Rend.add.keep(m, d)))
 
 # the dependency and the effects of the walk of an add, named
 def dd(+w: A.World) -> M.Dep:
@@ -5678,6 +5679,10 @@ def hnext(+w: A.World) -> String:
 
 def hsame(+w: A.World) -> Bool:
   String.eq(hnext(w), A.ignore(w))
+
+# the committed trees it removes
+def hgs(+w: A.World) -> List<&2, String>:
+  gss(H.added(w), H.hash(w), A.manifest.of(A.read(w)))
 
 # The version order. `Git.ord.ver` answers an `Ord`; read as Base's `Cmp`, each
 # layer of it is a lexicographic step over a layer below, the shape

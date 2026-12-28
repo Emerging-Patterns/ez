@@ -123,21 +123,36 @@ def hsays_unnamed(c, _w, _h, _e):
     case False{}:
       {==}
 
+# LAW: a removed tree lays no name's file
+law drops_unnamed:
+  for gs: List<&2, String>
+  for +rest: List<&2, P.Effect>
+  for none: {H.names.laid(rest) == [] : List<&2, L.Name>}
+  {H.names.laid(P.drops.of(gs, rest)) == [] : List<&2, L.Name>}
+
+def drops_unnamed(gs, rest, none):
+  match gs:
+    case []:
+      none
+    case _hd <> tl:
+      drops_unnamed(tl, rest, none)
+
 # LAW: nothing after the ledger's write lays a name's file
 law hignore_unnamed:
   for b: Bool
   for +next: String
+  for +gs: List<&2, String>
   for +h: String
   for +e: String
   for +w: A.World
-  {H.names.laid(H.ignore.put(b, next, H.says(h, e, w))) == [] : List<&2, L.Name>}
+  {H.names.laid(H.ignore.put(b, next, P.drops.of(gs, H.says(h, e, w)))) == [] : List<&2, L.Name>}
 
-def hignore_unnamed(b, _next, _h, e, _w):
+def hignore_unnamed(b, _next, gs, _h, e, _w):
   match b:
     case True{}:
-      hsays_unnamed(String.is_empty(e), _w, _h, e)
+      drops_unnamed(gs, H.says(_h, e, _w), hsays_unnamed(String.is_empty(e), _w, _h, e))
     case False{}:
-      hsays_unnamed(String.is_empty(e), _w, _h, e)
+      drops_unnamed(gs, H.says(_h, e, _w), hsays_unnamed(String.is_empty(e), _w, _h, e))
 
 def Laws.add_named_lays_name(w, ok):
   %Equal.sym(P.Plan, H.plan(w), P.Plan{M1.heff(w), P.Success{}}, M1.hsucceeds(w, ok))
@@ -145,9 +160,9 @@ def Laws.add_named_lays_name(w, ok):
       : List<&2, L.Name>}
   Equal.cong(List<&2, L.Name>, List<&2, L.Name>,
     t => L.Name{A.target(w), M.dep.hash(H.added(w))} <> t,
-    H.names.laid(H.ignore.put(M1.hsame(w), M1.hnext(w), H.says(H.hash(w), M.dep.entry(H.added(w)),
-      w))), [],
-    hignore_unnamed(M1.hsame(w), M1.hnext(w), H.hash(w), M.dep.entry(H.added(w)), w))
+    H.names.laid(H.ignore.put(M1.hsame(w), M1.hnext(w), P.drops.of(M1.hgs(w),
+      H.says(H.hash(w), M.dep.entry(H.added(w)), w)))), [],
+    hignore_unnamed(M1.hsame(w), M1.hnext(w), M1.hgs(w), H.hash(w), M.dep.entry(H.added(w)), w))
 
 def Laws.fetch_lays_missing_name(rs, nv, hash, v, g):
   %v : {FP.name.valid(_, rs, nv, hash) == FP.NmPut{nv, hash, ""} : FP.Nm}

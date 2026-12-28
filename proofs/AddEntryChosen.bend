@@ -335,10 +335,15 @@ def hignore_said(b, _next, _rest):
 def Laws.add_named_says_import(w, ok, some):
   %Equal.sym(P.Plan, H.plan(w), P.Plan{M2.heff(w), P.Success{}}, M2.hsucceeds(w, ok))
     : {H.last(_) == Git.import.line(A.target(w), Path.norm(M.dep.entry(H.added(w)))) : String}
+  +says = H.says(H.hash(w), M.dep.entry(H.added(w)), w)
   %Equal.sym(List<&2, String>,
-    P.said.in(H.ignore.put(M2.hsame(w), M2.hnext(w), H.says(H.hash(w), M.dep.entry(H.added(w)), w))),
-    P.said.in(H.says(H.hash(w), M.dep.entry(H.added(w)), w)),
-    hignore_said(M2.hsame(w), M2.hnext(w), H.says(H.hash(w), M.dep.entry(H.added(w)), w)))
+    P.said.in(H.ignore.put(M2.hsame(w), M2.hnext(w), P.drops.of(M2.hgs(w), says))),
+    P.said.in(P.drops.of(M2.hgs(w), says)),
+    hignore_said(M2.hsame(w), M2.hnext(w), P.drops.of(M2.hgs(w), says)))
+    : {H.last.go(_, "") == Git.import.line(A.target(w), Path.norm(M.dep.entry(H.added(w))))
+      : String}
+  %Equal.sym(List<&2, String>, P.said.in(P.drops.of(M2.hgs(w), says)), P.said.in(says),
+    drops_said(M2.hgs(w), says))
     : {H.last.go(_, "") == Git.import.line(A.target(w), Path.norm(M.dep.entry(H.added(w))))
       : String}
   hsays_last(String.is_empty(M.dep.entry(H.added(w))), A.target(w) ++ " is " ++ H.hash(w),

@@ -85,6 +85,8 @@ A hub dependency is pinned by its hash already, so two members with the same hub
 
 **Update (second versions):** the refusal of a second version is gone for hub packages. `ez add snap@1.3.0.0 --rename snap-old` records the version beside the ones the workspace has, and moves nothing. An add given `--rename`, or of a hub package the workspace records at more than one version, replaces only the version that key was recorded at, and moves every entry at that version, whatever its key (`laws/WorkspaceAddMovesMembers.bend`). It goes by version rather than by key because import lines name the version: moving one key's entries would move the imports of a member that records the same version under another key, and leave its ledger behind. An add with no `--rename` of a package the workspace records at one version still moves every ledger, whatever key each gives it. A git source keeps one pin per workspace, so a second commit of one is still refused.
 
+**Update (another source):** an add given `--rename` with a key that names another package replaces that package, and does so in every ledger (`laws/WorkspaceAddMovesMembers.bend`). Here an entry is matched by the hash it is locked at, since the two sources have nothing else to compare, and since every import line of that hash moves. A path is rewritten for the directory of each ledger, so that the root reads one source.
+
 ## Member dependencies (EZ-WS-5 to EZ-WS-7)
 
 A member depends on another with a section that names it by its `[package] name`:

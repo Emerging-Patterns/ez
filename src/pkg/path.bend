@@ -204,3 +204,47 @@ def anchor.at(url: Bool, +here: String, +path: String) -> String:
 # the same wherever it is read from.
 def anchor(+here: String, +path: String) -> String:
   anchor.at(String.contains(path, "://"), here, path)
+
+# the climbs off every component of a directory, ahead of a path
+def back.climb(here: List<&2, String>, path: List<&2, String>) -> List<&2, String>:
+  match here:
+    case []:
+      path
+    case _hd <> tl:
+      ".." <> back.climb(tl, path)
+
+# the way back once it is known whether the two paths go on together. Each
+# arrives as a thunk, so only the one taken is walked.
+def back.step(same: Bool, on: Unit -> List<&2, String>, off: Unit -> List<&2, String>) -> List<&2, String>:
+  match same:
+    case True{}:
+      on(Unit{})
+    case False{}:
+      off(Unit{})
+
+# the components of a path as a directory reads them, both from the root: what
+# they share is dropped, and the rest of the directory is climbed back off
+def back.go(here: List<&2, String>, path: List<&2, String>) -> List<&2, String>:
+  match here path:
+    case Con{+hh, +ht} Con{+ph, +pt}:
+      back.step(String.eq(hh, ph), _u => back.go(ht, pt), _v => back.climb(hh <> ht, ph <> pt))
+    case hs ps:
+      back.climb(hs, ps)
+
+# a source as a directory reads it, as it is when it is the same from there
+def back.path(kept: Bool, +here: String, +path: String) -> String:
+  match kept:
+    case True{}:
+      path
+    case False{}:
+      norm(String.join(back.go(String.split(here, '/'), String.split(path, '/')), "/"))
+
+# whether a source is the same wherever it is read from: a URL, an absolute
+# path or a `git@` one, as `anchor` has them
+def fixed(+path: String) -> Bool:
+  Bool.or(String.contains(path, "://"), Bool.or(String.starts_with(path, "/"), String.starts_with(path, "git@")))
+
+# a source as the root reads it, the way the directory `here` under the root
+# writes it, so that `anchor` reads it back
+def back(+here: String, +path: String) -> String:
+  back.path(Bool.or(fixed(path), String.is_empty(here)), here, path)

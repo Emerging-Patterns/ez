@@ -1,9 +1,11 @@
 # When `ez add` moves a dependency the ledger already records to another
 # package, every line of a `.bend` file `git ls-files` lists that imports the
 # old one imports the new one afterwards, in the one plan that writes ez.toml
-# and the lock. A line that names the old `0x` hash names the new hash, and
-# one that names the old `<name>@<version>` names the new one, or the new
-# hash when the new source has no name. Every other line is left byte for
+# and the lock. A line that names the old `<name>@<version>` names the new
+# one, or the new hash when the new source has no name. One that names the old
+# `0x` hash names the new hash, or the new `<name>@<version>` when the old
+# source had no name to import it by, so a hub version replaced by a commit
+# and then by the next version is imported by that version. Every other line is left byte for
 # byte, a file with no such line is not written, and neither is a file under
 # `.ez/`, which is a package's and not the project's. An add that moves
 # nothing rewrites nothing, and neither does one that records a package under
@@ -49,19 +51,31 @@ law moves_hub:
   for +on: String
   for +nn: String
   for hash: {Mvs.moved(oh, nh) == True{} : Bool}
-  for named: {Mvs.moved(on, nn) == True{} : Bool}
+  for +named: {Mvs.moved(on, nn) == True{} : Bool}
   for full: {String.is_empty(nn) == False{} : Bool}
   {Mvs.of(M.Dep{name, oh, entry, M.Hub{on}}, M.Dep{name, nh, next, M.Hub{nn}})
     == [U.Swap{oh, nh}, U.Swap{on, nn}] : List<&2, U.Swap>}
 
-# LAW: a git package moved to another commit moves its hash, which is all an
-# import names it by
+# LAW: a git package moves its hash, which is all an import names it by, to
+# what an import names the new one by: another commit's hash, or a hub
+# package's name
 law moves_git:
   for +old: M.Dep
   for +new: M.Dep
   for git: {M.source.is_git(M.source.dep(old)) == True{} : Bool}
-  for hash: {Mvs.moved(M.dep.hash(old), M.dep.hash(new)) == True{} : Bool}
-  {Mvs.of(old, new) == [U.Swap{M.dep.hash(old), M.dep.hash(new)}] : List<&2, U.Swap>}
+  for hash: {Mvs.moved(M.dep.hash(old), Mvs.spelled(new)) == True{} : Bool}
+  {Mvs.of(old, new) == [U.Swap{M.dep.hash(old), Mvs.spelled(new)}] : List<&2, U.Swap>}
+
+# LAW: a hub package replaced by a git one moves its hash and its name to the
+# new hash
+law moves_hub_to_git:
+  for +old: M.Dep
+  for +new: M.Dep
+  for +git: {M.source.is_git(M.source.dep(new)) == True{} : Bool}
+  for +hash: {Mvs.moved(M.dep.hash(old), M.dep.hash(new)) == True{} : Bool}
+  for +named: {Mvs.moved(Mvs.named(M.source.dep(old)), M.dep.hash(new)) == True{} : Bool}
+  {Mvs.of(old, new) == [U.Swap{M.dep.hash(old), M.dep.hash(new)},
+    U.Swap{Mvs.named(M.source.dep(old)), M.dep.hash(new)}] : List<&2, U.Swap>}
 
 # LAW: a dependency added again as it is moves nothing
 law moves_same:

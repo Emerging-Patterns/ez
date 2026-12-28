@@ -1198,19 +1198,20 @@ def hsays_lays(c, _a, _b):
 law hignore_lays:
   for b: Bool
   for +next: String
+  for +gs: List<&2, String>
   for +h: String
   for +e: String
   for +w: A.World
-  {P.lays.named(H.ignore.put(b, next, H.says(h, e, w))) == True{} : Bool}
+  {P.lays.named(H.ignore.put(b, next, P.drops.of(gs, H.says(h, e, w)))) == True{} : Bool}
 
-def hignore_lays(b, _next, h, e, w):
+def hignore_lays(b, _next, gs, h, e, w):
   match b:
     case True{}:
-      hsays_lays(String.is_empty(e), A.target(w) ++ " is " ++ h,
-        Git.import.line(A.target(w), Path.norm(e)))
+      drops_lays(gs, H.says(h, e, w), hsays_lays(String.is_empty(e), A.target(w) ++ " is " ++ h,
+        Git.import.line(A.target(w), Path.norm(e))))
     case False{}:
-      hsays_lays(String.is_empty(e), A.target(w) ++ " is " ++ h,
-        Git.import.line(A.target(w), Path.norm(e)))
+      drops_lays(gs, H.says(h, e, w), hsays_lays(String.is_empty(e), A.target(w) ++ " is " ++ h,
+        Git.import.line(A.target(w), Path.norm(e))))
 
 # LAW: a sealed hub plan lays what its effects lay, or nothing
 law hseal_lays:
@@ -1244,12 +1245,13 @@ def hv_lays(v, w, g):
           P.lays.named(H.ignore.put(String.eq(I.sync(A.deps.of(Rend.add.keep(
               A.manifest.of(A.read(w)), H.dep.of(h, fs, w))), A.ignore(w)), A.ignore(w)),
             I.sync(A.deps.of(Rend.add.keep(A.manifest.of(A.read(w)), H.dep.of(h, fs, w))),
-              A.ignore(w)), H.says(h, H.entry(fs, w), w))),
+              A.ignore(w)), P.drops.of(M1.gss(H.dep.of(h, fs, w), h, A.manifest.of(A.read(w))),
+              H.says(h, H.entry(fs, w), w)))),
           hlay(h, W.laid(fs, ss), g),
           hignore_lays(String.eq(I.sync(A.deps.of(Rend.add.keep(A.manifest.of(A.read(w)),
               H.dep.of(h, fs, w))), A.ignore(w)), A.ignore(w)),
             I.sync(A.deps.of(Rend.add.keep(A.manifest.of(A.read(w)), H.dep.of(h, fs, w))),
-              A.ignore(w)), h, H.entry(fs, w), w)))
+              A.ignore(w)), M1.gss(H.dep.of(h, fs, w), h, A.manifest.of(A.read(w))), h, H.entry(fs, w), w)))
     case H.Pending{_asks}:
       {==}
     case H.Stop{_why}:

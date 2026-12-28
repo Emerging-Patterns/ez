@@ -82,9 +82,9 @@ def locking.root(+root: Rel.Rooted, did: AR.Did, +aw: A.World, locks: List<&2, L
   AR.Did{command, +dep, hash, seeds} = did
   +edit = Rel.edit(root, command)
   +was = Rel.ledgers(root, edit, AR.left.of(dep, aw), A.ledger(aw))
-  +mv = Rel.add.moving.of(root, Rel.add.dep.of(root, dep), aw)
-  +now = Rel.spread(was, mv)
-  +ss = Rel.add.swaps.of(root, AR.swaps.of(dep, aw), mv, now)
+  +ch = Rel.add.change.of(root, Rel.add.dep.of(root, dep), aw)
+  +now = Rel.spread(was, ch)
+  +ss = Rel.add.swaps.of(root, AR.swaps.of(dep, aw), ch, now)
   Locking{edit, Rel.add.moves.of(root, was, now, ss, dep), hash,
     begun(Rel.lock.of(now, Rel.rooted.moved(root, ss), List.append(&2, LW.Reply, seeds, locks)))}
 

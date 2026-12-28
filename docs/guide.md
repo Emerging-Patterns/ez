@@ -256,8 +256,9 @@ The dependency is named the way cargo names one, never after its entry
 5. A path is named by its directory.
 
 A name the ledger gives to another source stops `ez add` with exit 1 and
-leaves the ledger as it was, `--rename` included. Remove that entry, or add
-this one with `--rename` under another name.
+leaves the ledger as it was, unless `--rename` asks for that very name. Then
+the add takes that entry's place (see "Trying an unreleased version"). An
+entry for a workspace member is never replaced.
 
 ### Two versions of one package
 
@@ -330,6 +331,34 @@ git does not list keeps its old import, so `git add` it first. A tree under
 bytes. `ez lock --upgrade` moves git dependencies the same way, to what the
 remote has now; a hub dependency moves only by an add, since its version is
 the pin.
+
+### Trying an unreleased version
+
+To build against a commit of a package before it is on the hub, put the commit
+in the hub version's place. `--rename` with the name ez.toml has says so:
+
+```bash
+ez add Emerging-Patterns/ezjson my-branch --rename ezjson
+```
+
+```text
+my-branch is 78241e66676e9eb12a907ae5cdbda3841eaf43c5
+import 0x352515c783ed5814f606bb526adb224a/main.bend as Main
+ezjson: imports now name 0x352515c783ed5814f606bb526adb224a
+```
+
+Name the branch or the commit: with neither, an add takes the newest tag, which
+is a release. A checkout works too, as `ez add ../ezjson my-branch --rename
+ezjson`, for what is committed there. Once the version is released, put it back
+the same way, and the imports name it again:
+
+```bash
+ez add ezjson@1.6.0.0 --rename ezjson
+```
+
+In a workspace, every member that has the replaced version changes with it.
+Without `--rename` the add is refused, so nothing is replaced by accident. To
+keep both, give `--rename` a new name.
 
 In a workspace the move is for every member: see "Workspaces" below.
 
@@ -776,8 +805,8 @@ bend-tensors@0.0.0.2/tensors.bend as Tensors`. The key is `--rename NAME` when
 given, else the key ez.toml already gives that name at any version, so adding
 another version replaces it, else the name before the `@`. To keep both, see
 "Two versions of one package". A key ez.toml gives any other dependency is
-refused. The word after the name is the entry, since
-the version is already pinned. With none, the entry is the package's
+refused, unless `--rename` asks for it. The word after the name is the entry,
+since the version is already pinned. With none, the entry is the package's
 `main.bend`, else the file its name names (`bend-kit-bytes.bend`, then
 `kit-bytes.bend`, then `bytes.bend`), else its first top-level `.bend` file,
 where `LAWS.bend` and `PROOF.bend` come last. With no such file none is

@@ -214,7 +214,7 @@ def Laws.names_skip_other(n, _h, _en, _s, url, t, ne):
 
 def Laws.open_refused(ds, name, url, rev, entry, several):
   %several : {False{} == String.is_empty(Bool.pick(String, _, Named.open.why(url, Named.names(ds, url)),
-    Bool.pick(String, String.is_empty(Named.held(ds, name, url, rev, entry)), Named.why(ds, name, url),
+    Bool.pick(String, String.is_empty(Named.held(ds, name, url, rev, entry)), Named.why(ds, name, url, ""),
       Named.held.why(url ++ " at " ++ rev, Named.held(ds, name, url, rev, entry), name)))) : Bool}
   {==}
 
@@ -272,11 +272,11 @@ def Laws.same_commit_refused(n, h, en, url, rev, tag, root, nar, vend, t, name, 
   +said = Named.held.why(url ++ " at " ++ rev, old, name)
   pick_full(Named.renamed.ok(rename),
     Bool.pick(String, Named.open(Named.names(ds, url), rename), Named.open.why(url, Named.names(ds, url)),
-      Bool.pick(String, String.is_empty(old), Named.why(ds, name, url), said)),
+      Bool.pick(String, String.is_empty(old), Named.why(ds, name, url, rename), said)),
     "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)",
     pick_full(Named.open(Named.names(ds, url), rename), Named.open.why(url, Named.names(ds, url)),
-      Bool.pick(String, String.is_empty(old), Named.why(ds, name, url), said), {==},
-      held_full(old, n, Named.why(ds, name, url), said,
+      Bool.pick(String, String.is_empty(old), Named.why(ds, name, url, rename), said), {==},
+      held_full(old, n, Named.why(ds, name, url, rename), said,
         held_first(n, h, en, url, rev, tag, root, nar, vend, t, name, at, ne), full, {==})),
     {==})
 
@@ -293,46 +293,117 @@ def bare_full(text, key):
     case SCon{_c, _t}:
       {==}
 
+# LAW: a name `--rename` asks for is the add's to take, whatever has it, when
+# no workspace member does
+law taken_free:
+  for +clash: Bool
+  for +name: String
+  for +rename: String
+  for full: {False{} == String.is_empty(rename) : Bool}
+  {Named.taken.why(False{}, clash, name, rename) == "" : String}
+
+def taken_free(clash, name, rename, full):
+  %full : {Bool.pick(String, Bool.and(_, clash), "ez: ez.toml already has a deps." ++ name ++
+    " from another source; put this one in its " ++ "place with --rename " ++ name ++
+    ", or give --rename a new name to keep both", "") == "" : String}
+  {==}
+
+# LAW: what is said of a name a workspace member has is not empty
+law taken_member:
+  for member: Bool
+  for +clash: Bool
+  for +name: String
+  for +rename: String
+  for held: {True{} == member : Bool}
+  {False{} == String.is_empty(Named.taken.why(member, clash, name, rename)) : Bool}
+
+def taken_member(_member, clash, name, rename, held):
+  %held : {False{} == String.is_empty(Named.taken.why(_, clash, name, rename)) : Bool}
+  {==}
+
+# LAW: nor of one another source has, when `--rename` does not ask for it
+law taken_clash:
+  for member: Bool
+  for clash: Bool
+  for +name: String
+  for other: {True{} == clash : Bool}
+  {False{} == String.is_empty(Named.taken.why(member, clash, name, "")) : Bool}
+
+def taken_clash(member, _clash, name, other):
+  match member:
+    case True{}:
+      {==}
+    case False{}:
+      %other : {False{} == String.is_empty(Named.taken.why(False{}, _, name, "")) : Bool}
+      {==}
+
 def Laws.rename_takes_another_commit(ds, rename, url, rev, entry, key, other, free):
   +full : {False{} == String.is_empty(rename) : Bool} = bare_full(rename, key)
   +all = Named.names(ds, url)
   +bad = "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)"
   +old = Named.held(ds, rename, url, rev, entry)
+  +taken = Named.taken.why(Named.member(ds, rename), Named.clash(ds, rename, url), rename, rename)
   %full : {Bool.pick(String, Bool.or(_, Named.bare(rename)), Bool.pick(String, Bool.and(_, Named.many(all)),
     Named.open.why(url, all), Bool.pick(String, String.is_empty(old), Bool.pick(String, _,
-      "ez: " ++ url ++ " has no name to record it under", Bool.pick(String, Named.clash(ds, rename, url),
-        "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
-          "remove it first, or add this one with --rename", "")), Named.held.why(url ++ " at " ++ rev, old, rename))), bad) == ""
-    : String}
-  %key : {Bool.pick(String, _, Bool.pick(String, String.is_empty(old), Bool.pick(String, Named.clash(ds, rename, url),
-    "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
-      "remove it first, or add this one with --rename", ""), Named.held.why(url ++ " at " ++ rev, old, rename)), bad) == "" : String}
-  %other : {Bool.pick(String, String.is_empty(_), Bool.pick(String, Named.clash(ds, rename, url),
-    "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
-      "remove it first, or add this one with --rename", ""), Named.held.why(url ++ " at " ++ rev, _, rename)) == "" : String}
-  %free : {Bool.pick(String, _, "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
-    "remove it first, or add this one with --rename", "") == "" : String}
-  {==}
+      "ez: " ++ url ++ " has no name to record it under", taken), Named.held.why(url ++ " at " ++ rev, old, rename))), bad)
+    == "" : String}
+  %key : {Bool.pick(String, _, Bool.pick(String, String.is_empty(old), taken,
+    Named.held.why(url ++ " at " ++ rev, old, rename)), bad) == "" : String}
+  %other : {Bool.pick(String, String.is_empty(_), taken, Named.held.why(url ++ " at " ++ rev, _, rename)) == "" : String}
+  %free : {Named.taken.why(_, Named.clash(ds, rename, url), rename, rename) == "" : String}
+  taken_free(Named.clash(ds, rename, url), rename, rename, full)
 
-# `--rename` is the name (`rename_wins`), and that name is held by another
-# source (`clash_other`).
-def Laws.rename_clash(r, h, en, u, url, rev, tag, root, nar, vend, t, pkg, fresh, ne, er):
-  Equal.trans(Bool,
-    Named.clash(M.Dep{r, h, en, M.Git{u, rev, tag, root, nar, vend}} <> t,
-      Named.as(M.Dep{r, h, en, M.Git{u, rev, tag, root, nar, vend}} <> t, url, r,
-        pkg, fresh), url),
-    Named.clash(M.Dep{r, h, en, M.Git{u, rev, tag, root, nar, vend}} <> t, r,
-      url),
-    True{},
-    Equal.cong(String, Bool,
-      o => Named.clash(M.Dep{r, h, en, M.Git{u, rev, tag, root, nar, vend}} <> t,
-        o, url),
-      Named.as(M.Dep{r, h, en, M.Git{u, rev, tag, root, nar, vend}} <> t, url, r,
-        pkg, fresh),
-      r,
-      as_rename(M.Dep{r, h, en, M.Git{u, rev, tag, root, nar, vend}} <> t,
-        url, r, pkg, fresh, er)),
-    clash_first(r, h, en, u, url, rev, tag, root, nar, vend, t, ne))
+# LAW: a refusal further on is one whatever is asked before it, when what is
+# said before it is not empty
+law pick_said:
+  for hit: Bool
+  for +first: String
+  for +rest: String
+  for said: {False{} == String.is_empty(first) : Bool}
+  for full: {False{} == String.is_empty(rest) : Bool}
+  {False{} == String.is_empty(Bool.pick(String, hit, first, rest)) : Bool}
+
+def pick_said(hit, _first, _rest, said, full):
+  match hit:
+    case True{}:
+      said
+    case False{}:
+      full
+
+# LAW: a name that is not the add's to take is refused, whatever else is said
+law why_as_taken:
+  for +ds: List<&2, M.Dep>
+  for +name: String
+  for +url: String
+  for +rev: String
+  for +entry: String
+  for +rename: String
+  for +full: {False{} == String.is_empty(Named.taken.why(Named.member(ds, name), Named.clash(ds, name, url),
+    name, rename)) : Bool}
+  {False{} == String.is_empty(Named.why.as(ds, name, url, rev, entry, rename)) : Bool}
+
+def why_as_taken(ds, name, url, rev, entry, rename, full):
+  +all = Named.names(ds, url)
+  +old = Named.held(ds, name, url, rev, entry)
+  +taken = Named.taken.why(Named.member(ds, name), Named.clash(ds, name, url), name, rename)
+  +why = Named.why(ds, name, url, rename)
+  +said = Named.held.why(url ++ " at " ++ rev, old, name)
+  pick_full(Named.renamed.ok(rename),
+    Bool.pick(String, Named.open(all, rename), Named.open.why(url, all),
+      Bool.pick(String, String.is_empty(old), why, said)),
+    "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)",
+    pick_full(Named.open(all, rename), Named.open.why(url, all), Bool.pick(String, String.is_empty(old), why, said),
+      {==}, pick_said(String.is_empty(old), why, said, pick_said(String.is_empty(name),
+        "ez: " ++ url ++ " has no name to record it under", taken, {==}, full), {==})),
+    {==})
+
+def Laws.other_source_refused(ds, name, url, rev, entry, clash):
+  why_as_taken(ds, name, url, rev, entry, "",
+    taken_clash(Named.member(ds, name), Named.clash(ds, name, url), name, clash))
+
+def Laws.member_refused(ds, name, url, rev, entry, rename, held):
+  why_as_taken(ds, name, url, rev, entry, rename,
+    taken_member(Named.member(ds, name), Named.clash(ds, name, url), name, rename, held))
 
 def Laws.hub_rename_wins(ds, part, rename, e):
   %e : {Bool.pick(String, _, Bool.pick(String, String.is_empty(Named.hub.had(ds, part)), part,
@@ -386,18 +457,15 @@ def hub_open_full(open, _what, _all, _rest, e):
     case False{}:
       Eq.bit.absurd(&2, {False{} == String.is_empty(_rest) : Bool}, Equal.sym(Bool, True{}, False{}, e))
 
-# what is said of a clash, or nothing
-def hub_clash_why(+ds: List<&2, M.Dep>, +name: String, +nv: String) -> String:
-  Bool.pick(String, Named.hub.clash(ds, name, Named.hub.part(nv)),
-    "ez: ez.toml already has a deps." ++ name ++ " from another source; " ++
-      "remove it first, or add this one with --rename",
-    "")
+# what is said of a key that is not the add's to take, or nothing
+def hub_taken_why(+ds: List<&2, M.Dep>, +name: String, +nv: String, +rename: String) -> String:
+  Named.taken.why(Named.member(ds, name), Named.hub.clash(ds, name, Named.hub.part(nv)), name, rename)
 
 def Laws.hub_open_refused(ds, name, nv, several):
   +old = Named.hub.held(ds, name, nv)
   hub_open_full(Named.many(Named.hub.names(ds, Named.hub.part(nv))), Named.hub.part(nv),
     Named.hub.names(ds, Named.hub.part(nv)),
-    Bool.pick(String, String.is_empty(old), hub_clash_why(ds, name, nv), Named.held.why(nv, old, name)), several)
+    Bool.pick(String, String.is_empty(old), hub_taken_why(ds, name, nv, ""), Named.held.why(nv, old, name)), several)
 
 # LAW: a name another entry holds this version under is the one found
 law hub_held_first:
@@ -422,11 +490,11 @@ def Laws.same_version_refused(n, h, en, nv, t, name, rename, full, ne):
   +all = Named.hub.names(ds, Named.hub.part(nv))
   pick_full(Named.renamed.ok(rename),
     Bool.pick(String, Named.open(all, rename), Named.open.why(Named.hub.part(nv), all),
-      Bool.pick(String, String.is_empty(old), hub_clash_why(ds, name, nv), Named.held.why(nv, old, name))),
+      Bool.pick(String, String.is_empty(old), hub_taken_why(ds, name, nv, rename), Named.held.why(nv, old, name))),
     "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)",
     pick_full(Named.open(all, rename), Named.open.why(Named.hub.part(nv), all),
-      Bool.pick(String, String.is_empty(old), hub_clash_why(ds, name, nv), Named.held.why(nv, old, name)), {==},
-      held_full(old, n, hub_clash_why(ds, name, nv), Named.held.why(nv, old, name),
+      Bool.pick(String, String.is_empty(old), hub_taken_why(ds, name, nv, rename), Named.held.why(nv, old, name)), {==},
+      held_full(old, n, hub_taken_why(ds, name, nv, rename), Named.held.why(nv, old, name),
         hub_held_first(n, h, en, nv, t, name, ne), full, {==})),
     {==})
 
@@ -436,12 +504,43 @@ def Laws.rename_takes_another_version(ds, rename, nv, key, other, free):
   +bad = "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)"
   +old = Named.hub.held(ds, rename, nv)
   %full : {Bool.pick(String, Bool.or(_, Named.bare(rename)), Bool.pick(String, Bool.and(_, Named.many(all)),
-    Named.open.why(Named.hub.part(nv), all), Bool.pick(String, String.is_empty(old), hub_clash_why(ds, rename, nv),
+    Named.open.why(Named.hub.part(nv), all), Bool.pick(String, String.is_empty(old),
+      hub_taken_why(ds, rename, nv, rename),
       Named.held.why(nv, old, rename))), bad) == "" : String}
-  %key : {Bool.pick(String, _, Bool.pick(String, String.is_empty(old), hub_clash_why(ds, rename, nv),
+  %key : {Bool.pick(String, _, Bool.pick(String, String.is_empty(old), hub_taken_why(ds, rename, nv, rename),
     Named.held.why(nv, old, rename)), bad) == "" : String}
-  %other : {Bool.pick(String, String.is_empty(_), hub_clash_why(ds, rename, nv), Named.held.why(nv, _, rename)) == ""
+  %other : {Bool.pick(String, String.is_empty(_), hub_taken_why(ds, rename, nv, rename),
+    Named.held.why(nv, _, rename)) == ""
     : String}
-  %free : {Bool.pick(String, _, "ez: ez.toml already has a deps." ++ rename ++ " from another source; " ++
-    "remove it first, or add this one with --rename", "") == "" : String}
-  {==}
+  %free : {Named.taken.why(_, Named.hub.clash(ds, rename, Named.hub.part(nv)), rename, rename) == "" : String}
+  taken_free(Named.hub.clash(ds, rename, Named.hub.part(nv)), rename, rename, full)
+
+# LAW: a key that is not the add's to take is refused, whatever else is said
+law hub_why_taken:
+  for +ds: List<&2, M.Dep>
+  for +name: String
+  for +nv: String
+  for +rename: String
+  for +full: {False{} == String.is_empty(hub_taken_why(ds, name, nv, rename)) : Bool}
+  {False{} == String.is_empty(Named.hub.why(ds, name, nv, rename)) : Bool}
+
+def hub_why_taken(ds, name, nv, rename, full):
+  +all = Named.hub.names(ds, Named.hub.part(nv))
+  +old = Named.hub.held(ds, name, nv)
+  +why = hub_taken_why(ds, name, nv, rename)
+  +said = Named.held.why(nv, old, name)
+  pick_full(Named.renamed.ok(rename),
+    Bool.pick(String, Named.open(all, rename), Named.open.why(Named.hub.part(nv), all),
+      Bool.pick(String, String.is_empty(old), why, said)),
+    "ez: --rename " ++ rename ++ " is not a TOML bare key " ++ "(letters, digits, `-` and `_`)",
+    pick_full(Named.open(all, rename), Named.open.why(Named.hub.part(nv), all),
+      Bool.pick(String, String.is_empty(old), why, said), {==}, pick_said(String.is_empty(old), why, said, full, {==})),
+    {==})
+
+def Laws.hub_other_source_refused(ds, name, nv, clash):
+  hub_why_taken(ds, name, nv, "",
+    taken_clash(Named.member(ds, name), Named.hub.clash(ds, name, Named.hub.part(nv)), name, clash))
+
+def Laws.hub_member_refused(ds, name, nv, rename, held):
+  hub_why_taken(ds, name, nv, rename,
+    taken_member(Named.member(ds, name), Named.hub.clash(ds, name, Named.hub.part(nv)), name, rename, held))

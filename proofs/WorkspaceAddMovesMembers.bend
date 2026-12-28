@@ -443,7 +443,18 @@ def Laws.repin_other_git(
     src_other_git(dir, key, oh, oe, url, rev, tag, root, nar, vend, name, nh, ne, nu, nrev, ntag, nroot,
       nnar, nvend, other))
 
-def Laws.repin_member(dir, key, oh, oe, path, named, mv):
+# LAW: an entry for a workspace member is not moved
+law repin_member:
+  for +dir: String
+  for +key: String
+  for +oh: String
+  for +oe: String
+  for +path: String
+  for +named: String
+  for +mv: Sp.Moving
+  {Sp.repin(dir, M.Dep{key, oh, oe, M.Member{path, named}}, mv) == M.Dep{key, oh, oe, M.Member{path, named}} : M.Dep}
+
+def repin_member(dir, key, oh, oe, path, named, mv):
   match mv:
     case Sp.Moving{+olds, +dep}:
       at_keeps(Sp.held(olds, ""), dir, M.Dep{key, oh, oe, M.Member{path, named}}, dep, {==})
@@ -534,10 +545,299 @@ def at_key(hit, dir, own, dep):
     case False{}:
       {==}
 
-def Laws.repin_keeps_key(dir, own, mv):
+# LAW: an entry moved, or not, keeps its key
+law repin_keeps_key:
+  for +dir: String
+  for +own: M.Dep
+  for +mv: Sp.Moving
+  {M.dep.name(Sp.repin(dir, own, mv)) == M.dep.name(own) : String}
+
+def repin_keeps_key(dir, own, mv):
   match mv:
     case Sp.Moving{+olds, +dep}:
       at_key(Sp.held(olds, Sp.pin(M.source.dep(own))), dir, own, dep)
+
+# ---------------------------------------------------------------------------
+# one entry of a package the add replaces with another
+
+def Laws.gone_needs_rename(_was, _dep):
+  {==}
+
+def Laws.gone_is_what_the_key_had(rename, was, dep, given, another):
+  +none : M.Dep = M.Dep{"", "", "", M.Hub{""}}
+  %Equal.sym(Bool, String.is_empty(rename), False{}, given)
+    : {Bool.pick(M.Dep, Bool.and(Bool.not(_), Sp.other(was, dep)), was, none) == was : M.Dep}
+  %Equal.sym(Bool, Sp.other(was, dep), True{}, another) : {Bool.pick(M.Dep, _, was, none) == was : M.Dep}
+  {==}
+
+def Laws.gone_same_package(rename, was, dep, same):
+  +none : M.Dep = M.Dep{"", "", "", M.Hub{""}}
+  %Equal.sym(Bool, Sp.other(was, dep), False{}, same)
+    : {Bool.pick(M.Dep, Bool.and(Bool.not(String.is_empty(rename)), _), was, none) == none : M.Dep}
+  %Equal.sym(Bool, Bool.and(Bool.not(String.is_empty(rename)), False{}), False{},
+    Str.and_false(Bool.not(String.is_empty(rename)))) : {Bool.pick(M.Dep, _, was, none) == none : M.Dep}
+  {==}
+
+def Laws.hub_and_git_are_two(key, hash, entry, nv, dep, git):
+  match dep:
+    case M.Dep{+dn, +dh, +de, ds}:
+      match ds:
+        case M.Hub{+on}:
+          Eq.bit.absurd(&2, {Sp.other(M.Dep{key, hash, entry, M.Hub{nv}}, M.Dep{dn, dh, de, M.Hub{on}}) == True{}
+            : Bool}, git)
+        case M.Git{_u, _r, _t, _o, _n, _v}:
+          {==}
+        case M.Member{_p, _n}:
+          {==}
+
+def Laws.replaced_in_every_ledger(dir, own, gone, olds, dep, member, full, hash, open, reads):
+  match dep:
+    case M.Dep{+dn, +dh, +de, +ds}:
+      +dep : M.Dep = M.Dep{dn, dh, de, ds}
+      +mv : Sp.Moving = Sp.Moving{olds, dep}
+      +new : M.Dep = M.Dep{M.dep.name(own), dh, de,
+        Rend.revend(M.source.vendor(M.source.dep(own)), Sp.source.from(dir, ds))}
+      %Equal.sym(Bool, Named.member.src(M.source.dep(own)), False{}, member)
+        : {Sp.change.at(Bool.and(Bool.not(_), Bool.and(Bool.and(Bool.not(String.is_empty(M.dep.hash(gone))),
+            String.eq(M.dep.hash(own), M.dep.hash(gone))), Bool.and(Bool.not(Sp.settled(dir, own, dep)),
+              Sp.reads(dir, ds)))), dir, own, mv, dep) == new : M.Dep}
+      %Equal.sym(Bool, String.is_empty(M.dep.hash(gone)), False{}, full)
+        : {Sp.change.at(Bool.and(Bool.and(Bool.not(_), String.eq(M.dep.hash(own), M.dep.hash(gone))),
+            Bool.and(Bool.not(Sp.settled(dir, own, dep)), Sp.reads(dir, ds))), dir, own, mv, dep) == new : M.Dep}
+      %Equal.sym(Bool, String.eq(M.dep.hash(own), M.dep.hash(gone)), True{}, hash)
+        : {Sp.change.at(Bool.and(_, Bool.and(Bool.not(Sp.settled(dir, own, dep)), Sp.reads(dir, ds))),
+            dir, own, mv, dep) == new : M.Dep}
+      %Equal.sym(Bool, Sp.settled(dir, own, dep), False{}, open)
+        : {Sp.change.at(Bool.and(Bool.not(_), Sp.reads(dir, ds)), dir, own, mv, dep) == new : M.Dep}
+      %Equal.sym(Bool, Sp.reads(dir, ds), True{}, reads) : {Sp.change.at(_, dir, own, mv, dep) == new : M.Dep}
+      {==}
+
+# LAW: a bit compared with itself is one
+law bit_eq_self:
+  for bit: Bool
+  {J.bit.eq(bit, bit) == True{} : Bool}
+
+def bit_eq_self(bit):
+  match bit:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+# LAW: two bits that compare as one are one
+law bit_eq_true:
+  for aa: Bool
+  for bb: Bool
+  for same: {J.bit.eq(aa, bb) == True{} : Bool}
+  {aa == bb : Bool}
+
+def bit_eq_true(aa, bb, same):
+  match aa:
+    case True{}:
+      Equal.sym(Bool, bb, True{}, same)
+    case False{}:
+      Equal.sym(Bool, bb, False{}, Eq.not.true(bb, same))
+
+# LAW: two sources that compare as one are one
+law source_eq_true:
+  for left: M.Source
+  for right: M.Source
+  for +same: {J.source.eq(left, right) == True{} : Bool}
+  {left == right : M.Source}
+
+def source_eq_true(left, right, same):
+  match left:
+    case M.Hub{+an}:
+      match right:
+        case M.Hub{+bn}:
+          Equal.cong(String, M.Source, x => M.Hub{x}, an, bn, Str.string_eq_true(an, bn, same))
+        case M.Git{+bu, +br, +bt, +bo, +bn, +bv}:
+          Eq.bit.absurd(&2, {M.Hub{an} == M.Git{bu, br, bt, bo, bn, bv} : M.Source}, same)
+        case M.Member{+bp, +bm}:
+          Eq.bit.absurd(&2, {M.Hub{an} == M.Member{bp, bm} : M.Source}, same)
+    case M.Git{+au, +ar, +at, +ao, +an, +av}:
+      match right:
+        case M.Hub{+bn}:
+          Eq.bit.absurd(&2, {M.Git{au, ar, at, ao, an, av} == M.Hub{bn} : M.Source}, same)
+        case M.Git{+bu, +br, +bt, +bo, +bn, +bv}:
+          +ur = Bool.and(String.eq(au, bu), String.eq(ar, br))
+          +to = Bool.and(String.eq(at, bt), String.eq(ao, bo))
+          +nv = Bool.and(String.eq(an, bn), J.bit.eq(av, bv))
+          +e1 : {Bool.and(ur, to) == True{} : Bool} = Eq.and.left(Bool.and(ur, to), nv, same)
+          +e2 : {nv == True{} : Bool} = Eq.and.right(Bool.and(ur, to), nv, same)
+          +e3 : {ur == True{} : Bool} = Eq.and.left(ur, to, e1)
+          +e4 : {to == True{} : Bool} = Eq.and.right(ur, to, e1)
+          %Str.string_eq_true(au, bu, Eq.and.left(String.eq(au, bu), String.eq(ar, br), e3))
+            : {M.Git{au, ar, at, ao, an, av} == M.Git{_, br, bt, bo, bn, bv} : M.Source}
+          %Str.string_eq_true(ar, br, Eq.and.right(String.eq(au, bu), String.eq(ar, br), e3))
+            : {M.Git{au, ar, at, ao, an, av} == M.Git{au, _, bt, bo, bn, bv} : M.Source}
+          %Str.string_eq_true(at, bt, Eq.and.left(String.eq(at, bt), String.eq(ao, bo), e4))
+            : {M.Git{au, ar, at, ao, an, av} == M.Git{au, ar, _, bo, bn, bv} : M.Source}
+          %Str.string_eq_true(ao, bo, Eq.and.right(String.eq(at, bt), String.eq(ao, bo), e4))
+            : {M.Git{au, ar, at, ao, an, av} == M.Git{au, ar, at, _, bn, bv} : M.Source}
+          %Str.string_eq_true(an, bn, Eq.and.left(String.eq(an, bn), J.bit.eq(av, bv), e2))
+            : {M.Git{au, ar, at, ao, an, av} == M.Git{au, ar, at, ao, _, bv} : M.Source}
+          %bit_eq_true(av, bv, Eq.and.right(String.eq(an, bn), J.bit.eq(av, bv), e2))
+            : {M.Git{au, ar, at, ao, an, av} == M.Git{au, ar, at, ao, an, _} : M.Source}
+          {==}
+        case M.Member{+bp, +bm}:
+          Eq.bit.absurd(&2, {M.Git{au, ar, at, ao, an, av} == M.Member{bp, bm} : M.Source}, same)
+    case M.Member{+ap, +am}:
+      match right:
+        case M.Hub{+bn}:
+          Eq.bit.absurd(&2, {M.Member{ap, am} == M.Hub{bn} : M.Source}, same)
+        case M.Git{+bu, +br, +bt, +bo, +bn, +bv}:
+          Eq.bit.absurd(&2, {M.Member{ap, am} == M.Git{bu, br, bt, bo, bn, bv} : M.Source}, same)
+        case M.Member{+bp, +bm}:
+          %Str.string_eq_true(ap, bp, Eq.and.left(String.eq(ap, bp), String.eq(am, bm), same))
+            : {M.Member{ap, am} == M.Member{_, bm} : M.Source}
+          %Str.string_eq_true(am, bm, Eq.and.right(String.eq(ap, bp), String.eq(am, bm), same))
+            : {M.Member{ap, am} == M.Member{ap, _} : M.Source}
+          {==}
+
+def Laws.replaced_reads_back(dir, src, reads):
+  source_eq_true(J.source.at(dir, Sp.source.from(dir, src)), src, reads)
+
+def Laws.reads_hub(_dir, nv):
+  Eq.string_eq_self(nv)
+
+# LAW: a source that is the same from everywhere is read as it is
+law anchor_fixed:
+  for url: Bool
+  for kept: Bool
+  for +dir: String
+  for +path: String
+  for fixed: {Bool.or(url, kept) == True{} : Bool}
+  {Bool.pick(String, url, path, Path.anchor.path(kept, dir, path)) == path : String}
+
+def anchor_fixed(url, _kept, dir, path, fixed):
+  match url:
+    case True{}:
+      {==}
+    case False{}:
+      %Equal.sym(Bool, _kept, True{}, fixed) : {Path.anchor.path(_, dir, path) == path : String}
+      {==}
+
+# LAW: the choice `anchor` makes is that one
+law anchor_pick:
+  for url: Bool
+  for +dir: String
+  for +path: String
+  {Path.anchor.at(url, dir, path) == Bool.pick(String, url, path, Path.anchor.path(
+    Bool.or(String.starts_with(path, "/"), String.starts_with(path, "git@")), dir, path)) : String}
+
+def anchor_pick(url, _dir, _path):
+  match url:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+# LAW: a source compared with itself is one
+law source_eq_self:
+  for +url: String
+  for +rev: String
+  for +tag: String
+  for +root: String
+  for +nar: String
+  for vend: Bool
+  {J.source.eq(M.Git{url, rev, tag, root, nar, vend}, M.Git{url, rev, tag, root, nar, vend}) == True{} : Bool}
+
+def source_eq_self(url, rev, tag, root, nar, vend):
+  %Equal.sym(Bool, String.eq(url, url), True{}, Eq.string_eq_self(url))
+    : {Bool.and(Bool.and(Bool.and(_, String.eq(rev, rev)), Bool.and(String.eq(tag, tag), String.eq(root, root))),
+        Bool.and(String.eq(nar, nar), J.bit.eq(vend, vend))) == True{} : Bool}
+  %Equal.sym(Bool, String.eq(rev, rev), True{}, Eq.string_eq_self(rev))
+    : {Bool.and(Bool.and(_, Bool.and(String.eq(tag, tag), String.eq(root, root))),
+        Bool.and(String.eq(nar, nar), J.bit.eq(vend, vend))) == True{} : Bool}
+  %Equal.sym(Bool, String.eq(tag, tag), True{}, Eq.string_eq_self(tag))
+    : {Bool.and(Bool.and(_, String.eq(root, root)), Bool.and(String.eq(nar, nar), J.bit.eq(vend, vend))) == True{}
+      : Bool}
+  %Equal.sym(Bool, String.eq(root, root), True{}, Eq.string_eq_self(root))
+    : {Bool.and(_, Bool.and(String.eq(nar, nar), J.bit.eq(vend, vend))) == True{} : Bool}
+  %Equal.sym(Bool, String.eq(nar, nar), True{}, Eq.string_eq_self(nar))
+    : {Bool.and(_, J.bit.eq(vend, vend)) == True{} : Bool}
+  bit_eq_self(vend)
+
+def Laws.reads_fixed(dir, url, rev, tag, root, nar, vend, fixed):
+  +kept = Bool.or(String.starts_with(url, "/"), String.starts_with(url, "git@"))
+  +src : M.Source = M.Git{url, rev, tag, root, nar, vend}
+  %Equal.sym(Bool, Path.fixed(url), True{}, fixed)
+    : {J.source.eq(M.Git{Path.anchor(dir, Path.back.path(Bool.or(_, String.is_empty(dir)), dir, url)), rev, tag, root,
+        nar, vend}, src) == True{} : Bool}
+  %Equal.sym(String, Path.anchor(dir, url), Bool.pick(String, String.contains(url, "://"), url,
+    Path.anchor.path(kept, dir, url)), anchor_pick(String.contains(url, "://"), dir, url))
+    : {J.source.eq(M.Git{_, rev, tag, root, nar, vend}, src) == True{} : Bool}
+  %Equal.sym(String, Bool.pick(String, String.contains(url, "://"), url, Path.anchor.path(kept, dir, url)), url,
+    anchor_fixed(String.contains(url, "://"), kept, dir, url, fixed))
+    : {J.source.eq(M.Git{_, rev, tag, root, nar, vend}, src) == True{} : Bool}
+  source_eq_self(url, rev, tag, root, nar, vend)
+
+# LAW: an `and` with a half that answered False is False
+law over_other:
+  for member: Bool
+  for +full: Bool
+  for +rest: Bool
+  {Bool.and(member, Bool.and(Bool.and(full, False{}), rest)) == False{} : Bool}
+
+def over_other(member, full, rest):
+  match member:
+    case True{}:
+      %Equal.sym(Bool, Bool.and(full, False{}), False{}, Str.and_false(full)) : {Bool.and(_, rest) == False{} : Bool}
+      {==}
+    case False{}:
+      {==}
+
+def Laws.others_are_moved(dir, own, gone, olds, dep, other):
+  +mv : Sp.Moving = Sp.Moving{olds, dep}
+  +rest = Bool.and(Bool.not(Sp.settled(dir, own, dep)), Sp.reads(dir, M.source.dep(dep)))
+  +member = Bool.not(Named.member.src(M.source.dep(own)))
+  +full = Bool.not(String.is_empty(M.dep.hash(gone)))
+  %Equal.sym(Bool, String.eq(M.dep.hash(own), M.dep.hash(gone)), False{}, other)
+    : {Sp.change.at(Bool.and(member, Bool.and(Bool.and(full, _), rest)), dir, own, mv, dep)
+      == Sp.repin(dir, own, mv) : M.Dep}
+  %Equal.sym(Bool, Bool.and(member, Bool.and(Bool.and(full, False{}), rest)), False{}, over_other(member, full, rest))
+    : {Sp.change.at(_, dir, own, mv, dep) == Sp.repin(dir, own, mv) : M.Dep}
+  {==}
+
+def Laws.none_replaced_all_moved(dir, own, olds, dep):
+  +mv : Sp.Moving = Sp.Moving{olds, dep}
+  +member = Bool.not(Named.member.src(M.source.dep(own)))
+  %Equal.sym(Bool, Bool.and(member, False{}), False{}, Str.and_false(member))
+    : {Sp.change.at(_, dir, own, mv, dep) == Sp.repin(dir, own, mv) : M.Dep}
+  {==}
+
+def Laws.change_member(dir, key, oh, oe, path, named, ch):
+  match ch:
+    case Sp.Change{+gone, mv}:
+      match mv:
+        case Sp.Moving{+olds, +dep}:
+          repin_member(dir, key, oh, oe, path, named, Sp.Moving{olds, dep})
+
+# LAW: an entry keeps its key whether or not the add replaces its package
+law change_at_key:
+  for hit: Bool
+  for +dir: String
+  for +own: M.Dep
+  for +mv: Sp.Moving
+  for +dep: M.Dep
+  {M.dep.name(Sp.change.at(hit, dir, own, mv, dep)) == M.dep.name(own) : String}
+
+def change_at_key(hit, dir, own, mv, dep):
+  match hit:
+    case True{}:
+      match dep:
+        case M.Dep{_n, _h, _e, _s}:
+          {==}
+    case False{}:
+      repin_keeps_key(dir, own, mv)
+
+def Laws.change_keeps_key(dir, own, ch):
+  match ch:
+    case Sp.Change{+gone, mv}:
+      match mv:
+        case Sp.Moving{+olds, +dep}:
+          change_at_key(Sp.over(dir, own, gone, dep), dir, own, Sp.Moving{olds, dep}, dep)
 
 # ---------------------------------------------------------------------------
 # one ledger
@@ -583,91 +883,109 @@ def blank_repin(dir, mv):
     case Sp.Moving{+olds, +dep}:
       at_keeps(Sp.held(olds, ""), dir, M.Dep{"", "", "", M.Hub{""}}, dep, blank_stays(M.source.dep(dep), dep))
 
+# LAW: whatever package it replaces
+law blank_change:
+  for +dir: String
+  for ch: Sp.Change
+  {Sp.change(dir, M.Dep{"", "", "", M.Hub{""}}, ch) == M.Dep{"", "", "", M.Hub{""}} : M.Dep}
+
+def blank_change(dir, ch):
+  match ch:
+    case Sp.Change{+gone, mv}:
+      match mv:
+        case Sp.Moving{+olds, +dep}:
+          +none : M.Dep = M.Dep{"", "", "", M.Hub{""}}
+          +hash = M.dep.hash(gone)
+          %Equal.sym(Bool, Bool.and(Bool.not(String.is_empty(hash)), String.eq("", hash)), False{}, part_blank(hash))
+            : {Sp.change.at(Bool.and(_, Bool.and(Bool.not(Sp.settled(dir, none, dep)),
+                Sp.reads(dir, M.source.dep(dep)))), dir, none, Sp.Moving{olds, dep}, dep) == none : M.Dep}
+          blank_repin(dir, Sp.Moving{olds, dep})
+
 # LAW: the entry a search picks, moved, is the moved one it picks
-law pick_repin:
+law pick_change:
   for hit: Bool
   for +dir: String
   for +own: M.Dep
   for +rest: M.Dep
-  for +mv: Sp.Moving
-  {M.find.pick(hit, Sp.repin(dir, own, mv), Sp.repin(dir, rest, mv))
-    == Sp.repin(dir, M.find.pick(hit, own, rest), mv) : M.Dep}
+  for +ch: Sp.Change
+  {M.find.pick(hit, Sp.change(dir, own, ch), Sp.change(dir, rest, ch))
+    == Sp.change(dir, M.find.pick(hit, own, rest), ch) : M.Dep}
 
-def pick_repin(hit, _dir, _own, _rest, _dep):
+def pick_change(hit, _dir, _own, _rest, _dep):
   match hit:
     case True{}:
       {==}
     case False{}:
       {==}
 
-def Laws.ledger_repins_each(dir, ds, mv, key):
+def Laws.ledger_changes_each(dir, ds, ch, key):
   match ds:
     case []:
-      Equal.sym(M.Dep, Sp.repin(dir, M.Dep{"", "", "", M.Hub{""}}, mv), M.Dep{"", "", "", M.Hub{""}},
-        blank_repin(dir, mv))
+      Equal.sym(M.Dep, Sp.change(dir, M.Dep{"", "", "", M.Hub{""}}, ch), M.Dep{"", "", "", M.Hub{""}},
+        blank_change(dir, ch))
     case +hd <> +tl:
       %Equal.sym(M.Dep, M.find.at(hd, M.find(tl, key), key),
         M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), M9.find_at(hd, M.find(tl, key), key))
-        : {M.find.at(Sp.repin(dir, hd, mv), M.find(Sp.repins(dir, tl, mv), key), key) == Sp.repin(dir, _, mv)
+        : {M.find.at(Sp.change(dir, hd, ch), M.find(Sp.changes(dir, tl, ch), key), key) == Sp.change(dir, _, ch)
           : M.Dep}
-      %Equal.sym(M.Dep, M.find.at(Sp.repin(dir, hd, mv), M.find(Sp.repins(dir, tl, mv), key), key),
-        M.find.pick(String.eq(M.dep.name(Sp.repin(dir, hd, mv)), key), Sp.repin(dir, hd, mv),
-          M.find(Sp.repins(dir, tl, mv), key)),
-        M9.find_at(Sp.repin(dir, hd, mv), M.find(Sp.repins(dir, tl, mv), key), key))
-        : {_ == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), mv) : M.Dep}
-      %Equal.sym(String, M.dep.name(Sp.repin(dir, hd, mv)), M.dep.name(hd), Laws.repin_keeps_key(dir, hd, mv))
-        : {M.find.pick(String.eq(_, key), Sp.repin(dir, hd, mv), M.find(Sp.repins(dir, tl, mv), key))
-          == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), mv) : M.Dep}
-      %Equal.sym(M.Dep, M.find(Sp.repins(dir, tl, mv), key), Sp.repin(dir, M.find(tl, key), mv),
-        Laws.ledger_repins_each(dir, tl, mv, key))
-        : {M.find.pick(String.eq(M.dep.name(hd), key), Sp.repin(dir, hd, mv), _)
-          == Sp.repin(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), mv) : M.Dep}
-      pick_repin(String.eq(M.dep.name(hd), key), dir, hd, M.find(tl, key), mv)
+      %Equal.sym(M.Dep, M.find.at(Sp.change(dir, hd, ch), M.find(Sp.changes(dir, tl, ch), key), key),
+        M.find.pick(String.eq(M.dep.name(Sp.change(dir, hd, ch)), key), Sp.change(dir, hd, ch),
+          M.find(Sp.changes(dir, tl, ch), key)),
+        M9.find_at(Sp.change(dir, hd, ch), M.find(Sp.changes(dir, tl, ch), key), key))
+        : {_ == Sp.change(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), ch) : M.Dep}
+      %Equal.sym(String, M.dep.name(Sp.change(dir, hd, ch)), M.dep.name(hd), Laws.change_keeps_key(dir, hd, ch))
+        : {M.find.pick(String.eq(_, key), Sp.change(dir, hd, ch), M.find(Sp.changes(dir, tl, ch), key))
+          == Sp.change(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), ch) : M.Dep}
+      %Equal.sym(M.Dep, M.find(Sp.changes(dir, tl, ch), key), Sp.change(dir, M.find(tl, key), ch),
+        Laws.ledger_changes_each(dir, tl, ch, key))
+        : {M.find.pick(String.eq(M.dep.name(hd), key), Sp.change(dir, hd, ch), _)
+          == Sp.change(dir, M.find.pick(String.eq(M.dep.name(hd), key), hd, M.find(tl, key)), ch) : M.Dep}
+      pick_change(String.eq(M.dep.name(hd), key), dir, hd, M.find(tl, key), ch)
 
 def Laws.ledger_keeps_rest(_dir, _name, _entry, _bin, _hub, _pubas, _pubver, _ds, _ts, _dep):
   {==}
 
-def Laws.member_same_keeps_bytes(dir, book, mv, mm, rd, same):
+def Laws.member_same_keeps_bytes(dir, book, ch, mm, rd, same):
   %Equal.sym(M.Read, Book.read(book), M.Good{mm}, rd)
-    : {Sp.book.read(_, dir, book, mv, m => Rend.show(m)) == book : Book.Book}
-  %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, mv)), Rend.show(mm)), True{}, same)
-    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, mv)),
-      Sp.repin.ledger(dir, mm, mv))) == book : Book.Book}
+    : {Sp.book.read(_, dir, book, ch, m => Rend.show(m)) == book : Book.Book}
+  %Equal.sym(Bool, String.eq(Rend.show(Sp.change.ledger(dir, mm, ch)), Rend.show(mm)), True{}, same)
+    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.change.ledger(dir, mm, ch)),
+      Sp.change.ledger(dir, mm, ch))) == book : Book.Book}
   {==}
 
-def Laws.member_moved_rendered(dir, book, mv, mm, rd, moved):
+def Laws.member_moved_rendered(dir, book, ch, mm, rd, moved):
   %Equal.sym(M.Read, Book.read(book), M.Good{mm}, rd)
-    : {Sp.book.read(_, dir, book, mv, m => Rend.show(m))
-      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, mv)),
-      Sp.repin.ledger(dir, mm, mv)) : Book.Book}
-  %Equal.sym(Bool, String.eq(Rend.show(Sp.repin.ledger(dir, mm, mv)), Rend.show(mm)), False{}, moved)
-    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, mv)),
-      Sp.repin.ledger(dir, mm, mv)))
-      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, mv)),
-      Sp.repin.ledger(dir, mm, mv)) : Book.Book}
+    : {Sp.book.read(_, dir, book, ch, m => Rend.show(m))
+      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.change.ledger(dir, mm, ch)),
+      Sp.change.ledger(dir, mm, ch)) : Book.Book}
+  %Equal.sym(Bool, String.eq(Rend.show(Sp.change.ledger(dir, mm, ch)), Rend.show(mm)), False{}, moved)
+    : {Sp.book.put(_, book, Asks.book(Asks.show(Asks.written(Some{book}), Sp.change.ledger(dir, mm, ch)),
+      Sp.change.ledger(dir, mm, ch)))
+      == Asks.book(Asks.show(Asks.written(Some{book}), Sp.change.ledger(dir, mm, ch)),
+      Sp.change.ledger(dir, mm, ch)) : Book.Book}
   {==}
 
 # ---------------------------------------------------------------------------
 # every ledger under the root
 
-def Laws.found_member(dirs, at, book, tl, mv, ledger, own, yes):
+def Laws.found_member(dirs, at, book, tl, ch, ledger, own, yes):
   %Equal.sym(Maybe<&2, WWorkspace.Ledger>, WWorkspace.ledger.of(at, Book.text(book)), Some{ledger}, own)
-    : {Sp.found.at(_, dirs, at, book, mv) <> Sp.founds(tl, dirs, mv)
-      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, mv)}
-        <> Sp.founds(tl, dirs, mv) : List<&2, J.Found>}
+    : {Sp.found.at(_, dirs, at, book, ch) <> Sp.founds(tl, dirs, ch)
+      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, ch)}
+        <> Sp.founds(tl, dirs, ch) : List<&2, J.Found>}
   %Equal.sym(Bool, WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)), True{}, yes)
-    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, mv) <> Sp.founds(tl, dirs, mv)
-      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, mv)}
-        <> Sp.founds(tl, dirs, mv) : List<&2, J.Found>}
+    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, ch) <> Sp.founds(tl, dirs, ch)
+      == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, ch)}
+        <> Sp.founds(tl, dirs, ch) : List<&2, J.Found>}
   {==}
 
-def Laws.found_other(dirs, at, book, tl, mv, ledger, own, no):
+def Laws.found_other(dirs, at, book, tl, ch, ledger, own, no):
   %Equal.sym(Maybe<&2, WWorkspace.Ledger>, WWorkspace.ledger.of(at, Book.text(book)), Some{ledger}, own)
-    : {Sp.found.at(_, dirs, at, book, mv) <> Sp.founds(tl, dirs, mv)
-      == J.Found{at, book} <> Sp.founds(tl, dirs, mv) : List<&2, J.Found>}
+    : {Sp.found.at(_, dirs, at, book, ch) <> Sp.founds(tl, dirs, ch)
+      == J.Found{at, book} <> Sp.founds(tl, dirs, ch) : List<&2, J.Found>}
   %Equal.sym(Bool, WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)), False{}, no)
-    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, mv) <> Sp.founds(tl, dirs, mv)
-      == J.Found{at, book} <> Sp.founds(tl, dirs, mv) : List<&2, J.Found>}
+    : {Sp.found.put(_, WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), at, book, ch) <> Sp.founds(tl, dirs, ch)
+      == J.Found{at, book} <> Sp.founds(tl, dirs, ch) : List<&2, J.Found>}
   {==}
 
 def Laws.ledger_written(name, at, old, new, rest, ne):

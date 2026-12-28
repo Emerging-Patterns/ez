@@ -29,6 +29,7 @@
 # (laws/ResolvedNotAsked.bend).
 import Base
 import ./world.bend as A
+import ./gone.bend as Gone
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
 import ../lock/lock.bend as L
@@ -224,16 +225,6 @@ def outcome.of(+hash: String, +fs: List<&2, K.Item>, +world: A.World) -> P.Outco
     Rend.renderable(Rend.add.keep(A.manifest.of(A.read(world)), dep.of(hash, fs, world))),
     asked(world), world)
 
-# where the tree is laid: under `.ez/lib` when the entry it replaces is
-# vendored, under BEND_LIB otherwise. A hub dependency is never vendored, so
-# a name the ledger already records is laid under BEND_LIB like a new one.
-def place.of(vend: Bool) -> P.Place:
-  match vend:
-    case True{}:
-      P.Committed{}
-    case False{}:
-      P.Cache{}
-
 # `.gitignore` written ahead of the rest when the allowlist changes it
 def ignore.put(same: Bool, +next: String, rest: List<&2, P.Effect>) -> List<&2, P.Effect>:
   match same:
@@ -249,9 +240,10 @@ def says(+hash: String, +entry: String, +world: A.World) -> List<&2, P.Effect>:
   Bool.pick(List<&2, P.Effect>, String.is_empty(entry), [P.Say{nv(world) ++ " is " ++ hash}],
     [P.Say{nv(world) ++ " is " ++ hash}, P.Say{Git.import.line(nv(world), Path.norm(entry))}])
 
-# what an add of a package the hub served does: the tree laid, its name's
-# file, ez.toml written, `.gitignore` when the allowlist changes, and what a
-# person is told
+# what an add of a package the hub served does: the tree laid under BEND_LIB,
+# since a hub dependency is never vendored, its name's file, ez.toml written,
+# `.gitignore` when the allowlist changes, the committed tree of a vendored
+# entry it replaces removed, and what a person is told
 def effects.of(
   +dep: M.Dep,
   +hash: String,
@@ -260,13 +252,14 @@ def effects.of(
   +world: A.World
 ) -> List<&2, P.Effect>:
   +old = M.find(A.deps.of(manifest), M.dep.name(dep))
-  +next = I.sync(A.deps.of(Rend.add.keep(manifest, dep)), A.ignore(world))
-  P.Lay{place.of(M.source.vendor(M.source.dep(old))), hash,
+  +left = A.deps.of(Rend.add.keep(manifest, dep))
+  +next = I.sync(left, A.ignore(world))
+  P.Lay{P.Cache{}, hash,
     List.append(&2, W.Source, ls, [W.Source{"manifest", W.manifest(ls)}])} <>
     (P.Name{nv(world), hash} <>
       (P.Write{A.toml(), Asks.show(Asks.written(A.ledger(world)), Rend.add.keep(manifest, dep))} <>
         ignore.put(String.eq(next, A.ignore(world)), next,
-          says(hash, M.dep.entry(dep), world))))
+          P.drops.of(Gone.gone(old, hash, left), says(hash, M.dep.entry(dep), world)))))
 
 # a plan that refuses has no effect at all; its reason is how it ends
 def seal(es: List<&2, P.Effect>, outcome: P.Outcome) -> P.Plan:

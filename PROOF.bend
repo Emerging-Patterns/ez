@@ -76,6 +76,7 @@ import ./proofs/HashedBodyIsHave.bend as PHashedBodyIsHave
 import ./proofs/HashedMemberMovesCascade.bend as PHashedMemberMovesCascade
 import ./proofs/HeaderModuleKept.bend as PHeaderModuleKept
 import ./proofs/HeaderReadAsScanned.bend as PHeaderReadAsScanned
+import ./proofs/HubAddIsNotVendored.bend as PHubAddIsNotVendored
 import ./proofs/HubEntryLendsNoName.bend as PHubEntryLendsNoName
 import ./proofs/HubEntryNamedLikePackage.bend as PHubEntryNamedLikePackage
 import ./proofs/HubImportNeeds0x.bend as PHubImportNeeds0x

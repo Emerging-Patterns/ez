@@ -175,7 +175,7 @@ law add_keeps_one_pin:
   for +root: String
   for +nar: String
   for +vend: Bool
-  for name: String
+  for +name: String
   for +nh: String
   for +nu: String
   for +nrev: String
@@ -185,9 +185,9 @@ law add_keeps_one_pin:
   for +nvend: Bool
   for +pick: {Sp.held(olds, rev) == True{} : Bool}
   for +same: {String.eq(Path.anchor(dir, url), nu) == True{} : Bool}
-  {J.pin.same(J.source.at(dir, M.source.dep(Sp.repin(dir,
-    M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}},
-    Sp.Moving{olds, M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}}))),
+  {J.pin.same(J.source.at(dir, M.source.dep(Sp.change(dir,
+    M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}}, Sp.Change{M.Dep{"", "", "", M.Hub{""}},
+      Sp.Moving{olds, M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}}}))),
     M.Git{nu, nrev, ntag, nroot, nnar, nvend}) == True{} : Bool}
 
 # LAW: a hub package added by its `<name>@<version>` has no ref to take
