@@ -19,9 +19,14 @@
 # gate does not re-check it. In particular `ez help <path>` with a word that
 # names no command there fails as `Unexpected`, not as a request for help,
 # and a bare `--help` before any positional of the command is a request for
-# help as `help` is (shake's laws/HelpWordAsksForHelp.bend).
+# help as `help` is (shake's laws/HelpWordAsksForHelp.bend). `--version` and
+# `-V` before any command fail as a request for the version, which
+# `version_of` answers with the program's name and the version `spec` gives
+# (shake's laws/VersionWordAsksForVersion.bend and
+# laws/VersionOfNamesRelease.bend).
 import Base
 import shake@0.9.0.0/main.bend as Shake
+import ./version.bend as Ver
 
 # a subcommand
 type Sub is Data:
@@ -98,7 +103,7 @@ def spec.tool() -> Shake.Sub:
 
 # the program: every command, and the flags and positionals it binds
 def spec() -> Shake.Cli:
-  Shake.app("ez", "dependency tracking and builds for Bend 2", None{},
+  Shake.app("ez", "dependency tracking and builds for Bend 2", Some{Ver.text()},
     [],
     [
       spec.init(),
@@ -173,22 +178,32 @@ def get(found: Shake.Matched, +name: String) -> String:
 # ---------------------------------------------------------------------------
 # how a line ends
 
-# a command runs, with what the line bound for it; help is shown, on stdout;
-# or the line is misused, and says so on stderr
+# a command runs, with what the line bound for it; help or the version is
+# shown, on stdout; or the line is misused, and says so on stderr
 type Line is Data:
   Runs{sub: Sub, matched: Shake.Matched}
   Shows{text: String}
   Misuse{text: String}
 
+# a line Shake would not parse that asks for no help: a request for the
+# version, shown on a line of its own, or a usage error
+def line.refused(version: Maybe<&2, String>, +app: Shake.Cli, err: Shake.ParseErr) -> Line:
+  match version:
+    case Some{text}:
+      Shows{text ++ "\n"}
+    case None{}:
+      Misuse{Shake.err_text(app, err)}
+
 # a line Shake would not parse: a request for help, whose path Shake has
 # already checked word by word (shake's laws/HelpWordAsksForHelp.bend: `help
-# bogus` fails as `Unexpected`, not as a request for help), or a usage error
-def line.err(help: Maybe<&2, List<&2, String>>, +app: Shake.Cli, err: Shake.ParseErr) -> Line:
+# bogus` fails as `Unexpected`, not as a request for help), or one that asks
+# for none
+def line.err(help: Maybe<&2, List<&2, String>>, +app: Shake.Cli, +err: Shake.ParseErr) -> Line:
   match help:
     case Some{path}:
       Shows{Shake.help(app, path)}
     case None{}:
-      Misuse{Shake.err_text(app, err)}
+      line.refused(Shake.version_of(app, err), app, err)
 
 # a path that names no command: a bare `ez` is help, as a bare `cargo` is,
 # and a bare group such as `ez tool` is a line that did not say which of its
@@ -227,7 +242,8 @@ type Status is Data:
   Exits{code: U32}
   Ends{}
 
-# help exits 0, a misused line 1, and a command that runs ends as it ends
+# help and the version exit 0, a misused line 1, and a command that runs ends
+# as it ends
 def status(how: Line) -> Status:
   match how:
     case Runs{_sub, _m}:

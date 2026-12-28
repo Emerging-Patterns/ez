@@ -36,10 +36,12 @@
 # (`package_needs_upgrade`). Before any command runs, `src/ez/line.bend`
 # decides how the line ends. Help exits 0: a bare `ez`, a line that selected
 # no command, and every request for help Shake answers (`bare_exits_zero`,
-# `help_exits_zero`). A misused line exits 1: a bare group such as `ez
-# tool`, and every line Shake refuses, an unknown command or flag, a word
-# too many, a missing argument or value, an option given twice, or `ez help`
-# of a word that names no command there, which Shake refuses as `Unexpected`
+# `help_exits_zero`). So does the version: every request for it Shake
+# answers, `ez --version` or `ez -V` (`version_exits_zero`). A misused line
+# exits 1: a bare group such as `ez tool`, and every other line Shake
+# refuses, an unknown command or flag, a word too many, a missing argument or
+# value, an option given twice, or `ez help` of a word that names no command
+# there, which Shake refuses as `Unexpected`
 # rather than answering as a request for help (`group_exits_one`,
 # `usage_error_exits_one`; the last case is shake's
 # laws/HelpWordAsksForHelp.bend, trusted in src/ez/line.bend). A line that
@@ -181,6 +183,18 @@ law help_exits_zero:
   for asks: {Shake.help_path(e) == Some{path} : Maybe<&2, List<&2, String>>}
   {LLine.status(LLine.line(app, Fail{e})) == LLine.Exits{0} : LLine.Status}
 
+# LAW: a request for the version, `ez --version` or `ez -V`, shows it and
+# exits 0. Which lines Shake reads as one is shake's guarantee (shake's
+# laws/VersionWordAsksForVersion.bend, with `version_of` of its interface),
+# trusted in src/ez/line.bend.
+law version_exits_zero:
+  for +app: Shake.Cli
+  for +e: Shake.ParseErr
+  for +text: String
+  for no: {Shake.help_path(e) == None{} : Maybe<&2, List<&2, String>>}
+  for asks: {Shake.version_of(app, e) == Some{text} : Maybe<&2, String>}
+  {LLine.status(LLine.line(app, Fail{e})) == LLine.Exits{0} : LLine.Status}
+
 # LAW: every other line Shake refuses exits 1: an unknown command or a word
 # too many (`Unexpected`), `ez help` of a word that names no command there,
 # an unknown flag, a missing argument or value, a value it does not allow, or
@@ -189,6 +203,7 @@ law usage_error_exits_one:
   for +app: Shake.Cli
   for +e: Shake.ParseErr
   for no: {Shake.help_path(e) == None{} : Maybe<&2, List<&2, String>>}
+  for nov: {Shake.version_of(app, e) == None{} : Maybe<&2, String>}
   {LLine.status(LLine.line(app, Fail{e})) == LLine.Exits{1} : LLine.Status}
 
 # LAW: a bare `ez`, a line that selected no command, shows help and exits 0,

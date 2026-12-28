@@ -1,7 +1,8 @@
 # ez: the one binary. The line is a Shake.Cli (`L.spec`): `parse` binds the
 # command and its flags, and `get` / `on` read the bindings. How a line ends
-# is decided in ez/line.bend (`L.line`, `L.status`): a command runs, help is
-# shown and the line exits 0, or the line is misused and exits 1. This file
+# is decided in ez/line.bend (`L.line`, `L.status`): a command runs, help or
+# the version is shown and the line exits 0, or the line is misused and exits
+# 1. This file
 # prints and exits as they say and runs the command, which is trusted
 # (below). `IO.args()` is copied so each word can be read more than once.
 # The repo's top-level main.bend calls this `main`, and is the file that gets
@@ -101,8 +102,8 @@ def hint.sync(is_sync: Bool) -> IO(Unit):
         m : Maybe<&2, String> <- F.read("ez.toml")
         IO.print_err(Say.hint(Say.has.tools(F.text_of(m))))
 
-# what a line says: the command it names run, its help on stdout, or what
-# was wrong with it on stderr, with a hint for `ez sync`
+# what a line says: the command it names run, its help or the version on
+# stdout, or what was wrong with it on stderr, with a hint for `ez sync`
 def go.say(how: L.Line, +as: List<&2, String>) -> IO(Unit):
   match how:
     case L.Runs{sub, +m}:

@@ -8,7 +8,8 @@ files replaced.
 
 Every subcommand needs `bend` and `git` on PATH. `ez help` or `ez --help`
 prints the command list, and `ez help test` or `ez test --help` the flags of
-one command. The Bend runtime takes its own options only between `+RTS` and
+one command. `ez --version` or `ez -V` prints which ez this is, with the short
+commit it was built from when nix built it. The Bend runtime takes its own options only between `+RTS` and
 `-RTS` (`ez +RTS --threads 4 -RTS lock`), or from the `BENDRTS` variable;
 every other word is ez's, so `ez --threads 4` is an unknown flag (EZ-OUT-1).
 Everything after a `--RTS` reaches ez untouched, `+RTS` included, which is how
@@ -846,8 +847,8 @@ someone else's or a version that does not go up.
 `ez doctor` reports on the toolchain and the project, and never writes to
 your source (EZ-VEN-4). It reports:
 
-- the versions of `bend`, the C compiler (`$CC` when it is set, else `cc`)
-  and `git`;
+- which `ez` is reporting, as `ez --version` prints it, and the versions of
+  `bend`, the C compiler (`$CC` when it is set, else `cc`) and `git`;
 - the ledger: the package, its entry and how many dependencies it names;
 - what the lock names, and whether every locked package is under `BEND_LIB`;
 - whether the lock is up to date: it runs a plain `ez lock` without the

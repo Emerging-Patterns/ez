@@ -155,6 +155,7 @@ ez publish                       send the entry to the hub, under ez's 0x name
 ez test                          run every */tests/*.bend against its trailer
 ez prove                         check every PROOF.bend: the proof gate
 ez doctor                        report on the toolchain and the project
+ez --version                     print ez's version, and the commit it was built from
 ```
 
 `ez help` prints that list, and `ez help test` the flags of one command.

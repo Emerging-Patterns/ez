@@ -90,7 +90,7 @@ law wrong_lib:
 def wrong_lib(led, got, cc, lib, lock, rs, cs, x, xs, b):
   M2.refuses_wrong(DP.notes.of(led, got, cc, lib, lock, rs, cs),
     M2.wrong_append_left(DP.head.notes(led, cc, lib, lock, rs, cs), DP.imports.notes(led, got),
-      M2.wrong_append(DP.probes(DP.programs(cc), rs),
+      M2.wrong_append(DP.toolchain(cc, rs),
         List.append(&2, DP.Note,
           [DP.ledger.note(led), DP.lock.note(DP.deps.count(led), DP.locked.of(lock)),
             DP.lib.note(DP.lib.at(lib), DP.locked.hashes(DP.locked.of(lock)), DP.lock.names(lock), rs)], cs),

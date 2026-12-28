@@ -277,6 +277,7 @@ import ./laws/UpgradeRewritesSources.bend as UpgradeRewritesSources
 import ./laws/UpgradeTagFollows.bend as UpgradeTagFollows
 import ./laws/Utf8OfJoinIsJoined.bend as Utf8OfJoinIsJoined
 import ./laws/VendorBitIsVendorKey.bend as VendorBitIsVendorKey
+import ./laws/VersionNamesBuild.bend as VersionNamesBuild
 import ./laws/WalkFuelCountsFiles.bend as WalkFuelCountsFiles
 import ./laws/WalkKeepsHashesDistinct.bend as WalkKeepsHashesDistinct
 import ./laws/WalkPinsLedgerSources.bend as WalkPinsLedgerSources
