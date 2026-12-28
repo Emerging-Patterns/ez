@@ -163,10 +163,10 @@ instead (see "Named imports" below).
   second segment ends in `.bend`. So `vercel/next.js` is GitHub and
   `src/main.bend` is a path.
 - Anything else is a path. The empty word is refused.
-- For `ez add` only, a path that bend reads as a hub package's
-  `<name>@<version>` (a-z, 0-9 and `-`, 1 to 64 characters, then `@` and four
-  numbers like `1.0.0.0`) is that package on the hub. A git URL,
-  `git@host:path` or `owner/repo` never is.
+- A path that bend reads as a hub package's `<name>@<version>` (a-z, 0-9 and
+  `-`, 1 to 64 characters, then `@` and four numbers like `1.0.0.0`) is that
+  package on the hub. A git URL, `git@host:path` or `owner/repo` never is.
+  Write `./` in front of a directory with such a name.
 
 A relative path is recorded as it was given, relative to the project, which
 is the directory ez runs in, since every command reads `ez.toml` from there.
@@ -569,7 +569,8 @@ project uses ez or is a plain Bend repository:
 ```
 ez tool sync                      build and link every pinned tool, at its lock rev
 ez tool run [--entry F] <target> [-- args..]
-                                  fetch, build and run a repo's binary
+                                  fetch, build and run a repo's binary, or a
+                                  hub package's (name@version)
 ez tool install <target> [--entry F]
                                   build the binary and link it on PATH
 ez tool upgrade <target> [--entry F]
@@ -585,6 +586,7 @@ it, so options for the program's runtime go after a `--RTS`:
 `+RTS --gpu off -RTS`.
 
 ```bash
+ezx bolt@1.90.0.0 check --RTS +RTS --gpu off -RTS            # a package on the hub
 ezx Emerging-Patterns/bolt check --RTS +RTS --gpu off -RTS   # an ez project, built from its lock
 ezx ./hello                               # a plain Bend repo: builds main.bend
 ezx --entry src/cli.bend ./hello          # another file of the same checkout
@@ -631,6 +633,11 @@ A target resolves to a commit (EZ-TOOL-4) or to a hub package:
 - For a `hub` pin it is the package the lock gives the name. ez builds it from
   the packages `[closures]` lists for that name, fetched from the hub, and asks
   git nothing (`laws/HubToolBuiltFromLock.bend`).
+- A hub package's `<name>@<version>` that no pin has is built as if a project
+  with nothing else in it pinned it: ez makes the lock `ez lock` would make
+  there, and builds from that (`laws/HubNameTargetBuilt.bend`). It needs no
+  project. The hub is the one `[package] hub` names in the ez.toml here, or
+  bend's own. Your project's lock is not read.
 - A remote resolves to `git ls-remote <url> HEAD`.
 - A path resolves to a clean `HEAD`. A worktree with uncommitted or untracked
   changes (untracked files count whatever the repository's own settings
@@ -668,7 +675,9 @@ or `~/.cache/ez/tool/<slug>` when that is unset.
   host, `file:///srv/repo`, is cached as `file://localhost/srv/repo` is. A
   slug that is empty, absolute, or climbs with `..` is refused (EZ-TOOL-8).
 - A hub package's slug is its hub and its name, `hub.bend-lang.com/bolt@1.90.0.0`,
-  and it is kept by its hash where a remote is kept by its commit.
+  and it is kept by its hash where a remote is kept by its commit. The lock ez
+  makes for one no pin has is `<slug>/ez.lock.toml`, so the hub is asked about
+  a name once. A lock there that is cut short is made again.
 - A remote's checkout is kept per commit, under `<slug>/<rev>/src`, and
   reused while its `rev` record names that commit.
 - Every binary is kept under `<slug>/bin/<record>/`, named by its `key`: that

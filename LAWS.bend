@@ -103,6 +103,7 @@ import ./laws/HubEntryNamedLikePackage.bend as HubEntryNamedLikePackage
 import ./laws/HubImportNeeds0x.bend as HubImportNeeds0x
 import ./laws/HubImportNeedsSlash.bend as HubImportNeedsSlash
 import ./laws/HubNameResolvesToOneHash.bend as HubNameResolvesToOneHash
+import ./laws/HubNameTargetBuilt.bend as HubNameTargetBuilt
 import ./laws/HubTargetRunsHubPlanner.bend as HubTargetRunsHubPlanner
 import ./laws/HubToolBuiltFromLock.bend as HubToolBuiltFromLock
 import ./laws/HubToolLocked.bend as HubToolLocked

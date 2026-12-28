@@ -79,6 +79,7 @@ import ./proofs/HubEntryNamedLikePackage.bend as PHubEntryNamedLikePackage
 import ./proofs/HubImportNeeds0x.bend as PHubImportNeeds0x
 import ./proofs/HubImportNeedsSlash.bend as PHubImportNeedsSlash
 import ./proofs/HubNameResolvesToOneHash.bend as PHubNameResolvesToOneHash
+import ./proofs/HubNameTargetBuilt.bend as PHubNameTargetBuilt
 import ./proofs/HubTargetRunsHubPlanner.bend as PHubTargetRunsHubPlanner
 import ./proofs/HubToolBuiltFromLock.bend as PHubToolBuiltFromLock
 import ./proofs/HubToolLocked.bend as PHubToolLocked

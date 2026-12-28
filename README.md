@@ -144,7 +144,8 @@ ez build [out]                   build the entry to a native binary
 ez run [args..]                  check and run the entry
 ez tool sync                      build and link every pinned tool, at its lock rev
 ez tool run [--entry F] <target> [-- args..]
-                                 fetch, build and run a repo's binary
+                                 fetch, build and run a repo's binary, or a hub
+                                 package's (name@version)
 ez tool install <target> [--entry F]
                                  build the binary and link it on PATH
 ez tool upgrade <target> [--entry F]
