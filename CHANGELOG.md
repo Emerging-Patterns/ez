@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.38.0](https://github.com/Emerging-Patterns/ez/compare/v1.37.0...v1.38.0) (2026-12-28)
+
+
+### Features
+
+* ez tool takes a hub package by its name and version ([#228](https://github.com/Emerging-Patterns/ez/issues/228)) ([1e3d7bc](https://github.com/Emerging-Patterns/ez/commit/1e3d7bc0f11b11a109aba274db9eca6c4e8a1676))
+
 ## [1.37.0](https://github.com/Emerging-Patterns/ez/compare/v1.36.0...v1.37.0) (2026-12-28)
 
 
