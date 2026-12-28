@@ -97,7 +97,7 @@ def Laws.add_named_refuses_clash(w, why):
       hearly_false(String.is_empty(H.early(w)), H.early(w), w,
         pick_full(Bool.or(String.is_empty(A.ref(w)), String.is_empty(A.entry.arg(w))),
           Named.hub.why(A.deps(w), H.key(w), A.target(w), A.rename(w)),
-          "ez: " ++ A.target(w) ++ " pins its version; the word after it is the entry, " ++
+          "ez: " ++ A.target(w) ++ " takes no ref; the word after it is the entry, " ++
             "and there is only one", why, {==}))))
 
 # named: a walk from the end of a text has passed a slash once it has passed

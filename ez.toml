@@ -12,6 +12,8 @@ hub = "shake@0.10.0.0"
 hub = "ezhttp@0.33.0.0"
 [deps.bend-collections]
 hub = "bend-collections@1.0.0.0"
+[deps.ezjson]
+hub = "ezjson@1.5.0.0"
 [tools]
 [tools.bolt]
 hub = "bolt@1.90.0.0"
