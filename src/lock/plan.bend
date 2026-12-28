@@ -687,12 +687,15 @@ def names.sibling(ns: List<&2, L.Name>, +part: String) -> String:
       names.missing.pick(String.eq(Named.hub.part(nv), part), nv, _u => names.sibling(t, part))
 
 # what to run for a name ez.toml does not record. An add replaces the version
-# ez.toml has, so when there is one, it says how to keep both.
+# ez.toml has, so when there is one, it says how to keep both, and how to go
+# to the version ez.toml has: an add moves the imports only from the version
+# ez.toml records, so an edited ez.toml has to go back first.
 def names.unledgered.run(+nv: String, +old: String) -> String:
   Bool.pick(String, String.is_empty(old),
     " records no dependency by that name; run `ez add " ++ nv ++ "`",
     " records " ++ old ++ "; run `ez add " ++ nv ++ " --rename <name>` to keep both, or `ez add " ++
-      nv ++ "` to replace it")
+      nv ++ "` to replace it. To move the imports to " ++ old ++ ", put " ++ nv ++
+      " back in ez.toml and run `ez add " ++ old ++ "`")
 
 # why a name the project imports and ez.toml does not record stops the lock
 def names.unledgered.why(+nv: String, lns: List<&2, L.Name>) -> String:

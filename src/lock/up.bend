@@ -31,6 +31,7 @@ import ../pkg/path.bend as Path
 import ../hub/hub.bend as Web
 import ../share/sha.bend as Sha
 import ../share/say.bend as Say
+import ../ez/named.bend as Named
 
 # ---------------------------------------------------------------------------
 # questions and answers
@@ -783,12 +784,14 @@ def dep.tip(tip: Tip, +rs: List<&2, Reply>, +hub: String, +dep: M.Dep) -> Fate:
     case TipNo{why}:
       Halts{why}
 
-# why a pin is held, said for its source: a hub pin is pinned by its hash,
-# and a workspace member is the committed tree
+# why a pin is held, said for its source: a hub name is a pin an add moves, a
+# hub package with no name is pinned by its hash, and a workspace member is
+# the committed tree
 def held.why(src: M.Source) -> String:
   match src:
-    case M.Hub{_nv}:
-      ": pinned by its hash"
+    case M.Hub{+nv}:
+      Bool.pick(String, String.is_empty(nv), ": pinned by its hash",
+        ": pinned at " ++ nv ++ "; `ez add " ++ Named.hub.part(nv) ++ "@<version>` moves it and its imports")
     case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
       ": pinned by its hash"
     case M.Member{_path, _nv}:
