@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.40.0](https://github.com/Emerging-Patterns/ez/compare/v1.39.0...v1.40.0) (2026-12-28)
+
+
+### Features
+
+* ez tree shows what a project depends on ([#233](https://github.com/Emerging-Patterns/ez/issues/233)) ([3f76d88](https://github.com/Emerging-Patterns/ez/commit/3f76d8843c4f00dd6df4489a56a9ef2a28097d09))
+
 ## [1.39.0](https://github.com/Emerging-Patterns/ez/compare/v1.38.0...v1.39.0) (2026-12-28)
 
 
