@@ -477,8 +477,12 @@ and every other ledger entry keeps its rev, tag and hash (EZ-RES-6).
 - A dependency with only a `rev` moves to the default branch tip when the
   pinned commit is an ancestor of it, and stays a commit pin. Otherwise the
   upgrade refuses (EZ-RES-5).
-- A hub dependency does not move (EZ-RES-4), and neither does a tool pinned by
-  its hub name. Edit the version in ez.toml and run `ez lock`.
+- A hub dependency does not move (EZ-RES-4). `ez add <name>@<version>` moves
+  it, and every import line that names it (see
+  [Adding a dependency](#adding-a-dependency)). Do not edit its version in
+  ez.toml first: the add moves the imports from the version ez.toml records.
+- A tool pinned by its hub name does not move either. Edit the version in
+  ez.toml and run `ez lock`.
 - An empty tool pin is filled, its tag re-resolved and its `narHash` filled,
   the way a git dependency's is.
 - A pinned commit whose tree no longer hashes to the pin is a drift, and
@@ -776,7 +780,7 @@ write `BEND_LIB/names/<name>@<version>`, the file bend reads a name from, so
 bend never asks the hub at build time; `ez fetch` rewrites one that names
 another hash and says so. `ez doctor` fails when a names file is missing or
 names another hash. A name is a pin: `ez lock --upgrade` does not move it,
-since the hub cannot list a name's versions.
+since the hub cannot list a name's versions. `ez add <name>@<version>` does.
 
 ## Publish
 
