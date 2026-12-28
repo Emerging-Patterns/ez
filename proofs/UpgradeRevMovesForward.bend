@@ -53,10 +53,10 @@ law mv.fwd_sel:
     M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)), Up.forward(rs, url), rs,
     M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)) == True{} : Bool}
 
-def mv.fwd_sel(s, rs, _only, hub, hn, hh, he, url, rev, root, nar, vend):
+def mv.fwd_sel(s, rs, only, hub, hn, hh, he, url, rev, root, nar, vend):
   match s:
     case False{}:
-      M2.mv.self(Up.forward(rs, url), rs, hn, hh, he, url, rev, "", root, nar, vend)
+      M2.mv.ok_hold(U.chosen(only, hn), Up.forward(rs, url), rs, only, hub, hn, hh, he, url, rev, "", root, nar, vend)
     case True{}:
       M2.mv.ok_tip(Up.forward(rs, url), rs, hub, hn, hh, he, url, rev, "", root, nar, vend)
 
@@ -160,7 +160,7 @@ law mv.fwd_off_sel:
 def mv.fwd_off_sel(
   s,
   rs,
-  _only,
+  only,
   hub,
   hn,
   hh,
@@ -180,7 +180,8 @@ def mv.fwd_off_sel(
 ):
   match s:
     case False{}:
-      sel
+      Eq.bit.absurd(&2, {M2.mv.halts(Up.dep.hold(U.chosen(only, hn), rs, only, hub,
+        M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend))) == True{} : Bool}, sel)
     case True{}:
       Equal.trans(Bool,
         M2.mv.halts(Up.dep.tip(Up.forward(rs, url), rs, hub,
@@ -242,7 +243,7 @@ def Laws.upgrade_forward_refuses_off(w, n, tip, tag, branch, up, bare, sel, head
                 ups}) == True{} : Bool}, up)
             case True{}:
               M2.mv.refuses_top(W.parsed(ledger), only, ups, listing, replies, n,
-                mv.bare_git(M.dep(W.parsed(ledger), n), bare),
+                M2.mv.git_good(W.parsed(ledger), n, mv.bare_git(M.dep(W.parsed(ledger), n), bare)),
                 mv.fwd_off(ups, only, M.hub_of(W.parsed(ledger)), M.dep(W.parsed(ledger), n), tip,
                   tag, branch, bare,
                   Equal.trans(Bool, U.chosen(only, M.dep.name(M.dep(W.parsed(ledger), n))),
@@ -273,26 +274,26 @@ law mv.fwd_live_sel:
   for +br: String
   for sel: {s == True{} : Bool}
   for head: {Up.forward(rs, url) == Up.At{tip, tg, br} : Up.Tip}
-  {M2.mv.live(Up.dep.one(U.aim(s, M.Git{url, rev, "", root, nar, vend}), rs, only, hub,
+  {M2.mv.live(M2.Commit{}, Up.dep.one(U.aim(s, M.Git{url, rev, "", root, nar, vend}), rs, only, hub,
     M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)), tip,
     M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)) == True{} : Bool}
 
 def mv.fwd_live_sel(s, rs, only, hub, hn, hh, he, url, rev, root, nar, vend, tip, tg, br, sel, head):
   match s:
     case False{}:
-      Eq.bit.absurd(&2, {M2.mv.live(Up.dep.one(U.aim(False{}, M.Git{url, rev, "", root, nar, vend}), rs,
+      Eq.bit.absurd(&2, {M2.mv.live(M2.Commit{}, Up.dep.one(U.aim(False{}, M.Git{url, rev, "", root, nar, vend}), rs,
         only, hub, M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)), tip,
         M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)) == True{} : Bool}, sel)
     case True{}:
       Equal.trans(Bool,
-        M2.mv.live(Up.dep.tip(Up.forward(rs, url), rs, hub,
+        M2.mv.live(M2.Commit{}, Up.dep.tip(Up.forward(rs, url), rs, hub,
           M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)), tip,
           M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)),
-        M2.mv.live(Up.dep.tip(Up.At{tip, tg, br}, rs, hub,
+        M2.mv.live(M2.Commit{}, Up.dep.tip(Up.At{tip, tg, br}, rs, hub,
           M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)), tip,
           M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)),
         True{},
-        Equal.cong(Up.Tip, Bool, x => M2.mv.live(Up.dep.tip(x, rs, hub,
+        Equal.cong(Up.Tip, Bool, x => M2.mv.live(M2.Commit{}, Up.dep.tip(x, rs, hub,
           M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)), tip,
           M2.mv.git(hn, hh, he, url, rev, "", root, nar, vend)),
           Up.forward(rs, url), Up.At{tip, tg, br}, head),
@@ -309,7 +310,7 @@ law mv.fwd_live:
   for bare: {Laws.rev_only(h) == True{} : Bool}
   for sel: {U.chosen(only, M.dep.name(h)) == True{} : Bool}
   for head: {Up.forward(rs, M.source.url(M.source.dep(h))) == Up.At{tip, tg, br} : Up.Tip}
-  {M2.mv.live(Up.dep.one(U.aim(U.chosen(only, M.dep.name(h)), M.source.dep(h)), rs, only, hub, h),
+  {M2.mv.live(M2.Commit{}, Up.dep.one(U.aim(U.chosen(only, M.dep.name(h)), M.source.dep(h)), rs, only, hub, h),
     tip, h) == True{} : Bool}
 
 def mv.fwd_live(rs, only, hub, h, tip, tg, br, bare, sel, head):
@@ -317,7 +318,7 @@ def mv.fwd_live(rs, only, hub, h, tip, tg, br, bare, sel, head):
     case M.Dep{+hn, +hh, +he, src}:
       match src:
         case M.Hub{hv}:
-          Eq.bit.absurd(&2, {M2.mv.live(Up.dep.one(U.aim(U.chosen(only, hn), M.Hub{hv}), rs, only, hub,
+          Eq.bit.absurd(&2, {M2.mv.live(M2.Commit{}, Up.dep.one(U.aim(U.chosen(only, hn), M.Hub{hv}), rs, only, hub,
             M.Dep{hn, hh, he, M.Hub{hv}}), tip, M.Dep{hn, hh, he, M.Hub{hv}}) == True{} : Bool}, bare)
         case M.Git{+url, +rev, tag, +root, +nar, +vend}:
           match tag:
@@ -325,12 +326,13 @@ def mv.fwd_live(rs, only, hub, h, tip, tg, br, bare, sel, head):
               mv.fwd_live_sel(U.chosen(only, hn), rs, only, hub, hn, hh, he, url, rev, root, nar,
                 vend, tip, tg, br, sel, head)
             case SCon{+c, +ct}:
-              Eq.bit.absurd(&2, {M2.mv.live(Up.dep.one(U.aim(U.chosen(only, hn),
+              Eq.bit.absurd(&2, {M2.mv.live(M2.Commit{}, Up.dep.one(U.aim(U.chosen(only, hn),
                 M.Git{url, rev, SCon{c, ct}, root, nar, vend}), rs, only, hub,
                 M2.mv.git(hn, hh, he, url, rev, SCon{c, ct}, root, nar, vend)), tip,
                 M2.mv.git(hn, hh, he, url, rev, SCon{c, ct}, root, nar, vend)) == True{} : Bool}, bare)
         case M.Member{mp, mn}:
-          Eq.bit.absurd(&2, {M2.mv.live(Up.dep.one(U.aim(U.chosen(only, hn), M.Member{mp, mn}), rs, only, hub,
+          Eq.bit.absurd(&2, {M2.mv.live(M2.Commit{}, Up.dep.one(U.aim(U.chosen(only, hn), M.Member{mp, mn}), rs, only,
+            hub,
             M.Dep{hn, hh, he, M.Member{mp, mn}}), tip, M.Dep{hn, hh, he, M.Member{mp, mn}}) == True{} : Bool}, bare)
 
 def Laws.upgrade_forward_reaches_tip(w, n, tip, tag, branch, up, bare, sel, head, ok):
@@ -345,8 +347,8 @@ def Laws.upgrade_forward_reaches_tip(w, n, tip, tag, branch, up, bare, sel, head
             case True{}:
               Str.string_eq_true(M.source.rev(M.source.dep(M2.mv.dep(Up.next(only, W.parsed(ledger), ups),
                 n))), tip,
-                M2.mv.reach_top(W.parsed(ledger), only, ups, n, tip,
-                  mv.bare_git(M.dep(W.parsed(ledger), n), bare),
+                M2.mv.reach_top(M2.Commit{}, W.parsed(ledger), only, ups, n, tip,
+                  M2.mv.git_good(W.parsed(ledger), n, mv.bare_git(M.dep(W.parsed(ledger), n), bare)),
                   mv.fwd_live(ups, only, M.hub_of(W.parsed(ledger)), M.dep(W.parsed(ledger), n), tip,
                     tag, branch, bare,
                     Equal.trans(Bool, U.chosen(only, M.dep.name(M.dep(W.parsed(ledger), n))),

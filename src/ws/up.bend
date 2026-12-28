@@ -34,12 +34,19 @@ type Back is Data:
 # ---------------------------------------------------------------------------
 # a pin moved back into a ledger
 
-# a source with the pin the joint ledger now gives it: the joint's commit,
-# tag, root and narHash, and this ledger's own url and vendor bit
+# a source with the pin the joint ledger now gives it: a hub package's
+# version, or the joint's commit, tag, root and narHash, with this ledger's
+# own url and vendor bit
 def source.back(own: M.Source, joint: M.Source) -> M.Source:
   match own:
     case M.Hub{nv}:
-      M.Hub{nv}
+      match joint:
+        case M.Hub{jn}:
+          M.Hub{jn}
+        case M.Git{_ju, _jr, _jt, _jo, _jn, _jv}:
+          M.Hub{nv}
+        case M.Member{_jp, _jm}:
+          M.Hub{nv}
     case M.Git{url, _rev, _tag, _root, _nar, vend}:
       match joint:
         case M.Hub{_jn}:

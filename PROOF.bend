@@ -255,7 +255,7 @@ import ./proofs/UnreadLedgerNeverWritten.bend as PUnreadLedgerNeverWritten
 import ./proofs/UnreadLedgerUsesBendsHub.bend as PUnreadLedgerUsesBendsHub
 import ./proofs/UnreadRecordReusesNothing.bend as PUnreadRecordReusesNothing
 import ./proofs/UpdateNagAnchoredAtFront.bend as PUpdateNagAnchoredAtFront
-import ./proofs/UpgradeHoldsHub.bend as PUpgradeHoldsHub
+import ./proofs/UpgradeMovesHub.bend as PUpgradeMovesHub
 import ./proofs/UpgradeNamedWithoutLicense.bend as PUpgradeNamedWithoutLicense
 import ./proofs/UpgradeNamedWithoutReadme.bend as PUpgradeNamedWithoutReadme
 import ./proofs/UpgradeOnlyNamedPackage.bend as PUpgradeOnlyNamedPackage

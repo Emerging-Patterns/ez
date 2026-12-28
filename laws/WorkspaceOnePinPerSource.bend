@@ -11,8 +11,9 @@
 # is planned on the joint ledger, so it moves a source once for every ledger
 # that records it; each such ledger's dependency or tool takes the new hash,
 # entry, commit, tag, root and narHash and keeps its own source path and
-# vendor bit. It writes the lock the lock planner plans on the joint ledger,
-# and refused it writes nothing.
+# vendor bit, and a hub dependency takes the new version, hash and entry. It
+# writes the lock the lock planner plans on the joint ledger, and refused it
+# writes nothing.
 #
 # also rests on: laws/WorkspaceUpgradeRefusalWritesNothing.bend,
 # laws/WorkspaceUpgradeWritesJointLock.bend,
@@ -87,6 +88,21 @@ law pin_back:
   for ev: {M.find(js, nn) == M.Dep{jn, jh, je, M.Git{ju, jr, jt, jo, jnar, jv}} : M.Dep}
   {UUp.dep.back(M.Dep{nn, hh, ee, M.Git{url, rev, tag, root, nar, vend}}, js)
     == M.Dep{nn, jh, je, M.Git{url, jr, jt, jo, jnar, vend}} : M.Dep}
+
+# LAW: and a hub dependency to the version the joint ledger gives its name,
+# with that version's hash and entry
+law hub_pin_back:
+  for +nn: String
+  for hh: String
+  for ee: String
+  for nv: String
+  for +js: List<&2, M.Dep>
+  for jn: String
+  for +jh: String
+  for +je: String
+  for +jv: String
+  for ev: {M.find(js, nn) == M.Dep{jn, jh, je, M.Hub{jv}} : M.Dep}
+  {UUp.dep.back(M.Dep{nn, hh, ee, M.Hub{nv}}, js) == M.Dep{nn, jh, je, M.Hub{jv}} : M.Dep}
 
 # LAW: and moves a tool's pin the same way, keeping what it builds
 law tool_pin_back:

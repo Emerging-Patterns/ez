@@ -118,8 +118,8 @@ def after.all(+orgs: List<&2, L.Origin>, +hub: String, rs: List<&2, W.Reply>) ->
 #
 # The remote is taken not to change between the two runs: every question the
 # second upgrade asks a remote (refs, the default branch, tags, ancestry, a
-# checkout at a rev, a weighing, the hub's word on a hash) is answered as the
-# first run's answers say, so its answers are the first run's list. Only the
+# checkout at a rev, a weighing, the hub's newest version of a package, its
+# word on a hash) is answered as the first run's answers say, so its answers are the first run's list. Only the
 # local file it reads, `.gitignore`, has a new answer, which comes first, so
 # it is the one the next upgrade reads. It asks for the sources only when a
 # hash moves.

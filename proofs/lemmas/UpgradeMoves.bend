@@ -126,6 +126,33 @@ def mv.self_dep(t, rs, d, g):
 # agrees; it is moved only to a tip the remote says descends from it, once
 # the tip's checkout and the hub's word are in.
 
+# LAW: and so is one from a repository that is not asked about, which has no
+# version to follow
+law mv.ok_hold:
+  for c: Bool
+  for +t: Up.Tip
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +hn: String
+  for +hh: String
+  for +he: String
+  for +url: String
+  for +rev: String
+  for +tag: String
+  for +root: String
+  for +nar: String
+  for +vend: Bool
+  {mv.ok(Up.dep.hold(c, rs, only, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend)), t, rs,
+    mv.git(hn, hh, he, url, rev, tag, root, nar, vend)) == True{} : Bool}
+
+def mv.ok_hold(c, t, rs, _only, _hub, hn, hh, he, url, rev, tag, root, nar, vend):
+  match c:
+    case True{}:
+      mv.self(t, rs, hn, hh, he, url, rev, tag, root, nar, vend)
+    case False{}:
+      mv.self(t, rs, hn, hh, he, url, rev, tag, root, nar, vend)
+
 # LAW: a pin moved to the tip, once the hub has not objected
 law mv.ok_hub:
   for hb: Up.Hubbed
@@ -389,6 +416,67 @@ def mv.ok_tip(t, rs, hub, hn, hh, he, url, rev, tag, root, nar, vend):
 # dependency of a name, and every fate keeps its name, so the walk leaves the
 # named dependency where the ledger had it, unless it refused or still asks.
 
+# LAW: a choice between a string and itself
+law pick_same:
+  for b: Bool
+  for +x: String
+  {Bool.pick(String, b, x, x) == x : String}
+
+def pick_same(b, _x):
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+# what is said of the blank pin a ledger answers for a name it does not have
+def blank.says(asked: Bool) -> List<&2, String>:
+  match asked:
+    case True{}:
+      [Up.held.why(M.Hub{""}, "")]
+    case False{}:
+      []
+
+# LAW: the blank pin is left as it is, asked about or not
+law blank_left:
+  for s: Bool
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  {Up.dep.hold(s, rs, only, hub, M.Dep{"", "", "", M.Hub{""}}) == Up.stay(M.Dep{"", "", "", M.Hub{""}}, blank.says(s))
+    : Up.Fate}
+
+def blank_left(s, rs, only, hub):
+  match s:
+    case True{}:
+      %Equal.sym(String, Up.follows(M.Hub{""}, String.is_empty(only), ""), "",
+        pick_same(Bool.or(Bool.not(String.is_empty(only)), True{}), ""))
+        : {Up.dep.asked(String.is_empty(_), _, rs, hub, M.Dep{"", "", "", M.Hub{""}})
+          == Up.stay(M.Dep{"", "", "", M.Hub{""}}, blank.says(True{})) : Up.Fate}
+      {==}
+    case False{}:
+      {==}
+
+# LAW: so it is never sound against a tip
+law mv.blank_ok:
+  for +t: Up.Tip
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for pre: {mv.ok(Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}), t, rs,
+    M.Dep{"", "", "", M.Hub{""}}) == True{} : Bool}
+  {False{} == True{} : Bool}
+
+def mv.blank_ok(t, rs, only, hub, pre):
+  Equal.trans(Bool, False{}, mv.ok(Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}), t, rs,
+    M.Dep{"", "", "", M.Hub{""}}), True{},
+    Equal.cong(Up.Fate, Bool, x => mv.ok(x, t, rs, M.Dep{"", "", "", M.Hub{""}}),
+      Up.stay(M.Dep{"", "", "", M.Hub{""}}, blank.says(U.chosen(only, ""))),
+      Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}),
+      Equal.sym(Up.Fate, Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}),
+        Up.stay(M.Dep{"", "", "", M.Hub{""}}, blank.says(U.chosen(only, ""))), blank_left(U.chosen(only, ""), rs, only,
+          hub))), pre)
+
 # LAW: a walk over no dependencies: the blank pin `M.find` answers is never
 # sound, so neither side holds
 law mv.walk_nil:
@@ -402,12 +490,12 @@ law mv.walk_nil:
     M.Dep{"", "", "", M.Hub{""}}) == True{} : Bool}
   {mv.walk(t, rs, Up.deps.walk(rs, only, hub, []), M.Dep{"", "", "", M.Hub{""}}, n) == True{} : Bool}
 
-def mv.walk_nil(s, _t, _rs, _only, _hub, _n, pre):
+def mv.walk_nil(s, t, rs, only, hub, _n, pre):
   match s:
     case True{}:
-      pre
+      mv.blank_ok(t, rs, only, hub, pre)
     case False{}:
-      pre
+      mv.blank_ok(t, rs, only, hub, pre)
 
 # LAW: the named dependency's fate in front of the rest
 law mv.join_hit:
@@ -823,6 +911,20 @@ def mv.model_known(k, t, rs, only, n, name, entry, bin, hub, hubpa, hubpv, ds, t
 # (`Up.halt.why`), and a walk that refuses stops the upgrade, which stops the
 # lock.
 
+# LAW: a ledger that names a dependency from a repository parsed
+law mv.git_good:
+  for r: M.Read
+  for +n: String
+  for g: {M.source.is_git(M.source.dep(M.dep(r, n))) == True{} : Bool}
+  {D1.ledger.good(r) == True{} : Bool}
+
+def mv.git_good(r, _n, g):
+  match r:
+    case M.Bad{_why}:
+      Eq.bit.absurd(&2, {False{} == True{} : Bool}, g)
+    case M.Good{_m}:
+      {==}
+
 # LAW: the dependency `M.find` answers from a repository has the name asked for
 law mv.find_pick_named:
   for b: Bool
@@ -861,6 +963,75 @@ def mv.find_named(ds, n, g):
         case M.Dep{+hn, +hh, +he, +src}:
           mv.find_pick_named(String.eq(hn, n), n, hn, hh, he, src, tl, {==}, g,
             p => mv.find_named(tl, n, p))
+
+# LAW: and so does the one at a hub version
+law mv.find_pick_hub:
+  for b: Bool
+  for +n: String
+  for +hn: String
+  for +hh: String
+  for +he: String
+  for +src: M.Source
+  for +tl: List<&2, M.Dep>
+  for e: {String.eq(hn, n) == b : Bool}
+  for g: {String.is_empty(D1.hub.version(M.source.dep(M.find.pick(b, M.Dep{hn, hh, he, src}, M.find(tl, n)))))
+    == False{} : Bool}
+  for ih: {String.is_empty(D1.hub.version(M.source.dep(M.find(tl, n)))) == False{} : Bool}
+    -> {M.dep.name(M.find(tl, n)) == n : String}
+  {M.dep.name(M.find.pick(b, M.Dep{hn, hh, he, src}, M.find(tl, n))) == n : String}
+
+def mv.find_pick_hub(b, n, hn, _hh, _he, _src, _tl, e, g, ih):
+  match b:
+    case True{}:
+      Str.string_eq_true(hn, n, e)
+    case False{}:
+      ih(g)
+
+law mv.find_hub:
+  for +ds: List<&2, M.Dep>
+  for +n: String
+  for g: {String.is_empty(D1.hub.version(M.source.dep(M.find(ds, n)))) == False{} : Bool}
+  {M.dep.name(M.find(ds, n)) == n : String}
+
+def mv.find_hub(ds, n, g):
+  match ds:
+    case []:
+      Eq.bit.absurd2(&2, {"" == n : String}, g)
+    case +h <> +tl:
+      match h:
+        case M.Dep{+hn, +hh, +he, +src}:
+          mv.find_pick_hub(String.eq(hn, n), n, hn, hh, he, src, tl, {==}, g,
+            p => mv.find_hub(tl, n, p))
+
+# LAW: a ledger that names a dependency at a hub version parsed
+law mv.hub_good:
+  for r: M.Read
+  for +n: String
+  for g: {String.is_empty(D1.hub.version(M.source.dep(M.dep(r, n)))) == False{} : Bool}
+  {D1.ledger.good(r) == True{} : Bool}
+
+def mv.hub_good(r, _n, g):
+  match r:
+    case M.Bad{_why}:
+      Eq.bit.absurd2(&2, {False{} == True{} : Bool}, g)
+    case M.Good{_m}:
+      {==}
+
+# LAW: and the dependency has the name asked for
+law mv.hub_named:
+  for r: M.Read
+  for +n: String
+  for g: {String.is_empty(D1.hub.version(M.source.dep(M.dep(r, n)))) == False{} : Bool}
+  {M.dep.name(M.dep(r, n)) == n : String}
+
+def mv.hub_named(r, n, g):
+  match r:
+    case M.Bad{_why}:
+      Eq.bit.absurd2(&2, {"" == n : String}, g)
+    case M.Good{m}:
+      match m:
+        case M.Manifest{_name, _entry, _bin, _hub, _hubpa, _hubpv, +ds, _ts}:
+          mv.find_hub(ds, n, g)
 
 # LAW: and so does the one a ledger that was read answers
 law mv.dep_named:
@@ -914,6 +1085,23 @@ def mv.tip_off(rs, hub, hn, hh, he, url, rev, tag, root, nar, vend, tip, tg, br,
       mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, tg, br)),
       Up.onward(rs, Up.Above{url, rev, tip}), Up.Asc{False{}}, off))
 
+# LAW: the blank pin is never refused
+law mv.blank_live:
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for hl: {mv.halts(Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}})) == True{} : Bool}
+  {False{} == True{} : Bool}
+
+def mv.blank_live(rs, only, hub, hl):
+  Equal.trans(Bool, False{}, mv.halts(Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}})),
+    True{},
+    Equal.cong(Up.Fate, Bool, x => mv.halts(x), Up.stay(M.Dep{"", "", "", M.Hub{""}}, blank.says(U.chosen(only, ""))),
+      Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}),
+      Equal.sym(Up.Fate, Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}),
+        Up.stay(M.Dep{"", "", "", M.Hub{""}}, blank.says(U.chosen(only, ""))), blank_left(U.chosen(only, ""), rs, only,
+          hub))), hl)
+
 # LAW: a walk with no dependencies has no refusal to carry, so none of them
 # refused
 law mv.halts_nil:
@@ -925,12 +1113,12 @@ law mv.halts_nil:
     == True{} : Bool}
   {String.is_empty(mv.bad(Up.deps.walk(rs, only, hub, []))) == False{} : Bool}
 
-def mv.halts_nil(s, _rs, _only, _hub, hl):
+def mv.halts_nil(s, rs, only, hub, hl):
   match s:
     case True{}:
-      Eq.bit.absurd(&2, {True{} == False{} : Bool}, hl)
+      Eq.bit.absurd(&2, {True{} == False{} : Bool}, mv.blank_live(rs, only, hub, hl))
     case False{}:
-      Eq.bit.absurd(&2, {True{} == False{} : Bool}, hl)
+      Eq.bit.absurd(&2, {True{} == False{} : Bool}, mv.blank_live(rs, only, hub, hl))
 
 # LAW: a fate that refuses, in front of the rest, makes the walk refuse
 law mv.join_bad:
@@ -1089,7 +1277,7 @@ law mv.refuses_top:
   for +listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +n: String
-  for g: {M.source.is_git(M.source.dep(M.dep(r, n))) == True{} : Bool}
+  for g: {D1.ledger.good(r) == True{} : Bool}
   for hl: {mv.halts(Up.dep.one(U.aim(U.chosen(only, M.dep.name(M.dep(r, n))),
     M.source.dep(M.dep(r, n))), rs, only, M.hub_of(r), M.dep(r, n))) == True{} : Bool}
   {P.refuses.doc(P.decide(W.inputs.of(Up.next(only, r, rs), listing, replies))) == True{} : Bool}
@@ -1111,13 +1299,29 @@ def mv.refuses_top(r, only, rs, listing, replies, n, g, hl):
 # upgrade as having moved a pin, so the ledger it writes is the walk's; or
 # there already.
 
-# a fate reaches `tip`: the pin it leaves is at it, and either the fate
+# what a look at a dependency reads: the commit it is pinned at, or the hub
+# version, or its hash
+type Look is Data:
+  Commit{}
+  Version{}
+  Hash{}
+
+def seen(look: Look, dep: M.Dep) -> String:
+  match look:
+    case Commit{}:
+      M.source.rev(M.source.dep(dep))
+    case Version{}:
+      D1.hub.version(M.source.dep(dep))
+    case Hash{}:
+      M.dep.hash(dep)
+
+# a fate reaches `tip`, as `look` reads it: the pin it leaves is at it, and either the fate
 # moved it or the old pin was at it already
-def mv.live(fate: Up.Fate, +tip: String, +old: M.Dep) -> Bool:
+def mv.live(+look: Look, fate: Up.Fate, +tip: String, +old: M.Dep) -> Bool:
   match fate:
     case Up.Became{d, _o, _n, _p, m, _s, _t}:
-      Bool.and(String.eq(M.source.rev(M.source.dep(d)), tip),
-        Bool.or(m, String.eq(M.source.rev(M.source.dep(old)), tip)))
+      Bool.and(String.eq(seen(look, d), tip),
+        Bool.or(m, String.eq(seen(look, old), tip)))
     case Up.Waits{_asks}:
       True{}
     case Up.Halts{_why}:
@@ -1126,11 +1330,11 @@ def mv.live(fate: Up.Fate, +tip: String, +old: M.Dep) -> Bool:
 # the walk reaches `tip` for the dependency named `n`: it refuses, or still
 # asks, or the dependency it leaves under that name is at `tip`, and either a
 # pin moved or the old pin was at `tip` already
-def mv.walk_live(+tip: String, dd: Up.Deps, +old: M.Dep, +n: String) -> Bool:
+def mv.walk_live(+look: Look, +tip: String, dd: Up.Deps, +old: M.Dep, +n: String) -> Bool:
   Up.Deps{ds, _ss, _es, m, _sy, _tr, asks, bad} = dd
   Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-    Bool.and(String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip),
-      Bool.or(m, String.eq(M.source.rev(M.source.dep(old)), tip)))))
+    Bool.and(String.eq(seen(look, M.find(ds, n)), tip),
+      Bool.or(m, String.eq(seen(look, old), tip)))))
 
 # LAW: a fate that reaches the tip, in front of the rest, still does
 law mv.live_or:
@@ -1193,7 +1397,7 @@ law mv.live_hub:
   for +nar2: String
   for +man: String
   for srcs: List<&2, String>
-  {mv.live(Up.dep.hub(hb, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), hash,
+  {mv.live(Commit{}, Up.dep.hub(hb, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), hash,
       Up.Moved{tip, root2, nar2, man, srcs}, br), tip,
     mv.git(hn, hh, he, url, rev, tag, root, nar, vend)) == True{} : Bool}
 
@@ -1243,7 +1447,7 @@ law mv.live_adv:
   for +vend: Bool
   for +tip: String
   for +br: String
-  {mv.live(Up.dep.advance(co, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, br),
+  {mv.live(Commit{}, Up.dep.advance(co, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, br),
     tip, mv.git(hn, hh, he, url, rev, tag, root, nar, vend)) == True{} : Bool}
 
 def mv.live_adv(co, rs, hub, hn, hh, he, url, rev, tag, root, nar, vend, tip, br):
@@ -1273,7 +1477,7 @@ law mv.live_onward:
   for +tip: String
   for +tg: String
   for +br: String
-  {mv.live(Up.dep.onward(a, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, tg, br),
+  {mv.live(Commit{}, Up.dep.onward(a, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, tg, br),
     tip, mv.git(hn, hh, he, url, rev, tag, root, nar, vend)) == True{} : Bool}
 
 def mv.live_onward(a, rs, hub, hn, hh, he, url, rev, tag, root, nar, vend, tip, _tg, br):
@@ -1308,7 +1512,7 @@ law mv.live_agree:
   for +tg: String
   for +seen: String
   for e: {String.eq(rev, tip) == True{} : Bool}
-  {mv.live(Up.dep.verdict(U.judge(True{}, True{}, g, tip, tg), rs, hub,
+  {mv.live(Commit{}, Up.dep.verdict(U.judge(True{}, True{}, g, tip, tg), rs, hub,
     mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, "", seen),
     tip, mv.git(hn, hh, he, url, rev, tag, root, nar, vend)) == True{} : Bool}
 
@@ -1353,7 +1557,7 @@ law mv.live_kept:
   for +tip: String
   for +tg: String
   for e: {String.eq(rev, tip) == True{} : Bool}
-  {mv.live(Up.dep.kept(co, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, tg),
+  {mv.live(Commit{}, Up.dep.kept(co, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, tg),
     tip, mv.git(hn, hh, he, url, rev, tag, root, nar, vend)) == True{} : Bool}
 
 def mv.live_kept(co, rs, hub, hn, hh, he, url, rev, tag, root, nar, vend, tip, tg, e):
@@ -1384,7 +1588,7 @@ law mv.live_same:
   for +tg: String
   for +br: String
   for e: {String.eq(rev, tip) == s : Bool}
-  {mv.live(Up.dep.same(s, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, tg, br),
+  {mv.live(Commit{}, Up.dep.same(s, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend), tip, tg, br),
     tip, mv.git(hn, hh, he, url, rev, tag, root, nar, vend)) == True{} : Bool}
 
 def mv.live_same(s, rs, hub, hn, hh, he, url, rev, tag, root, nar, vend, tip, tg, br, e):
@@ -1412,35 +1616,61 @@ law mv.live_tip:
   for +tip: String
   for +tg: String
   for +br: String
-  {mv.live(Up.dep.tip(Up.At{tip, tg, br}, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend)),
+  {mv.live(Commit{}, Up.dep.tip(Up.At{tip, tg, br}, rs, hub, mv.git(hn, hh, he, url, rev, tag, root, nar, vend)),
     tip, mv.git(hn, hh, he, url, rev, tag, root, nar, vend)) == True{} : Bool}
 
 def mv.live_tip(rs, hub, hn, hh, he, url, rev, tag, root, nar, vend, tip, tg, br):
   mv.live_same(String.eq(rev, tip), rs, hub, hn, hh, he, url, rev, tag, root, nar, vend, tip, tg,
     br, {==})
 
+# LAW: the blank pin, asked about or not, reaches only what it is at
+law mv.live_blank:
+  for +look: Look
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +tip: String
+  for lv: {mv.live(look, Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}), tip,
+    M.Dep{"", "", "", M.Hub{""}}) == True{} : Bool}
+  {Bool.and(String.eq(seen(look, M.Dep{"", "", "", M.Hub{""}}), tip), String.eq(seen(look,
+    M.Dep{"", "", "", M.Hub{""}}), tip)) == True{} : Bool}
+
+def mv.live_blank(look, rs, only, hub, tip, lv):
+  Equal.trans(Bool, Bool.and(String.eq(seen(look, M.Dep{"", "", "", M.Hub{""}}), tip),
+    String.eq(seen(look, M.Dep{"", "", "", M.Hub{""}}), tip)),
+    mv.live(look, Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}), tip,
+      M.Dep{"", "", "", M.Hub{""}}), True{},
+    Equal.cong(Up.Fate, Bool, x => mv.live(look, x, tip, M.Dep{"", "", "", M.Hub{""}}),
+      Up.stay(M.Dep{"", "", "", M.Hub{""}}, blank.says(U.chosen(only, ""))),
+      Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}),
+      Equal.sym(Up.Fate, Up.dep.hold(U.chosen(only, ""), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}),
+        Up.stay(M.Dep{"", "", "", M.Hub{""}}, blank.says(U.chosen(only, ""))), blank_left(U.chosen(only, ""), rs, only,
+          hub))), lv)
+
 # LAW: a walk over no dependencies reaches the tip exactly when the blank pin
 # does
 law mv.live_nil:
+  for +look: Look
   for s: Bool
   for +rs: List<&2, Up.Reply>
   for +only: String
   for +hub: String
   for +n: String
   for +tip: String
-  for lv: {mv.live(Up.dep.one(U.aim(s, M.Hub{""}), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}), tip,
+  for lv: {mv.live(look, Up.dep.one(U.aim(s, M.Hub{""}), rs, only, hub, M.Dep{"", "", "", M.Hub{""}}), tip,
     M.Dep{"", "", "", M.Hub{""}}) == True{} : Bool}
-  {mv.walk_live(tip, Up.deps.walk(rs, only, hub, []), M.Dep{"", "", "", M.Hub{""}}, n) == True{} : Bool}
+  {mv.walk_live(look, tip, Up.deps.walk(rs, only, hub, []), M.Dep{"", "", "", M.Hub{""}}, n) == True{} : Bool}
 
-def mv.live_nil(s, _rs, _only, _hub, _n, _tip, lv):
+def mv.live_nil(look, s, rs, only, hub, _n, tip, lv):
   match s:
     case True{}:
-      lv
+      mv.live_blank(look, rs, only, hub, tip, lv)
     case False{}:
-      lv
+      mv.live_blank(look, rs, only, hub, tip, lv)
 
 # LAW: the named dependency's fate in front of the rest
 law mv.live_hit:
+  for +look: Look
   for f: Up.Fate
   for rest: Up.Deps
   for +n: String
@@ -1450,70 +1680,66 @@ law mv.live_hit:
   for +he: String
   for +src: M.Source
   for e: {String.eq(hn, n) == True{} : Bool}
-  for lv: {mv.live(f, tip, M.Dep{hn, hh, he, src}) == True{} : Bool}
+  for lv: {mv.live(look, f, tip, M.Dep{hn, hh, he, src}) == True{} : Bool}
   for fn: {M1.mv.fine(f, hn) == (hn, True{}) : String & Bool}
-  {mv.walk_live(tip, Up.deps.join(f, rest), M.Dep{hn, hh, he, src}, n) == True{} : Bool}
+  {mv.walk_live(look, tip, Up.deps.join(f, rest), M.Dep{hn, hh, he, src}, n) == True{} : Bool}
 
-def mv.live_hit(f, rest, n, tip, hn, _hh, _he, src, e, lv, fn):
+def mv.live_hit(look, f, rest, n, tip, hn, hh, he, src, e, lv, fn):
   match f rest:
     case Up.Became{M.Dep{+dn, +dh, +de, +dsrc}, _, _, _, +m, _, _} Up.Deps{+ds, _, _, +any, _, _, +asks, +bad}:
       Equal.trans(Bool,
         Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-          Bool.and(String.eq(M.source.rev(M.source.dep(
-            M.find.pick(String.eq(dn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-            Bool.or(Bool.or(m, any), String.eq(M.source.rev(src), tip))))),
+          Bool.and(String.eq(seen(look, M.find.pick(String.eq(dn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+            Bool.or(Bool.or(m, any), String.eq(seen(look, M.Dep{hn, hh, he, src}), tip))))),
         Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-          Bool.and(String.eq(M.source.rev(M.source.dep(
-            M.find.pick(String.eq(hn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-            Bool.or(Bool.or(m, any), String.eq(M.source.rev(src), tip))))),
+          Bool.and(String.eq(seen(look, M.find.pick(String.eq(hn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+            Bool.or(Bool.or(m, any), String.eq(seen(look, M.Dep{hn, hh, he, src}), tip))))),
         True{},
         Equal.cong(String, Bool,
           x => Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-            Bool.and(String.eq(M.source.rev(M.source.dep(
-              M.find.pick(String.eq(x, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-              Bool.or(Bool.or(m, any), String.eq(M.source.rev(src), tip))))),
+            Bool.and(String.eq(seen(look, M.find.pick(String.eq(x, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+              Bool.or(Bool.or(m, any), String.eq(seen(look, M.Dep{hn, hh, he, src}), tip))))),
           dn, hn, Equal.cong(String & Bool, String, p => M1.mv.fst(p), (dn, True{}), (hn, True{}), fn)),
         Equal.trans(Bool,
           Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-            Bool.and(String.eq(M.source.rev(M.source.dep(
-              M.find.pick(String.eq(hn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-              Bool.or(Bool.or(m, any), String.eq(M.source.rev(src), tip))))),
+            Bool.and(String.eq(seen(look, M.find.pick(String.eq(hn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+              Bool.or(Bool.or(m, any), String.eq(seen(look, M.Dep{hn, hh, he, src}), tip))))),
           Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-            Bool.and(String.eq(M.source.rev(dsrc), tip),
-              Bool.or(Bool.or(m, any), String.eq(M.source.rev(src), tip))))),
+            Bool.and(String.eq(seen(look, M.Dep{dn, dh, de, dsrc}), tip),
+              Bool.or(Bool.or(m, any), String.eq(seen(look, M.Dep{hn, hh, he, src}), tip))))),
           True{},
           Equal.cong(Bool, Bool,
             y => Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-              Bool.and(String.eq(M.source.rev(M.source.dep(
-                M.find.pick(y, M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-                Bool.or(Bool.or(m, any), String.eq(M.source.rev(src), tip))))),
+              Bool.and(String.eq(seen(look, M.find.pick(y, M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+                Bool.or(Bool.or(m, any), String.eq(seen(look, M.Dep{hn, hh, he, src}), tip))))),
             String.eq(hn, n), True{}, e),
           M1.mv.or_r(Bool.not(String.is_empty(bad)),
             Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-              Bool.and(String.eq(M.source.rev(dsrc), tip),
-                Bool.or(Bool.or(m, any), String.eq(M.source.rev(src), tip)))),
+              Bool.and(String.eq(seen(look, M.Dep{dn, dh, de, dsrc}), tip),
+                Bool.or(Bool.or(m, any), String.eq(seen(look, M.Dep{hn, hh, he, src}), tip)))),
             M1.mv.or_r(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-              Bool.and(String.eq(M.source.rev(dsrc), tip),
-                Bool.or(Bool.or(m, any), String.eq(M.source.rev(src), tip))),
-              mv.live_or(String.eq(M.source.rev(dsrc), tip), m, any,
-                String.eq(M.source.rev(src), tip), lv)))))
+              Bool.and(String.eq(seen(look, M.Dep{dn, dh, de, dsrc}), tip),
+                Bool.or(Bool.or(m, any), String.eq(seen(look, M.Dep{hn, hh, he, src}), tip))),
+              mv.live_or(String.eq(seen(look, M.Dep{dn, dh, de, dsrc}), tip), m, any,
+                String.eq(seen(look, M.Dep{hn, hh, he, src}), tip), lv)))))
     case Up.Waits{[]} Up.Deps{+ds, _ss, _es, +any, _sy, _tr, +asks, +bad}:
       Eq.bit.absurd(&2, {Bool.or(Bool.not(String.is_empty(bad)),
         Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-          Bool.and(String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip),
-            Bool.or(any, String.eq(M.source.rev(src), tip))))) == True{} : Bool},
+          Bool.and(String.eq(seen(look, M.find(ds, n)), tip),
+            Bool.or(any, String.eq(seen(look, M.Dep{hn, hh, he, src}), tip))))) == True{} : Bool},
         Equal.cong(String & Bool, Bool, p => M1.mv.snd(p), (hn, False{}), (hn, True{}), fn))
     case Up.Waits{_m <> _ms} Up.Deps{_ds, _ss, _es, _any, _sy, _tr, _asks, +bad}:
       M1.mv.or_r(Bool.not(String.is_empty(bad)), True{}, {==})
     case Up.Halts{+why} Up.Deps{+ds, _ss, _es, +any, _sy, _tr, +asks, _bad}:
       M1.mv.or_l(Bool.not(String.is_empty(Up.halt.why(why))),
         Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-          Bool.and(String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip),
-            Bool.or(any, String.eq(M.source.rev(src), tip)))),
+          Bool.and(String.eq(seen(look, M.find(ds, n)), tip),
+            Bool.or(any, String.eq(seen(look, M.Dep{hn, hh, he, src}), tip)))),
         M1.mv.halt_not(why))
 
 # LAW: another dependency's fate in front of the rest
 law mv.live_miss:
+  for +look: Look
   for f: Up.Fate
   for rest: Up.Deps
   for +n: String
@@ -1522,63 +1748,59 @@ law mv.live_miss:
   for +old: M.Dep
   for e: {String.eq(hn, n) == False{} : Bool}
   for fn: {M1.mv.fine(f, hn) == (hn, True{}) : String & Bool}
-  for ih: {mv.walk_live(tip, rest, old, n) == True{} : Bool}
-  {mv.walk_live(tip, Up.deps.join(f, rest), old, n) == True{} : Bool}
+  for ih: {mv.walk_live(look, tip, rest, old, n) == True{} : Bool}
+  {mv.walk_live(look, tip, Up.deps.join(f, rest), old, n) == True{} : Bool}
 
-def mv.live_miss(f, rest, n, tip, hn, old, e, fn, ih):
+def mv.live_miss(look, f, rest, n, tip, hn, old, e, fn, ih):
   match f rest:
     case Up.Became{M.Dep{+dn, +dh, +de, +dsrc}, _, _, _, +m, _, _} Up.Deps{+ds, _, _, +any, _, _, +asks, +bad}:
       Equal.trans(Bool,
         Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-          Bool.and(String.eq(M.source.rev(M.source.dep(
-            M.find.pick(String.eq(dn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-            Bool.or(Bool.or(m, any), String.eq(M.source.rev(M.source.dep(old)), tip))))),
+          Bool.and(String.eq(seen(look, M.find.pick(String.eq(dn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+            Bool.or(Bool.or(m, any), String.eq(seen(look, old), tip))))),
         Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-          Bool.and(String.eq(M.source.rev(M.source.dep(
-            M.find.pick(String.eq(hn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-            Bool.or(Bool.or(m, any), String.eq(M.source.rev(M.source.dep(old)), tip))))),
+          Bool.and(String.eq(seen(look, M.find.pick(String.eq(hn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+            Bool.or(Bool.or(m, any), String.eq(seen(look, old), tip))))),
         True{},
         Equal.cong(String, Bool,
           x => Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-            Bool.and(String.eq(M.source.rev(M.source.dep(
-              M.find.pick(String.eq(x, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-              Bool.or(Bool.or(m, any), String.eq(M.source.rev(M.source.dep(old)), tip))))),
+            Bool.and(String.eq(seen(look, M.find.pick(String.eq(x, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+              Bool.or(Bool.or(m, any), String.eq(seen(look, old), tip))))),
           dn, hn, Equal.cong(String & Bool, String, p => M1.mv.fst(p), (dn, True{}), (hn, True{}), fn)),
         Equal.trans(Bool,
           Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-            Bool.and(String.eq(M.source.rev(M.source.dep(
-              M.find.pick(String.eq(hn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-              Bool.or(Bool.or(m, any), String.eq(M.source.rev(M.source.dep(old)), tip))))),
+            Bool.and(String.eq(seen(look, M.find.pick(String.eq(hn, n), M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+              Bool.or(Bool.or(m, any), String.eq(seen(look, old), tip))))),
           Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-            Bool.and(String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip),
-              Bool.or(Bool.or(m, any), String.eq(M.source.rev(M.source.dep(old)), tip))))),
+            Bool.and(String.eq(seen(look, M.find(ds, n)), tip),
+              Bool.or(Bool.or(m, any), String.eq(seen(look, old), tip))))),
           True{},
           Equal.cong(Bool, Bool,
             y => Bool.or(Bool.not(String.is_empty(bad)), Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-              Bool.and(String.eq(M.source.rev(M.source.dep(
-                M.find.pick(y, M.Dep{dn, dh, de, dsrc}, M.find(ds, n)))), tip),
-                Bool.or(Bool.or(m, any), String.eq(M.source.rev(M.source.dep(old)), tip))))),
+              Bool.and(String.eq(seen(look, M.find.pick(y, M.Dep{dn, dh, de, dsrc}, M.find(ds, n))), tip),
+                Bool.or(Bool.or(m, any), String.eq(seen(look, old), tip))))),
             String.eq(hn, n), False{}, e),
           mv.live_keep(Bool.not(String.is_empty(bad)), Bool.not(List.is_empty(&2, Up.Ask, asks)),
-            String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip), m, any,
-            String.eq(M.source.rev(M.source.dep(old)), tip), ih)))
+            String.eq(seen(look, M.find(ds, n)), tip), m, any,
+            String.eq(seen(look, old), tip), ih)))
     case Up.Waits{[]} Up.Deps{+ds, _ss, _es, +any, _sy, _tr, +asks, +bad}:
       Eq.bit.absurd(&2, {Bool.or(Bool.not(String.is_empty(bad)),
         Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-          Bool.and(String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip),
-            Bool.or(any, String.eq(M.source.rev(M.source.dep(old)), tip))))) == True{} : Bool},
+          Bool.and(String.eq(seen(look, M.find(ds, n)), tip),
+            Bool.or(any, String.eq(seen(look, old), tip))))) == True{} : Bool},
         Equal.cong(String & Bool, Bool, p => M1.mv.snd(p), (hn, False{}), (hn, True{}), fn))
     case Up.Waits{_m <> _ms} Up.Deps{_ds, _ss, _es, _any, _sy, _tr, _asks, +bad}:
       M1.mv.or_r(Bool.not(String.is_empty(bad)), True{}, {==})
     case Up.Halts{+why} Up.Deps{+ds, _ss, _es, +any, _sy, _tr, +asks, _bad}:
       M1.mv.or_l(Bool.not(String.is_empty(Up.halt.why(why))),
         Bool.or(Bool.not(List.is_empty(&2, Up.Ask, asks)),
-          Bool.and(String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip),
-            Bool.or(any, String.eq(M.source.rev(M.source.dep(old)), tip)))),
+          Bool.and(String.eq(seen(look, M.find(ds, n)), tip),
+            Bool.or(any, String.eq(seen(look, old), tip)))),
         M1.mv.halt_not(why))
 
 # LAW: one step of the walk
 law mv.live_step:
+  for +look: Look
   for b: Bool
   for +rs: List<&2, Up.Reply>
   for +only: String
@@ -1591,55 +1813,57 @@ law mv.live_step:
   for +src: M.Source
   for +tl: List<&2, M.Dep>
   for e: {String.eq(hn, n) == b : Bool}
-  for lv: {mv.live(Up.dep.one(U.aim(U.chosen(only,
+  for lv: {mv.live(look, Up.dep.one(U.aim(U.chosen(only,
     M.dep.name(M.find.pick(b, M.Dep{hn, hh, he, src}, M.find(tl, n)))),
     M.source.dep(M.find.pick(b, M.Dep{hn, hh, he, src}, M.find(tl, n)))), rs, only, hub,
     M.find.pick(b, M.Dep{hn, hh, he, src}, M.find(tl, n))), tip,
     M.find.pick(b, M.Dep{hn, hh, he, src}, M.find(tl, n))) == True{} : Bool}
-  for ih: {mv.live(Up.dep.one(U.aim(U.chosen(only, M.dep.name(M.find(tl, n))),
+  for ih: {mv.live(look, Up.dep.one(U.aim(U.chosen(only, M.dep.name(M.find(tl, n))),
     M.source.dep(M.find(tl, n))), rs, only, hub, M.find(tl, n)), tip, M.find(tl, n))
     == True{} : Bool}
-    -> {mv.walk_live(tip, Up.deps.walk(rs, only, hub, tl), M.find(tl, n), n) == True{} : Bool}
-  {mv.walk_live(tip, Up.deps.join(Up.dep.one(U.aim(U.chosen(only, hn), src), rs, only, hub,
+    -> {mv.walk_live(look, tip, Up.deps.walk(rs, only, hub, tl), M.find(tl, n), n) == True{} : Bool}
+  {mv.walk_live(look, tip, Up.deps.join(Up.dep.one(U.aim(U.chosen(only, hn), src), rs, only, hub,
     M.Dep{hn, hh, he, src}), Up.deps.walk(rs, only, hub, tl)),
     M.find.pick(b, M.Dep{hn, hh, he, src}, M.find(tl, n)), n) == True{} : Bool}
 
-def mv.live_step(b, rs, only, hub, n, tip, hn, hh, he, src, tl, e, lv, ih):
+def mv.live_step(look, b, rs, only, hub, n, tip, hn, hh, he, src, tl, e, lv, ih):
   match b:
     case True{}:
-      mv.live_hit(Up.dep.one(U.aim(U.chosen(only, hn), src), rs, only, hub, M.Dep{hn, hh, he, src}),
+      mv.live_hit(look, Up.dep.one(U.aim(U.chosen(only, hn), src), rs, only, hub, M.Dep{hn, hh, he, src}),
         Up.deps.walk(rs, only, hub, tl), n, tip, hn, hh, he, src, e, lv,
         M1.mv.fine_one(U.aim(U.chosen(only, hn), src), rs, only, hub, M.Dep{hn, hh, he, src}))
     case False{}:
-      mv.live_miss(Up.dep.one(U.aim(U.chosen(only, hn), src), rs, only, hub, M.Dep{hn, hh, he, src}),
+      mv.live_miss(look, Up.dep.one(U.aim(U.chosen(only, hn), src), rs, only, hub, M.Dep{hn, hh, he, src}),
         Up.deps.walk(rs, only, hub, tl), n, tip, hn, M.find(tl, n), e,
         M1.mv.fine_one(U.aim(U.chosen(only, hn), src), rs, only, hub, M.Dep{hn, hh, he, src}), ih(lv))
 
 # LAW: the walk reaches the tip when the named dependency's fate does
 law mv.walk_reaches:
+  for +look: Look
   for +rs: List<&2, Up.Reply>
   for +only: String
   for +hub: String
   for +n: String
   for +tip: String
   for +ds: List<&2, M.Dep>
-  for lv: {mv.live(Up.dep.one(U.aim(U.chosen(only, M.dep.name(M.find(ds, n))),
+  for lv: {mv.live(look, Up.dep.one(U.aim(U.chosen(only, M.dep.name(M.find(ds, n))),
     M.source.dep(M.find(ds, n))), rs, only, hub, M.find(ds, n)), tip, M.find(ds, n))
     == True{} : Bool}
-  {mv.walk_live(tip, Up.deps.walk(rs, only, hub, ds), M.find(ds, n), n) == True{} : Bool}
+  {mv.walk_live(look, tip, Up.deps.walk(rs, only, hub, ds), M.find(ds, n), n) == True{} : Bool}
 
-def mv.walk_reaches(rs, only, hub, n, tip, ds, lv):
+def mv.walk_reaches(look, rs, only, hub, n, tip, ds, lv):
   match ds:
     case []:
-      mv.live_nil(U.chosen(only, ""), rs, only, hub, n, tip, lv)
+      mv.live_nil(look, U.chosen(only, ""), rs, only, hub, n, tip, lv)
     case +h <> +tl:
       match h:
         case M.Dep{+hn, +hh, +he, +src}:
-          mv.live_step(String.eq(hn, n), rs, only, hub, n, tip, hn, hh, he, src, tl, {==}, lv,
-            p => mv.walk_reaches(rs, only, hub, n, tip, tl, p))
+          mv.live_step(look, String.eq(hn, n), rs, only, hub, n, tip, hn, hh, he, src, tl, {==}, lv,
+            p => mv.walk_reaches(look, rs, only, hub, n, tip, tl, p))
 
 # LAW: the model, once it is known whether any pin moved
 law mv.reach_moved:
+  for +look: Look
   for dm: Bool
   for tm: Bool
   for +tip: String
@@ -1654,26 +1878,27 @@ law mv.reach_moved:
   for +ts: List<&2, M.Cli>
   for +dds: List<&2, M.Dep>
   for +tts: List<&2, M.Cli>
-  for wk: {Bool.and(String.eq(M.source.rev(M.source.dep(M.find(dds, n))), tip),
-    Bool.or(dm, String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip))) == True{} : Bool}
-  {String.eq(M.source.rev(M.source.dep(M.dep(Up.model.next(Bool.or(dm, tm),
+  for wk: {Bool.and(String.eq(seen(look, M.find(dds, n)), tip),
+    Bool.or(dm, String.eq(seen(look, M.find(ds, n)), tip))) == True{} : Bool}
+  {String.eq(seen(look, M.dep(Up.model.next(Bool.or(dm, tm),
     M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds,
-      ts}), n))),
+      ts}), n)),
     tip) == True{} : Bool}
 
-def mv.reach_moved(dm, tm, tip, n, _name, _entry, _bin, _hub, _hubpa, _hubpv, ds, _ts, dds, _tts, wk):
+def mv.reach_moved(look, dm, tm, tip, n, _name, _entry, _bin, _hub, _hubpa, _hubpv, ds, _ts, dds, _tts, wk):
   match dm tm:
     case True{} _:
-      Eq.and.left(String.eq(M.source.rev(M.source.dep(M.find(dds, n))), tip), True{}, wk)
+      Eq.and.left(String.eq(seen(look, M.find(dds, n)), tip), True{}, wk)
     case False{} True{}:
-      Eq.and.left(String.eq(M.source.rev(M.source.dep(M.find(dds, n))), tip),
-        String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip), wk)
+      Eq.and.left(String.eq(seen(look, M.find(dds, n)), tip),
+        String.eq(seen(look, M.find(ds, n)), tip), wk)
     case False{} False{}:
-      Eq.and.right(String.eq(M.source.rev(M.source.dep(M.find(dds, n))), tip),
-        String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip), wk)
+      Eq.and.right(String.eq(seen(look, M.find(dds, n)), tip),
+        String.eq(seen(look, M.find(ds, n)), tip), wk)
 
 # LAW: the model, once the sources are known
 law mv.reach_srcs:
+  for +look: Look
   for srcs: Up.Srcs
   for +tip: String
   for +n: String
@@ -1695,15 +1920,16 @@ law mv.reach_srcs:
   for +tm: Bool
   for +tsy: List<&2, String>
   for +ig: String
-  for wk: {Bool.and(String.eq(M.source.rev(M.source.dep(M.find(dds, n))), tip),
-    Bool.or(dm, String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip))) == True{} : Bool}
+  for wk: {Bool.and(String.eq(seen(look, M.find(dds, n)), tip),
+    Bool.or(dm, String.eq(seen(look, M.find(ds, n)), tip))) == True{} : Bool}
   for se: {String.is_empty(Up.next.stop(Up.got.srcs(srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
     Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig))) == True{} : Bool}
-  {String.eq(M.source.rev(M.source.dep(mv.dep(Up.got.srcs(srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
-    Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig), n))), tip)
+  {String.eq(seen(look, mv.dep(Up.got.srcs(srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
+    Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}, ig), n)), tip)
     == True{} : Bool}
 
 def mv.reach_srcs(
+  look,
   srcs,
   tip,
   n,
@@ -1730,16 +1956,17 @@ def mv.reach_srcs(
 ):
   match srcs:
     case Up.Srcs{_fs}:
-      mv.reach_moved(dm, tm, tip, n, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, tts, wk)
+      mv.reach_moved(look, dm, tm, tip, n, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, tts, wk)
     case Up.SrcsWait{_ask}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip) == True{} : Bool},
+      Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool},
         se)
     case Up.SrcsNo{+why}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip) == True{} : Bool},
+      Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool},
         M1.mv.halt_clash(why, se))
 
 # LAW: the model, once `.gitignore` is known
 law mv.reach_ignore:
+  for +look: Look
   for said: Up.Said
   for +srcs: Up.Srcs
   for +tip: String
@@ -1761,17 +1988,18 @@ law mv.reach_ignore:
   for +tts: List<&2, M.Cli>
   for +tm: Bool
   for +tsy: List<&2, String>
-  for wk: {Bool.and(String.eq(M.source.rev(M.source.dep(M.find(dds, n))), tip),
-    Bool.or(dm, String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip))) == True{} : Bool}
+  for wk: {Bool.and(String.eq(seen(look, M.find(dds, n)), tip),
+    Bool.or(dm, String.eq(seen(look, M.find(ds, n)), tip))) == True{} : Bool}
   for se: {String.is_empty(Up.next.stop(Up.got.ignore(said, srcs,
     M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
     Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}))) == True{} : Bool}
-  {String.eq(M.source.rev(M.source.dep(mv.dep(Up.got.ignore(said, srcs,
+  {String.eq(seen(look, mv.dep(Up.got.ignore(said, srcs,
     M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
-    Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}), n))), tip)
+    Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{tts, tm, tsy, [], ""}), n)), tip)
     == True{} : Bool}
 
 def mv.reach_ignore(
+  look,
   said,
   srcs,
   tip,
@@ -1798,17 +2026,18 @@ def mv.reach_ignore(
 ):
   match said:
     case Up.Said{+ig}:
-      mv.reach_srcs(srcs, tip, n, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, ss, es, dm, dsy, dtr, tts, tm,
+      mv.reach_srcs(look, srcs, tip, n, name, entry, bin, hub, hubpa, hubpv, ds, ts, dds, ss, es, dm, dsy, dtr, tts, tm,
         tsy, ig, wk, se)
     case Up.Unsaid{+why}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip) == True{} : Bool},
+      Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool},
         M1.mv.halt_clash(why, se))
     case Up.Unasked{_ask}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip) == True{} : Bool},
+      Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool},
         se)
 
 # LAW: the model, once the pins are answered or refused
 law mv.reach_pins:
+  for +look: Look
   for dd: Up.Deps
   for tt: Up.Tools
   for +rs: List<&2, Up.Reply>
@@ -1822,29 +2051,30 @@ law mv.reach_pins:
   for +hubpv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for wk: {mv.walk_live(tip, dd, M.find(ds, n), n) == True{} : Bool}
+  for wk: {mv.walk_live(look, tip, dd, M.find(ds, n), n) == True{} : Bool}
   for se: {String.is_empty(Up.next.stop(Up.pins(dd, tt, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts})))
     == True{} : Bool}
-  {String.eq(M.source.rev(M.source.dep(mv.dep(Up.pins(dd, tt, rs,
-    M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), n))), tip) == True{} : Bool}
+  {String.eq(seen(look, mv.dep(Up.pins(dd, tt, rs,
+    M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), n)), tip) == True{} : Bool}
 
-def mv.reach_pins(dd, tt, rs, tip, n, name, entry, bin, hub, hubpa, hubpv, ds, ts, wk, se):
+def mv.reach_pins(look, dd, tt, rs, tip, n, name, entry, bin, hub, hubpa, hubpv, ds, ts, wk, se):
   match dd tt:
     case Up.Deps{_dds, _ss, _es, _dm, _dsy, _dtr, _dasks, SCon{_c, _cs}} Up.Tools{_tts, _tm, _tsy, _tasks, _tbad}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip) == True{} : Bool}, se)
+      Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool}, se)
     case Up.Deps{_dds, _ss, _es, _dm, _dsy, _dtr, _dasks, SNil{}} Up.Tools{_tts, _tm, _tsy, _tasks, SCon{_c, _cs}}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip) == True{} : Bool}, se)
+      Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool}, se)
     case Up.Deps{_dds, _ss, _es, _dm, _dsy, _dtr, _a <> _as, SNil{}} Up.Tools{_tts, _tm, _tsy, _tasks, SNil{}}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip) == True{} : Bool}, se)
+      Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool}, se)
     case Up.Deps{_dds, _ss, _es, _dm, _dsy, _dtr, [], SNil{}} Up.Tools{_tts, _tm, _tsy, _a <> _as, SNil{}}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip) == True{} : Bool}, se)
+      Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool}, se)
     case Up.Deps{+dds, +ss, +es, +dm, +dsy, +dtr, [], SNil{}} Up.Tools{+tts, +tm, +tsy, [], SNil{}}:
-      mv.reach_ignore(Up.text.said(rs, Up.Ignore{}),
+      mv.reach_ignore(look, Up.text.said(rs, Up.Ignore{}),
         Up.ask.srcs(List.is_empty(&2, U.Swap, es), rs), tip, n, name, entry,
         bin, hub, hubpa, hubpv, ds, ts, dds, ss, es, dm, dsy, dtr, tts, tm, tsy, wk, se)
 
 # LAW: the model, once `--package` is known to name something
 law mv.reach_known:
+  for +look: Look
   for k: Bool
   for +rs: List<&2, Up.Reply>
   for +only: String
@@ -1858,43 +2088,44 @@ law mv.reach_known:
   for +hubpv: String
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
-  for wk: {mv.walk_live(tip, Up.deps.walk(rs, only, M.hub.or(hub), ds), M.find(ds, n), n)
+  for wk: {mv.walk_live(look, tip, Up.deps.walk(rs, only, M.hub.or(hub), ds), M.find(ds, n), n)
     == True{} : Bool}
   for se: {String.is_empty(Up.next.stop(Up.known(k, only, rs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts})))
     == True{} : Bool}
-  {String.eq(M.source.rev(M.source.dep(mv.dep(Up.known(k, only, rs,
-    M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), n))), tip) == True{} : Bool}
+  {String.eq(seen(look, mv.dep(Up.known(k, only, rs,
+    M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}), n)), tip) == True{} : Bool}
 
-def mv.reach_known(k, rs, only, tip, n, name, entry, bin, hub, hubpa, hubpv, ds, ts, wk, se):
+def mv.reach_known(look, k, rs, only, tip, n, name, entry, bin, hub, hubpa, hubpv, ds, ts, wk, se):
   match k:
     case False{}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(M.find(ds, n))), tip) == True{} : Bool}, se)
+      Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool}, se)
     case True{}:
-      mv.reach_pins(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), rs, tip,
+      mv.reach_pins(look, Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), rs, tip,
         n, name, entry, bin, hub, hubpa, hubpv, ds, ts, wk, se)
 
 # LAW: in any ledger an upgrade reads, a pin whose fate reaches the tip is at
 # it in the model, when the upgrade does not stop
 law mv.reach_top:
+  for +look: Look
   for r: M.Read
   for +only: String
   for +rs: List<&2, Up.Reply>
   for +n: String
   for +tip: String
-  for g: {M.source.is_git(M.source.dep(M.dep(r, n))) == True{} : Bool}
-  for lv: {mv.live(Up.dep.one(U.aim(U.chosen(only, M.dep.name(M.dep(r, n))),
+  for g: {D1.ledger.good(r) == True{} : Bool}
+  for lv: {mv.live(look, Up.dep.one(U.aim(U.chosen(only, M.dep.name(M.dep(r, n))),
     M.source.dep(M.dep(r, n))), rs, only, M.hub_of(r), M.dep(r, n)), tip, M.dep(r, n))
     == True{} : Bool}
   for se: {String.is_empty(Up.next.stop(Up.next(only, r, rs))) == True{} : Bool}
-  {String.eq(M.source.rev(M.source.dep(mv.dep(Up.next(only, r, rs), n))), tip) == True{} : Bool}
+  {String.eq(seen(look, mv.dep(Up.next(only, r, rs), n)), tip) == True{} : Bool}
 
-def mv.reach_top(r, only, rs, n, tip, g, lv, se):
+def mv.reach_top(look, r, only, rs, n, tip, g, lv, se):
   match r:
     case M.Bad{+why}:
-      Eq.bit.absurd(&2, {String.eq(M.source.rev(M.source.dep(mv.dep(Up.next(only, M.Bad{why}, rs), n))),
+      Eq.bit.absurd(&2, {String.eq(seen(look, mv.dep(Up.next(only, M.Bad{why}, rs), n)),
         tip) == True{} : Bool}, g)
     case M.Good{m}:
       match m:
         case M.Manifest{+name, +entry, +bin, +hub, +hubpa, +hubpv, +ds, +ts}:
-          mv.reach_known(Bool.or(U.known(only, ds), M.tool.known(only, ts)), rs, only, tip, n, name,
-            entry, bin, hub, hubpa, hubpv, ds, ts, mv.walk_reaches(rs, only, M.hub.or(hub), n, tip, ds, lv), se)
+          mv.reach_known(look, Bool.or(U.known(only, ds), M.tool.known(only, ts)), rs, only, tip, n, name,
+            entry, bin, hub, hubpa, hubpv, ds, ts, mv.walk_reaches(look, rs, only, M.hub.or(hub), n, tip, ds, lv), se)

@@ -12,7 +12,7 @@ import ../laws/defs/LockInputs.bend as D1
 import ./lemmas/LockPlannerFacts.bend as M1
 import ./lemmas/UpgradeKeepsNames.bend as M2
 
-# The upgrade's decisions: what it keeps (laws/UpgradeHoldsHub.bend,
+# The upgrade's decisions: what it keeps (laws/UpgradeMovesHub.bend,
 # laws/UpgradeOnlyNamedPackage.bend) and what it asks
 # (laws/UpgradeOnlyNamedPackage.bend). The upgrade walks the ledger's
 # dependencies and tools one at a time, each by what `U.aim` makes of it, so
@@ -94,18 +94,18 @@ def chosen_named(n, x, ne):
   %nes : {U.chosen.go(_, n, x) == String.eq(x, n) : Bool}
   eq_sym(n, x)
 
-# LAW: an entry that is not chosen is held
+# LAW: a dependency that is not chosen is held
 law unchosen_holds:
   for +n: String
   for +m: String
-  for s: M.Source
+  for +s: M.Source
   for ne: {String.is_empty(n) == False{} : Bool}
   for d: {String.eq(n, m) == False{} : Bool}
-  {U.aim(U.chosen(n, m), s) == U.Hold{} : U.Aim}
+  {M2.held(n, s, m) == True{} : Bool}
 
 def unchosen_holds(n, m, s, ne, d):
-  us = Equal.sym(Bool, U.chosen(n, m), False{}, unchosen(n, m, ne, d))
-  %us : {U.aim(_, s) == U.Hold{} : U.Aim}
+  %Equal.sym(Bool, U.chosen(n, m), False{}, unchosen(n, m, ne, d))
+    : {M2.held.at(_, s, String.is_empty(n), m) == True{} : Bool}
   {==}
 
 # laws/UpgradeOnlyNamedPackage.bend, the dependencies. One of another name
@@ -377,7 +377,7 @@ law ddrop:
   for +hub: String
   for +h: M.Dep
   for r: Up.Deps
-  {dkey(Up.deps.join(Up.dep.one(U.Hold{}, rs, only, hub, h), r)) == dkey(r) : Up.Deps}
+  {dkey(Up.deps.join(Up.dep.hold(False{}, rs, only, hub, h), r)) == dkey(r) : Up.Deps}
 
 def ddrop(_rs, _only, _hub, _h, r):
   match r:
@@ -391,7 +391,7 @@ law dalone_walk.hit:
   for +hub: String
   for +h: M.Dep
   for +t: List<&2, M.Dep>
-  for e: {b == U.chosen(n, M.dep.name(h)) : Bool}
+  for +e: {b == U.chosen(n, M.dep.name(h)) : Bool}
   for ih: {dkey(Up.deps.walk(rs, n, hub, t)) == dkey(Up.deps.walk(rs, n, hub, D1.deps.named(t, n)))
     : Up.Deps}
   {dkey(Up.deps.walk(rs, n, hub, h <> t))
@@ -406,8 +406,10 @@ def dalone_walk.hit(b, rs, n, hub, h, t, e, ih):
       %e : {dkey(Up.deps.join(Up.dep.one(U.aim(_, M.source.dep(h)), rs, n, hub, h),
         Up.deps.walk(rs, n, hub, t)))
         == dkey(Up.deps.walk(rs, n, hub, D1.deps.named(t, n))) : Up.Deps}
+      %e : {dkey(Up.deps.join(Up.dep.hold(_, rs, n, hub, h), Up.deps.walk(rs, n, hub, t)))
+        == dkey(Up.deps.walk(rs, n, hub, D1.deps.named(t, n))) : Up.Deps}
       Equal.trans(Up.Deps,
-        dkey(Up.deps.join(Up.dep.one(U.Hold{}, rs, n, hub, h), Up.deps.walk(rs, n, hub, t))),
+        dkey(Up.deps.join(Up.dep.hold(False{}, rs, n, hub, h), Up.deps.walk(rs, n, hub, t))),
         dkey(Up.deps.walk(rs, n, hub, t)),
         dkey(Up.deps.walk(rs, n, hub, D1.deps.named(t, n))),
         ddrop(rs, n, hub, h, Up.deps.walk(rs, n, hub, t)),

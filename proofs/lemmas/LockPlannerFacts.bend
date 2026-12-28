@@ -13,6 +13,9 @@ import ../../src/ledger/upgrade.bend as U
 import ../../src/pub/world.bend as PW
 import ../../src/pub/plan.bend as PP
 import ../../src/git/git.bend as Git
+import ../../src/ez/named.bend as Named
+import ../../src/hub/hub.bend as Web
+import ../../src/hub/newest.bend as New
 import ../../src/lock/lock.bend as L
 import ../../src/lock/world.bend as W
 import ../../src/lock/up.bend as Up
@@ -1678,6 +1681,59 @@ def mv.fine_tip(t, rs, hub, hn, hh, he, src):
     case Up.TipNo{_why}:
       {==}
 
+# LAW: a hub dependency, whatever the hub says is the newest version
+law mv.fine_newer:
+  for got: Up.Newer
+  for +h: M.Dep
+  for +was: String
+  {mv.fine(Up.dep.newer(got, h, was), M.dep.name(h)) == (M.dep.name(h), True{}) : String & Bool}
+
+def mv.fine_newer(got, h, _was):
+  match got:
+    case Up.Newest{}:
+      {==}
+    case Up.Newer{_nv, _hash, _entry}:
+      match h:
+        case M.Dep{_hn, _hh, _he, _src}:
+          {==}
+    case Up.NewAsk{_ask}:
+      {==}
+    case Up.NewNo{_why}:
+      {==}
+
+# LAW: one with no ref to follow, once it is known to be asked about
+law mv.fine_asked:
+  for none: Bool
+  for +nv: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +h: M.Dep
+  {mv.fine(Up.dep.asked(none, nv, rs, hub, h), M.dep.name(h)) == (M.dep.name(h), True{}) : String & Bool}
+
+def mv.fine_asked(none, nv, rs, hub, h):
+  match none:
+    case True{}:
+      {==}
+    case False{}:
+      mv.fine_newer(Up.newer(rs, hub, nv), h, nv)
+
+# LAW: and one with no ref to follow, asked about or not
+law mv.fine_hold:
+  for sel: Bool
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +h: M.Dep
+  {mv.fine(Up.dep.hold(sel, rs, only, hub, h), M.dep.name(h)) == (M.dep.name(h), True{}) : String & Bool}
+
+def mv.fine_hold(sel, rs, only, hub, h):
+  match sel:
+    case True{}:
+      +nv = Up.follows(M.source.dep(h), String.is_empty(only), M.dep.name(h))
+      mv.fine_asked(String.is_empty(nv), nv, rs, hub, h)
+    case False{}:
+      {==}
+
 # LAW: every dependency's fate, whatever it was asked
 law mv.fine_one:
   for am: U.Aim
@@ -1688,10 +1744,10 @@ law mv.fine_one:
   {mv.fine(Up.dep.one(am, rs, only, hub, h), M.dep.name(h))
     == (M.dep.name(h), True{}) : String & Bool}
 
-def mv.fine_one(am, rs, _only, hub, h):
+def mv.fine_one(am, rs, only, hub, h):
   match am h:
-    case U.Hold{} M.Dep{_hn, _hh, _he, _src}:
-      {==}
+    case U.Hold{} M.Dep{+hn, +hh, +he, +src}:
+      mv.fine_hold(U.chosen(only, hn), rs, only, hub, M.Dep{hn, hh, he, src})
     case U.Follow{+ref} M.Dep{+hn, +hh, +he, +src}:
       mv.fine_tip(Up.follow(rs, M.source.url(src), ref), rs, hub, hn, hh, he, src)
     case U.Forward{} M.Dep{+hn, +hh, +he, +src}:
@@ -2514,7 +2570,7 @@ law a.git:
   for +rt0: String
   for +nr0: String
   for +vd: Bool
-  for ec: {U.chosen(only, hn) == True{} : Bool}
+  for +ec: {U.chosen(only, hn) == True{} : Bool}
   for ea: {U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}) == am : U.Aim}
   {again(Up.dep.one(am, rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only, hub)
     == M1.still(Up.dep.one(am, rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}),
@@ -2524,7 +2580,12 @@ law a.git:
 def a.git(am, g, rs, only, hub, hn, hh, he, url, r0, tg, rt0, nr0, vd, ec, ea):
   match am:
     case U.Hold{}:
-      nec = Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+      +nec = Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+      %nec : {again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only,
+        hub)
+        == M1.still(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}),
+          fsays(again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only,
+            hub))) : Up.Fate}
       %nec : {Up.dep.one(U.aim(_, M.Git{url, r0, tg, rt0, nr0, vd}), re(g, rs), only, hub, M.Dep{hn, hh, he,
         M.Git{url, r0, tg, rt0, nr0, vd}})
         == M1.kept(M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}, fsays(Up.dep.one(U.aim(_, M.Git{url, r0, tg,
@@ -2534,6 +2595,9 @@ def a.git(am, g, rs, only, hub, hn, hh, he, url, r0, tg, rt0, nr0, vd, ec, ea):
       nea = Equal.sym(U.Aim, U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}), U.Hold{}, ea)
       %nea : {Up.dep.one(_, re(g, rs), only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}})
         == M1.kept(M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}, fsays(Up.dep.one(_, re(g, rs), only, hub,
+          M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}))) : Up.Fate}
+      %nec : {Up.dep.hold(_, re(g, rs), only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}})
+        == M1.kept(M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}, fsays(Up.dep.hold(_, re(g, rs), only, hub,
           M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}))) : Up.Fate}
       {==}
     case U.Follow{+ref}:
@@ -2558,7 +2622,7 @@ law a.gsel:
   for +rt0: String
   for +nr0: String
   for +vd: Bool
-  for ec: {U.chosen(only, hn) == sel : Bool}
+  for +ec: {U.chosen(only, hn) == sel : Bool}
   {again(Up.dep.one(U.aim(sel, M.Git{url, r0, tg, rt0, nr0, vd}), rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg,
     rt0, nr0, vd}}), g, rs, only, hub)
     == M1.still(Up.dep.one(U.aim(sel, M.Git{url, r0, tg, rt0, nr0, vd}), rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0,
@@ -2572,16 +2636,502 @@ def a.gsel(sel, g, rs, only, hub, hn, hh, he, url, r0, tg, rt0, nr0, vd, ec):
       a.git(U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}), g, rs, only, hub, hn, hh, he, url, r0, tg, rt0, nr0, vd,
         ec, {==})
     case False{}:
-      nec = Equal.sym(Bool, U.chosen(only, hn), False{}, ec)
+      +nec = Equal.sym(Bool, U.chosen(only, hn), False{}, ec)
+      %nec : {again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only,
+        hub)
+        == M1.still(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}),
+          fsays(again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only,
+            hub))) : Up.Fate}
       %nec : {Up.dep.one(U.aim(_, M.Git{url, r0, tg, rt0, nr0, vd}), re(g, rs), only, hub, M.Dep{hn, hh, he,
         M.Git{url, r0, tg, rt0, nr0, vd}})
         == M1.kept(M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}, fsays(Up.dep.one(U.aim(_, M.Git{url, r0, tg,
             rt0,
           nr0, vd}), re(g, rs), only, hub,
           M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}))) : Up.Fate}
+      %nec : {Up.dep.hold(_, re(g, rs), only, hub, M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}})
+        == M1.kept(M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}, fsays(Up.dep.hold(_, re(g, rs), only, hub,
+          M.Dep{hn, hh, he, M.Git{url, r0, tg, rt0, nr0, vd}}))) : Up.Fate}
       {==}
 
-# LAW: a hub pin is held, chosen or not, and held again by the next run
+# ---------------------------------------------------------------------------
+# a hub dependency, upgraded again. The version it moved to is the one the hub
+# names newest, of the same package, so the next upgrade asks the same
+# question, and is told that it has the newest.
+
+# LAW: what the hub says of a name, past `.gitignore`
+law re.named:
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +part: String
+  {Up.text.said(re(g, rs), Up.HubName{hub, part}) == Up.text.said(rs, Up.HubName{hub, part}) : Up.Said}
+
+def re.named(g, rs, hub, part):
+  Equal.cong(Up.Heard, Up.Said, h => Up.text.said.heard(h, Up.HubName{hub, part}),
+    Up.heard(re(g, rs), Up.HubName{hub, part}), Up.heard(rs, Up.HubName{hub, part}),
+    re.heard(Up.HubName{hub, part}, g, rs, {==}))
+
+# LAW: the version the hub names newest has no newer one
+law nw.known:
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +nv: String
+  for +hash: String
+  for +text: String
+  for tl: {Up.text.said(rs, Up.HubName{hub, Named.hub.part(nv)}) == Up.Said{text} : Up.Said}
+  for lt: {New.latest(text) == New.Latest{nv, hash} : New.Latest}
+  {Up.newer(re(g, rs), hub, nv) == Up.Newest{} : Up.Newer}
+
+def nw.known(g, rs, hub, nv, hash, text, tl, lt):
+  %Equal.sym(Up.Said, Up.text.said(re(g, rs), Up.HubName{hub, Named.hub.part(nv)}), Up.Said{text},
+    Equal.trans(Up.Said, Up.text.said(re(g, rs), Up.HubName{hub, Named.hub.part(nv)}),
+      Up.text.said(rs, Up.HubName{hub, Named.hub.part(nv)}), Up.Said{text}, re.named(g, rs, hub,
+        Named.hub.part(nv)), tl))
+    : {Up.newer.said(_, re(g, rs), hub, nv) == Up.Newest{} : Up.Newer}
+  %Equal.sym(New.Latest, New.latest(text), New.Latest{nv, hash}, lt)
+    : {Up.newer.latest(_, re(g, rs), hub, nv) == Up.Newest{} : Up.Newer}
+  %Equal.sym(Bool, String.eq(nv, nv), True{}, Eq.string_eq_self(nv))
+    : {Up.newer.other(_, re(g, rs), hub, Named.hub.part(nv), nv, hash) == Up.Newest{} : Up.Newer}
+  {==}
+
+# what the version an upgrade moves to is: one of the same package, with a
+# name, and the newest
+def nw.facts(+g: String, +rs: List<&2, Up.Reply>, +hub: String, +was: String, +nv: String) -> Type:
+  {Named.hub.part(nv) == Named.hub.part(was) : String} &
+    ({String.is_empty(nv) == False{} : Bool} & {Up.newer(re(g, rs), hub, nv) == Up.Newest{} : Up.Newer})
+
+# what the next upgrade is told of the version this one leaves
+def nw.next(got: Up.Newer, +g: String, +rs: List<&2, Up.Reply>, +hub: String, +was: String) -> Type:
+  match got:
+    case Up.Newest{}:
+      {Up.newer(re(g, rs), hub, was) == Up.Newest{} : Up.Newer}
+    case Up.Newer{nv, _hash, _entry}:
+      nw.facts(g, rs, hub, was, nv)
+    case Up.NewAsk{_ask}:
+      Unit
+    case Up.NewNo{_why}:
+      Unit
+
+# what asking the hub for a version comes to: that version, at that hash, or
+# a question, or a refusal
+def nt.at(got: Up.Newer, +nv: String, +hash: String) -> Type:
+  match got:
+    case Up.Newest{}:
+      Empty
+    case Up.Newer{v, h, _entry}:
+      {v == nv : String} & {h == hash : String}
+    case Up.NewAsk{_ask}:
+      Unit
+    case Up.NewNo{_why}:
+      Unit
+
+# LAW: once its manifest was checked
+law nt.body:
+  for right: Bool
+  for +nv: String
+  for +hash: String
+  for +body: String
+  nt.at(Up.newer.body(right, nv, hash, body), nv, hash)
+
+def nt.body(right, _nv, _hash, _body):
+  match right:
+    case True{}:
+      ({==}, {==})
+    case False{}:
+      Unit{}
+
+# LAW: once the hub was asked for the package
+law nt.got:
+  for got: Web.Got
+  for +nv: String
+  for +hash: String
+  nt.at(Up.newer.got(got, nv, hash), nv, hash)
+
+def nt.got(got, nv, hash):
+  match got:
+    case Web.Have{+body}:
+      nt.body(String.eq(Up.hash.of(body), hash), nv, hash, body)
+    case Web.Miss{_why}:
+      Unit{}
+
+# LAW: with the hub's answer for the package, or none yet
+law nt.served:
+  for got: Up.Heard
+  for +ask: Up.Ask
+  for +nv: String
+  for +hash: String
+  nt.at(Up.newer.served(got, ask, nv, hash), nv, hash)
+
+def nt.served(got, _ask, nv, hash):
+  match got:
+    case Up.Open{}:
+      Unit{}
+    case Up.Heard{answer}:
+      match answer:
+        case Up.HubSaid{served}:
+          nt.got(served, nv, hash)
+        case Up.Printed{_ok, _text}:
+          Unit{}
+        case Up.Onward{_yes}:
+          Unit{}
+        case Up.Checkout{_nar, _root, _manifest, _srcs}:
+          Unit{}
+        case Up.Weighed{_nar}:
+          Unit{}
+        case Up.Plain{_text}:
+          Unit{}
+        case Up.Files{_files}:
+          Unit{}
+        case Up.Cloned{_nar, _files}:
+          Unit{}
+        case Up.Miss{_why}:
+          Unit{}
+
+# LAW: whether or not the answer names a version of the package
+law nt.named:
+  for ok: Bool
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +part: String
+  for +nv: String
+  for +hash: String
+  nt.at(Up.newer.named(ok, rs, hub, part, nv, hash), nv, hash)
+
+def nt.named(ok, rs, hub, _part, nv, hash):
+  match ok:
+    case True{}:
+      nt.served(Up.heard(rs, Up.HubHas{hub, hash}), Up.HubHas{hub, hash}, nv, hash)
+    case False{}:
+      Unit{}
+
+# LAW: so what is true of the version asked for is true of what it came to
+law nw.at:
+  for got: Up.Newer
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +was: String
+  for +nv: String
+  for +hash: String
+  for t: nt.at(got, nv, hash)
+  for f: nw.facts(g, rs, hub, was, nv)
+  nw.next(got, g, rs, hub, was)
+
+def nw.at(got, g, rs, hub, was, nv, _hash, t, f):
+  match got:
+    case Up.Newest{}:
+      Empty.absurd({Up.newer(re(g, rs), hub, was) == Up.Newest{} : Up.Newer}, t)
+    case Up.Newer{+v, _h, _entry}:
+      (ev, _eh) = t
+      %Equal.sym(String, v, nv, ev) : nw.facts(g, rs, hub, was, _)
+      f
+    case Up.NewAsk{_ask}:
+      Unit{}
+    case Up.NewNo{_why}:
+      Unit{}
+
+# LAW: a name the hub rules in is not empty
+law nw.full:
+  for nv: String
+  for e: {K.name.ok(nv) == True{} : Bool}
+  {String.is_empty(nv) == False{} : Bool}
+
+def nw.full(nv, e):
+  match nv:
+    case SNil{}:
+      Eq.bit.absurd(&2, {True{} == False{} : Bool}, e)
+    case SCon{_h, _t}:
+      {==}
+
+# LAW: whether the answer names a version of the package
+law nw.named:
+  for ok: Bool
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +was: String
+  for +nv: String
+  for +hash: String
+  for +eo: {Up.newer.ok(Named.hub.part(was), nv, hash) == ok : Bool}
+  for known: {Named.hub.part(nv) == Named.hub.part(was) : String} -> {Up.newer(re(g, rs), hub, nv) == Up.Newest{}
+    : Up.Newer}
+  nw.next(Up.newer.named(ok, rs, hub, Named.hub.part(was), nv, hash), g, rs, hub, was)
+
+def nw.named(ok, g, rs, hub, was, nv, hash, eo, known):
+  match ok:
+    case True{}:
+      +ep = Str.string_eq_true(Named.hub.part(nv), Named.hub.part(was),
+        Eq.and.left(String.eq(Named.hub.part(nv), Named.hub.part(was)), Bool.and(K.name.ok(nv), L.hash.ok(hash)), eo))
+      nw.at(Up.newer.served(Up.heard(rs, Up.HubHas{hub, hash}), Up.HubHas{hub, hash}, nv, hash), g, rs, hub, was, nv,
+        hash, nt.served(Up.heard(rs, Up.HubHas{hub, hash}), Up.HubHas{hub, hash}, nv, hash), (ep,
+          (nw.full(nv, Eq.and.left(K.name.ok(nv), L.hash.ok(hash),
+          Eq.and.right(String.eq(Named.hub.part(nv), Named.hub.part(was)), Bool.and(K.name.ok(nv), L.hash.ok(hash)),
+            eo))), known(ep))))
+    case False{}:
+      Unit{}
+
+# LAW: the version the answer names, against the one the ledger has
+law nw.other:
+  for same: Bool
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +was: String
+  for +nv: String
+  for +hash: String
+  for +text: String
+  for +tl: {Up.text.said(rs, Up.HubName{hub, Named.hub.part(was)}) == Up.Said{text} : Up.Said}
+  for +lt: {New.latest(text) == New.Latest{nv, hash} : New.Latest}
+  for es: {String.eq(nv, was) == same : Bool}
+  nw.next(Up.newer.other(same, rs, hub, Named.hub.part(was), nv, hash), g, rs, hub, was)
+
+def nw.other(same, g, rs, hub, was, nv, hash, text, tl, lt, es):
+  match same:
+    case True{}:
+      nw.known(g, rs, hub, was, hash, text, tl,
+        Equal.trans(New.Latest, New.latest(text), New.Latest{nv, hash}, New.Latest{was, hash}, lt,
+          Equal.cong(String, New.Latest, x => New.Latest{x, hash}, nv, was, Str.string_eq_true(nv, was, es))))
+    case False{}:
+      nw.named(Up.newer.ok(Named.hub.part(was), nv, hash), g, rs, hub, was, nv, hash, {==},
+        ep => nw.known(g, rs, hub, nv, hash, text,
+          Equal.trans(Up.Said, Up.text.said(rs, Up.HubName{hub, Named.hub.part(nv)}),
+            Up.text.said(rs, Up.HubName{hub, Named.hub.part(was)}), Up.Said{text},
+            Equal.cong(String, Up.Said, x => Up.text.said(rs, Up.HubName{hub, x}), Named.hub.part(nv),
+              Named.hub.part(was), ep), tl), lt))
+
+# LAW: with the version the answer names read
+law nw.latest:
+  for l: New.Latest
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +was: String
+  for +text: String
+  for +tl: {Up.text.said(rs, Up.HubName{hub, Named.hub.part(was)}) == Up.Said{text} : Up.Said}
+  for +lt: {New.latest(text) == l : New.Latest}
+  nw.next(Up.newer.latest(l, rs, hub, was), g, rs, hub, was)
+
+def nw.latest(l, g, rs, hub, was, text, tl, lt):
+  match l:
+    case New.Latest{+nv, +hash}:
+      nw.other(String.eq(nv, was), g, rs, hub, was, nv, hash, text, tl, lt, {==})
+
+# LAW: with what the hub said
+law nw.said:
+  for said: Up.Said
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +was: String
+  for +tl: {Up.text.said(rs, Up.HubName{hub, Named.hub.part(was)}) == said : Up.Said}
+  nw.next(Up.newer.said(said, rs, hub, was), g, rs, hub, was)
+
+def nw.said(said, g, rs, hub, was, tl):
+  match said:
+    case Up.Said{+text}:
+      nw.latest(New.latest(text), g, rs, hub, was, text, tl, {==})
+    case Up.Unsaid{_why}:
+      Unit{}
+    case Up.Unasked{_ask}:
+      Unit{}
+
+# LAW: a fate that keeps a dependency keeps it with the lines it says
+law fs.kept:
+  for +x: Up.Fate
+  for +d: M.Dep
+  for +says: List<&2, String>
+  for e: {x == M1.kept(d, says) : Up.Fate}
+  {x == M1.kept(d, fsays(x)) : Up.Fate}
+
+def fs.kept(x, d, says, e):
+  %Equal.sym(Up.Fate, x, M1.kept(d, says), e) : {_ == M1.kept(d, fsays(_)) : Up.Fate}
+  {==}
+
+# LAW: a dependency that is followed becomes what the hub says of its version
+law one_newer:
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +hn: String
+  for +hh: String
+  for +he: String
+  for +nv: String
+  for +ec: {U.chosen(only, hn) == True{} : Bool}
+  for fo: {Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(nv))) == True{} : Bool}
+  for ne: {String.is_empty(nv) == False{} : Bool}
+  {Up.dep.one(U.aim(U.chosen(only, hn), M.Hub{nv}), rs, only, hub, M.Dep{hn, hh, he, M.Hub{nv}})
+    == Up.dep.newer(Up.newer(rs, hub, nv), M.Dep{hn, hh, he, M.Hub{nv}}, nv) : Up.Fate}
+
+def one_newer(rs, only, hub, hn, hh, he, nv, ec, fo, ne):
+  %Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+    : {Up.dep.one(U.aim(_, M.Hub{nv}), rs, only, hub, M.Dep{hn, hh, he, M.Hub{nv}})
+      == Up.dep.newer(Up.newer(rs, hub, nv), M.Dep{hn, hh, he, M.Hub{nv}}, nv) : Up.Fate}
+  %Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+    : {Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Hub{nv}})
+      == Up.dep.newer(Up.newer(rs, hub, nv), M.Dep{hn, hh, he, M.Hub{nv}}, nv) : Up.Fate}
+  %Equal.sym(Bool, Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(nv))), True{}, fo)
+    : {Up.dep.asked(String.is_empty(Bool.pick(String, _, nv, "")), Bool.pick(String, _, nv, ""), rs, hub,
+      M.Dep{hn, hh, he, M.Hub{nv}})
+      == Up.dep.newer(Up.newer(rs, hub, nv), M.Dep{hn, hh, he, M.Hub{nv}}, nv) : Up.Fate}
+  %Equal.sym(Bool, String.is_empty(nv), False{}, ne)
+    : {Up.dep.asked(_, nv, rs, hub, M.Dep{hn, hh, he, M.Hub{nv}})
+      == Up.dep.newer(Up.newer(rs, hub, nv), M.Dep{hn, hh, he, M.Hub{nv}}, nv) : Up.Fate}
+  {==}
+
+# LAW: a dependency that is followed, and is at the newest version, stays
+law a.newest:
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +hn: String
+  for +hh: String
+  for +he: String
+  for +nv: String
+  for ec: {U.chosen(only, hn) == True{} : Bool}
+  for fo: {Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(nv))) == True{} : Bool}
+  for ne: {String.is_empty(nv) == False{} : Bool}
+  for nw: {Up.newer(re(g, rs), hub, nv) == Up.Newest{} : Up.Newer}
+  {again.d(M.Dep{hn, hh, he, M.Hub{nv}}, g, rs, only, hub)
+    == M1.kept(M.Dep{hn, hh, he, M.Hub{nv}}, [hn ++ ": unchanged " ++ nv]) : Up.Fate}
+
+def a.newest(g, rs, only, hub, hn, hh, he, nv, ec, fo, ne, nw):
+  Equal.trans(Up.Fate, again.d(M.Dep{hn, hh, he, M.Hub{nv}}, g, rs, only, hub),
+    Up.dep.newer(Up.newer(re(g, rs), hub, nv), M.Dep{hn, hh, he, M.Hub{nv}}, nv),
+    M1.kept(M.Dep{hn, hh, he, M.Hub{nv}}, [hn ++ ": unchanged " ++ nv]),
+    one_newer(re(g, rs), only, hub, hn, hh, he, nv, ec, fo, ne),
+    Equal.cong(Up.Newer, Up.Fate, x => Up.dep.newer(x, M.Dep{hn, hh, he, M.Hub{nv}}, nv), Up.newer(re(g, rs), hub, nv),
+      Up.Newest{}, nw))
+
+# LAW: one with a version to look for, whatever the hub says is the newest
+law a.newer:
+  for got: Up.Newer
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +hn: String
+  for +hh: String
+  for +he: String
+  for +hv: String
+  for +ec: {U.chosen(only, hn) == True{} : Bool}
+  for fo: {Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(hv))) == True{} : Bool}
+  for ne: {String.is_empty(hv) == False{} : Bool}
+  for nx: nw.next(got, g, rs, hub, hv)
+  {again(Up.dep.newer(got, M.Dep{hn, hh, he, M.Hub{hv}}, hv), g, rs, only, hub)
+    == M1.still(Up.dep.newer(got, M.Dep{hn, hh, he, M.Hub{hv}}, hv),
+      fsays(again(Up.dep.newer(got, M.Dep{hn, hh, he, M.Hub{hv}}, hv), g, rs, only, hub))) : Up.Fate}
+
+def a.newer(got, g, rs, only, hub, hn, hh, he, hv, ec, fo, ne, nx):
+  match got:
+    case Up.Newest{}:
+      fs.kept(again.d(M.Dep{hn, hh, he, M.Hub{hv}}, g, rs, only, hub), M.Dep{hn, hh, he, M.Hub{hv}},
+        [hn ++ ": unchanged " ++ hv], a.newest(g, rs, only, hub, hn, hh, he, hv, ec, fo, ne, nx))
+    case Up.Newer{+nv, +hash, +entry}:
+      (ep, rest) = nx
+      (full, newest) = rest
+      fs.kept(again.d(M.Dep{hn, hash, entry, M.Hub{nv}}, g, rs, only, hub), M.Dep{hn, hash, entry, M.Hub{nv}},
+        [hn ++ ": unchanged " ++ nv], a.newest(g, rs, only, hub, hn, hash, entry, nv, ec,
+          Equal.trans(Bool, Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(nv))),
+            Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(hv))), True{},
+            Equal.cong(String, Bool, x => Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, x)),
+              Named.hub.part(nv), Named.hub.part(hv), ep), fo), full, newest))
+    case Up.NewAsk{_ask}:
+      {==}
+    case Up.NewNo{_why}:
+      {==}
+
+# LAW: one that is asked about, with a version to look for or none
+law a.asked:
+  for none: Bool
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +hn: String
+  for +hh: String
+  for +he: String
+  for +hv: String
+  for +ec: {U.chosen(only, hn) == True{} : Bool}
+  for +fo: {Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(hv))) == True{} : Bool}
+  for +en: {String.is_empty(hv) == none : Bool}
+  {again(Up.dep.asked(none, hv, rs, hub, M.Dep{hn, hh, he, M.Hub{hv}}), g, rs, only, hub)
+    == M1.still(Up.dep.asked(none, hv, rs, hub, M.Dep{hn, hh, he, M.Hub{hv}}),
+      fsays(again(Up.dep.asked(none, hv, rs, hub, M.Dep{hn, hh, he, M.Hub{hv}}), g, rs, only, hub))) : Up.Fate}
+
+# LAW: one that is asked about, with no version to look for, stays
+law a.quiet:
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +hn: String
+  for +hh: String
+  for +he: String
+  for +hv: String
+  for +ec: {U.chosen(only, hn) == True{} : Bool}
+  for fo: {String.is_empty(Up.follows(M.Hub{hv}, String.is_empty(only), hn)) == True{} : Bool}
+  {again.d(M.Dep{hn, hh, he, M.Hub{hv}}, g, rs, only, hub)
+    == M1.kept(M.Dep{hn, hh, he, M.Hub{hv}}, [hn ++ Up.held.why(M.Hub{hv}, hn)]) : Up.Fate}
+
+def a.quiet(g, rs, only, hub, hn, hh, he, hv, ec, fo):
+  %Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+    : {Up.dep.one(U.aim(_, M.Hub{hv}), re(g, rs), only, hub, M.Dep{hn, hh, he, M.Hub{hv}})
+      == M1.kept(M.Dep{hn, hh, he, M.Hub{hv}}, [hn ++ Up.held.why(M.Hub{hv}, hn)]) : Up.Fate}
+  %Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+    : {Up.dep.hold(_, re(g, rs), only, hub, M.Dep{hn, hh, he, M.Hub{hv}})
+      == M1.kept(M.Dep{hn, hh, he, M.Hub{hv}}, [hn ++ Up.held.why(M.Hub{hv}, hn)]) : Up.Fate}
+  %Equal.sym(Bool, String.is_empty(Up.follows(M.Hub{hv}, String.is_empty(only), hn)), True{}, fo)
+    : {Up.dep.asked(_, Up.follows(M.Hub{hv}, String.is_empty(only), hn), re(g, rs), hub, M.Dep{hn, hh, he, M.Hub{hv}})
+      == M1.kept(M.Dep{hn, hh, he, M.Hub{hv}}, [hn ++ Up.held.why(M.Hub{hv}, hn)]) : Up.Fate}
+  {==}
+
+def a.asked(none, g, rs, only, hub, hn, hh, he, hv, ec, fo, en):
+  match none:
+    case True{}:
+      fs.kept(again.d(M.Dep{hn, hh, he, M.Hub{hv}}, g, rs, only, hub), M.Dep{hn, hh, he, M.Hub{hv}},
+        [hn ++ Up.held.why(M.Hub{hv}, hn)], a.quiet(g, rs, only, hub, hn, hh, he, hv, ec,
+          Equal.trans(Bool, String.is_empty(Up.follows(M.Hub{hv}, String.is_empty(only), hn)), String.is_empty(hv),
+            True{},
+            Equal.cong(Bool, Bool, x => String.is_empty(Bool.pick(String, x, hv, "")),
+              Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(hv))), True{}, fo), en)))
+    case False{}:
+      a.newer(Up.newer(rs, hub, hv), g, rs, only, hub, hn, hh, he, hv, ec, fo, en,
+        nw.said(Up.text.said(rs, Up.HubName{hub, Named.hub.part(hv)}), g, rs, hub, hv, {==}))
+
+# LAW: one that is asked about, followed or kept under a name of its own
+law a.follows:
+  for f: Bool
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +hn: String
+  for +hh: String
+  for +he: String
+  for +hv: String
+  for +ec: {U.chosen(only, hn) == True{} : Bool}
+  for +fo: {Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(hv))) == f : Bool}
+  {again(Up.dep.asked(String.is_empty(Bool.pick(String, f, hv, "")), Bool.pick(String, f, hv, ""), rs, hub,
+    M.Dep{hn, hh, he, M.Hub{hv}}), g, rs, only, hub)
+    == M1.still(Up.dep.asked(String.is_empty(Bool.pick(String, f, hv, "")), Bool.pick(String, f, hv, ""), rs, hub,
+      M.Dep{hn, hh, he, M.Hub{hv}}),
+      fsays(again(Up.dep.asked(String.is_empty(Bool.pick(String, f, hv, "")), Bool.pick(String, f, hv, ""), rs, hub,
+        M.Dep{hn, hh, he, M.Hub{hv}}), g, rs, only, hub))) : Up.Fate}
+
+def a.follows(f, g, rs, only, hub, hn, hh, he, hv, ec, fo):
+  match f:
+    case True{}:
+      a.asked(String.is_empty(hv), g, rs, only, hub, hn, hh, he, hv, ec, fo, {==})
+    case False{}:
+      fs.kept(again.d(M.Dep{hn, hh, he, M.Hub{hv}}, g, rs, only, hub), M.Dep{hn, hh, he, M.Hub{hv}},
+        [hn ++ Up.held.why(M.Hub{hv}, hn)], a.quiet(g, rs, only, hub, hn, hh, he, hv, ec,
+          Equal.cong(Bool, Bool, x => String.is_empty(Bool.pick(String, x, hv, "")),
+            Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(hv))), False{}, fo)))
+
+# LAW: a hub pin, asked about or not, is kept by the next run where this one
+# leaves it
 law a.hubsel:
   for sel: Bool
   for +g: String
@@ -2592,7 +3142,7 @@ law a.hubsel:
   for +hh: String
   for +he: String
   for +hv: String
-  for ec: {U.chosen(only, hn) == sel : Bool}
+  for +ec: {U.chosen(only, hn) == sel : Bool}
   {again(Up.dep.one(U.aim(sel, M.Hub{hv}), rs, only, hub, M.Dep{hn, hh, he, M.Hub{hv}}), g, rs, only, hub)
     == M1.still(Up.dep.one(U.aim(sel, M.Hub{hv}), rs, only, hub, M.Dep{hn, hh, he, M.Hub{hv}}),
       fsays(again(Up.dep.one(U.aim(sel, M.Hub{hv}), rs, only, hub, M.Dep{hn, hh, he, M.Hub{hv}}), g, rs,
@@ -2601,19 +3151,26 @@ law a.hubsel:
 def a.hubsel(sel, g, rs, only, hub, hn, hh, he, hv, ec):
   match sel:
     case True{}:
-      nec = Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+      %Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+        : {again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Hub{hv}}), g, rs, only, hub)
+          == M1.still(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Hub{hv}}),
+            fsays(again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Hub{hv}}), g, rs, only, hub))) : Up.Fate}
+      a.follows(Bool.or(Bool.not(String.is_empty(only)), String.eq(hn, Named.hub.part(hv))), g, rs, only, hub, hn, hh,
+        he, hv, ec, {==})
+    case False{}:
+      +nec = Equal.sym(Bool, U.chosen(only, hn), False{}, ec)
+      %nec : {again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Hub{hv}}), g, rs, only, hub)
+        == M1.still(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Hub{hv}}),
+          fsays(again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Hub{hv}}), g, rs, only, hub))) : Up.Fate}
       %nec : {Up.dep.one(U.aim(_, M.Hub{hv}), re(g, rs), only, hub, M.Dep{hn, hh, he, M.Hub{hv}})
         == M1.kept(M.Dep{hn, hh, he, M.Hub{hv}}, fsays(Up.dep.one(U.aim(_, M.Hub{hv}), re(g, rs), only, hub,
           M.Dep{hn, hh, he, M.Hub{hv}}))) : Up.Fate}
-      {==}
-    case False{}:
-      nec = Equal.sym(Bool, U.chosen(only, hn), False{}, ec)
-      %nec : {Up.dep.one(U.aim(_, M.Hub{hv}), re(g, rs), only, hub, M.Dep{hn, hh, he, M.Hub{hv}})
-        == M1.kept(M.Dep{hn, hh, he, M.Hub{hv}}, fsays(Up.dep.one(U.aim(_, M.Hub{hv}), re(g, rs), only, hub,
+      %nec : {Up.dep.hold(_, re(g, rs), only, hub, M.Dep{hn, hh, he, M.Hub{hv}})
+        == M1.kept(M.Dep{hn, hh, he, M.Hub{hv}}, fsays(Up.dep.hold(_, re(g, rs), only, hub,
           M.Dep{hn, hh, he, M.Hub{hv}}))) : Up.Fate}
       {==}
 
-# LAW: and so is a workspace member's, as a hub source is
+# LAW: and a workspace member's is held, asked about or not
 law a.memsel:
   for sel: Bool
   for +g: String
@@ -2625,7 +3182,7 @@ law a.memsel:
   for +he: String
   for +mp: String
   for +mn: String
-  for ec: {U.chosen(only, hn) == sel : Bool}
+  for +ec: {U.chosen(only, hn) == sel : Bool}
   {again(Up.dep.one(U.aim(sel, M.Member{mp, mn}), rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}), g, rs, only, hub)
     == M1.still(Up.dep.one(U.aim(sel, M.Member{mp, mn}), rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}),
       fsays(again(Up.dep.one(U.aim(sel, M.Member{mp, mn}), rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}), g, rs,
@@ -2634,17 +3191,31 @@ law a.memsel:
 def a.memsel(sel, g, rs, only, hub, hn, hh, he, mp, mn, ec):
   match sel:
     case True{}:
-      nec = Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+      +nec = Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+      %nec : {again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}), g, rs, only, hub)
+        == M1.still(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}),
+          fsays(again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}), g, rs, only, hub)))
+          : Up.Fate}
       %nec : {Up.dep.one(U.aim(_, M.Member{mp, mn}), re(g, rs), only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}})
         == M1.kept(M.Dep{hn, hh, he, M.Member{mp, mn}}, fsays(Up.dep.one(U.aim(_, M.Member{mp, mn}), re(g, rs), only,
-            hub,
+          hub,
+          M.Dep{hn, hh, he, M.Member{mp, mn}}))) : Up.Fate}
+      %nec : {Up.dep.hold(_, re(g, rs), only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}})
+        == M1.kept(M.Dep{hn, hh, he, M.Member{mp, mn}}, fsays(Up.dep.hold(_, re(g, rs), only, hub,
           M.Dep{hn, hh, he, M.Member{mp, mn}}))) : Up.Fate}
       {==}
     case False{}:
-      nec = Equal.sym(Bool, U.chosen(only, hn), False{}, ec)
+      +nec = Equal.sym(Bool, U.chosen(only, hn), False{}, ec)
+      %nec : {again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}), g, rs, only, hub)
+        == M1.still(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}),
+          fsays(again(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}), g, rs, only, hub)))
+          : Up.Fate}
       %nec : {Up.dep.one(U.aim(_, M.Member{mp, mn}), re(g, rs), only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}})
         == M1.kept(M.Dep{hn, hh, he, M.Member{mp, mn}}, fsays(Up.dep.one(U.aim(_, M.Member{mp, mn}), re(g, rs), only,
-            hub,
+          hub,
+          M.Dep{hn, hh, he, M.Member{mp, mn}}))) : Up.Fate}
+      %nec : {Up.dep.hold(_, re(g, rs), only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}})
+        == M1.kept(M.Dep{hn, hh, he, M.Member{mp, mn}}, fsays(Up.dep.hold(_, re(g, rs), only, hub,
           M.Dep{hn, hh, he, M.Member{mp, mn}}))) : Up.Fate}
       {==}
 
@@ -2826,6 +3397,56 @@ def tip_back(tip, rs, hub, dep):
     case Up.TipNo{_why}:
       {==}
 
+law newer_back:
+  for got: Up.Newer
+  for +dep: M.Dep
+  for +was: String
+  {M1.back(Up.dep.newer(got, dep, was), dep) == dep : M.Dep}
+
+def newer_back(got, dep, _was):
+  match got:
+    case Up.Newest{}:
+      {==}
+    case Up.Newer{_nv, _hash, _entry}:
+      match dep:
+        case M.Dep{_n, _h, _e, _s}:
+          {==}
+    case Up.NewAsk{_ask}:
+      {==}
+    case Up.NewNo{_why}:
+      {==}
+
+law asked_back:
+  for none: Bool
+  for +nv: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +dep: M.Dep
+  {M1.back(Up.dep.asked(none, nv, rs, hub, dep), dep) == dep : M.Dep}
+
+def asked_back(none, nv, rs, hub, dep):
+  match none:
+    case True{}:
+      {==}
+    case False{}:
+      newer_back(Up.newer(rs, hub, nv), dep, nv)
+
+law hold_back:
+  for sel: Bool
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +dep: M.Dep
+  {M1.back(Up.dep.hold(sel, rs, only, hub, dep), dep) == dep : M.Dep}
+
+def hold_back(sel, rs, only, hub, dep):
+  match sel:
+    case True{}:
+      +nv = Up.follows(M.source.dep(dep), String.is_empty(only), M.dep.name(dep))
+      asked_back(String.is_empty(nv), nv, rs, hub, dep)
+    case False{}:
+      {==}
+
 # LAW: whatever the upgrade makes of one dependency, what it leaves in the
 # ledger has the dependency's name
 law one_back:
@@ -2836,10 +3457,10 @@ law one_back:
   for +dep: M.Dep
   {M1.back(Up.dep.one(aim, rs, only, hub, dep), dep) == dep : M.Dep}
 
-def one_back(aim, rs, _only, hub, dep):
+def one_back(aim, rs, only, hub, dep):
   match aim:
     case U.Hold{}:
-      {==}
+      hold_back(U.chosen(only, M.dep.name(dep)), rs, only, hub, dep)
     case U.Follow{ref}:
       tip_back(Up.follow(rs, M.source.url(M.source.dep(dep)), ref), rs, hub, dep)
     case U.Forward{}:

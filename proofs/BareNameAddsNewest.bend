@@ -4,6 +4,7 @@ import ezjson@1.5.0.0/main.bend as Json
 import ezjson@1.5.0.0/src/value.bend as Value
 import ../src/add/hub.bend as H
 import ../src/add/newest.bend as N
+import ../src/hub/newest.bend as New
 import ../src/add/world.bend as A
 import ../src/check/eq.bend as Eq
 import ../src/ez/target.bend as Tgt
@@ -173,7 +174,7 @@ def Laws.member_refused(pins, w, m, n, r):
 
 def Laws.latest_taken(name, hub, val, ver, l, v):
   %Equal.sym(Maybe<&2, String>, Json.as_str(Json.get(Json.get(val, "latest"), "version")), Some{ver}, l)
-    : {N.go(Tgt.aim.named(Tgt.aim(name ++ "@" ++ N.version.of(_))), name ++ "@" ++ N.version.of(_),
+    : {N.go(Tgt.aim.named(Tgt.aim(name ++ "@" ++ New.text.of(_))), name ++ "@" ++ New.text.of(_),
         "ez: the hub at " ++ hub ++ " did not say which version of " ++ name ++ " is the newest")
       == N.Go{name ++ "@" ++ ver} : N.Step}
   %Equal.sym(Bool, Tgt.aim.named(Tgt.aim(name ++ "@" ++ ver)), True{}, v)
@@ -211,7 +212,7 @@ def said_checked(got, name, hub):
     case None{}:
       {==}
     case Some{+val}:
-      +nv = name ++ "@" ++ N.version(val)
+      +nv = name ++ "@" ++ New.version(val)
       go_checked(nv,
         "ez: the hub at " ++ hub ++ " did not say which version of " ++ name ++ " is the newest",
         Tgt.aim.named(Tgt.aim(nv)), {==})

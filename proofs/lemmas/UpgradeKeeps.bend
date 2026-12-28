@@ -240,6 +240,84 @@ def st.tip(t, rs, hub, hn, hh, he, src):
     case Up.TipNo{_why}:
       Unit{}
 
+# LAW: a hub dependency, whatever the hub says is the newest version
+law st.newer:
+  for got: Up.Newer
+  for +h: M.Dep
+  for +was: String
+  for +src: {L2.dep.url(h) == "" : String}
+  st.fate(Up.dep.newer(got, h, was), h)
+
+def st.newer(got, h, _was, src):
+  match got:
+    case Up.Newest{}:
+      ({==}, {==})
+    case Up.Newer{_nv, _hash, _entry}:
+      match h:
+        case M.Dep{_hn, _hh, _he, _hs}:
+          (Equal.sym(String, L2.dep.url(M.Dep{_hn, _hh, _he, _hs}), "", src), Unit{})
+    case Up.NewAsk{_ask}:
+      Unit{}
+    case Up.NewNo{_why}:
+      Unit{}
+
+# LAW: one with no ref to follow, once it is known to be asked about. Only a
+# hub package is.
+law st.asked:
+  for none: Bool
+  for +nv: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +h: M.Dep
+  for src: {none == False{} : Bool} -> {L2.dep.url(h) == "" : String}
+  st.fate(Up.dep.asked(none, nv, rs, hub, h), h)
+
+def st.asked(none, nv, rs, hub, h, src):
+  match none:
+    case True{}:
+      ({==}, {==})
+    case False{}:
+      st.newer(Up.newer(rs, hub, nv), h, nv, src({==}))
+
+# LAW: what is followed has no repo
+law st.follows:
+  for +src: M.Source
+  for all: Bool
+  for +name: String
+  for +hh: String
+  for +he: String
+  for e: {String.is_empty(Up.follows(src, all, name)) == False{} : Bool}
+  {L2.dep.url(M.Dep{name, hh, he, src}) == "" : String}
+
+def st.follows(src, _all, name, hh, he, e):
+  match src:
+    case M.Hub{_nv}:
+      {==}
+    case M.Git{+url, +rev, +tag, +root, +nar, +vend}:
+      Eq.bit.absurd2(&2, {L2.dep.url(M.Dep{name, hh, he, M.Git{url, rev, tag, root, nar, vend}}) == "" : String}, e)
+    case M.Member{+mp, +mn}:
+      Eq.bit.absurd2(&2, {L2.dep.url(M.Dep{name, hh, he, M.Member{mp, mn}}) == "" : String}, e)
+
+# LAW: and one with no ref to follow, asked about or not
+law st.hold:
+  for sel: Bool
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +h: M.Dep
+  st.fate(Up.dep.hold(sel, rs, only, hub, h), h)
+
+def st.hold(sel, rs, only, hub, h):
+  match sel:
+    case True{}:
+      match h:
+        case M.Dep{+hn, +hh, +he, +hs}:
+          +nv = Up.follows(hs, String.is_empty(only), hn)
+          st.asked(String.is_empty(nv), nv, rs, hub, M.Dep{hn, hh, he, hs},
+            e => st.follows(hs, String.is_empty(only), hn, hh, he, e))
+    case False{}:
+      ({==}, {==})
+
 law st.one:
   for am: U.Aim
   for +rs: List<&2, Up.Reply>
@@ -248,10 +326,10 @@ law st.one:
   for +h: M.Dep
   st.fate(Up.dep.one(am, rs, only, hub, h), h)
 
-def st.one(am, rs, _only, hub, h):
+def st.one(am, rs, only, hub, h):
   match am h:
-    case U.Hold{} M.Dep{_hn, _hh, _he, _src}:
-      ({==}, {==})
+    case U.Hold{} M.Dep{+hn, +hh, +he, +src}:
+      st.hold(U.chosen(only, hn), rs, only, hub, M.Dep{hn, hh, he, src})
     case U.Follow{+ref} M.Dep{+hn, +hh, +he, +src}:
       st.tip(Up.follow(rs, M.source.url(src), ref), rs, hub, hn, hh, he, src)
     case U.Forward{} M.Dep{+hn, +hh, +he, +src}:
@@ -918,9 +996,10 @@ law kp_done.arm:
   for +eb: {String.eq(I.sync(ds, ig), ig) == b : Bool}
   for emv: {Bool.or(dm, tm) == moved : Bool}
   for hf: kp.facts(ds, ts, dm, ods, ots)
+  for left: String
   kp.parts(moved, Up.model.next(moved, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds, ts},
       M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}), Up.fit.why(moved, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ds,
-        ts}),
+        ts}, left),
     Up.edit.if(b, ".gitignore", I.sync(ds, ig), []),
     I.vended(ds), M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}, ig, R)
 
@@ -943,7 +1022,8 @@ def kp_done.arm(
   R,
   eb,
   emv,
-  hf
+  hf,
+  _left
 ):
   match moved:
     case True{}:
@@ -1002,9 +1082,9 @@ law kp_done:
   kp.next(Up.done(M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}, Up.Deps{ds, ss, es, dm, dsy, dtr, [], ""},
     Up.Tools{ts, tm, tsy, [], ""}, ig, fs), M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}, ig, R)
 
-def kp_done(pn, pe, pb, hb, hbpa, hbpv, ods, ots, ds, _ss, _es, dm, _dsy, _dtr, ts, tm, _tsy, ig, _fs, R, hf):
+def kp_done(pn, pe, pb, hb, hbpa, hbpv, ods, ots, ds, _ss, es, dm, _dsy, _dtr, ts, tm, _tsy, ig, _fs, R, hf):
   kp_done.arm(Bool.or(dm, tm), String.eq(I.sync(ds, ig), ig), dm, tm, pn, pe, pb, hb, hbpa, hbpv, ds, ts,
-    ods, ots, ig, R, {==}, {==}, hf)
+    ods, ots, ig, R, {==}, {==}, hf, Up.stranded(ds, es))
 
 law kp_srcs:
   for srcs: Up.Srcs

@@ -227,6 +227,16 @@ def ups(world: W.World) -> List<&2, Up.Reply>:
   W.World{_args, _ledger, _listing, _replies, ups} = world
   ups
 
+# the hub version a source is, "" for one from anywhere else
+def hub.version(src: M.Source) -> String:
+  match src:
+    case M.Hub{nv}:
+      nv
+    case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
+      ""
+    case M.Member{_path, _nv}:
+      ""
+
 # the source ez.toml records for the dependency named `n`
 def pin(world: W.World, name: String) -> M.Source:
   M.source.dep(W.dep(world, name))

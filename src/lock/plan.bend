@@ -1132,7 +1132,7 @@ def packs(world: W.World) -> List<&2, L.Pack>:
 
 # the ledger model an upgrade renders into ez.toml; ez.toml as it was when
 # the upgrade refuses, still asks, or moves nothing, and for a plain lock.
-# The upgrade's decisions (laws/UpgradeHoldsHub.bend,
+# The upgrade's decisions (laws/UpgradeMovesHub.bend,
 # laws/UpgradeRevMovesForward.bend, laws/UpgradeOnlyNamedPackage.bend and
 # laws/UpgradeTagFollows.bend) are stated over it, and hold of ez.toml's
 # bytes, which read back as it (laws/WrittenLedgerReadsBack.bend).

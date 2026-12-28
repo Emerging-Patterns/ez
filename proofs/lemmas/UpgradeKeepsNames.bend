@@ -1,5 +1,6 @@
 # an upgrade keeps each dependency's name, and the one a name finds
 import Base
+import ../../src/check/eq.bend as Eq
 import ../../src/check/str.bend as Str
 import ../../src/ledger/manifest.bend as M
 import ../../src/ledger/upgrade.bend as U
@@ -198,6 +199,59 @@ def tip_name(tip, rs, hub, dep):
     case Up.TipNo{_why}:
       {==}
 
+# LAW: a hub dependency, whatever the hub says is the newest version
+law newer_name:
+  for got: Up.Newer
+  for +dep: M.Dep
+  for +was: String
+  {fate.name(Up.dep.newer(got, dep, was), M.dep.name(dep)) == M.dep.name(dep) : String}
+
+def newer_name(got, dep, _was):
+  match got:
+    case Up.Newest{}:
+      {==}
+    case Up.Newer{_nv, _hash, _entry}:
+      match dep:
+        case M.Dep{_n, _h, _e, _s}:
+          {==}
+    case Up.NewAsk{_ask}:
+      {==}
+    case Up.NewNo{_why}:
+      {==}
+
+# LAW: one with no ref to follow, once it is known to be asked about
+law asked_name:
+  for none: Bool
+  for +nv: String
+  for +rs: List<&2, Up.Reply>
+  for +hub: String
+  for +dep: M.Dep
+  {fate.name(Up.dep.asked(none, nv, rs, hub, dep), M.dep.name(dep)) == M.dep.name(dep) : String}
+
+def asked_name(none, nv, rs, hub, dep):
+  match none:
+    case True{}:
+      {==}
+    case False{}:
+      newer_name(Up.newer(rs, hub, nv), dep, nv)
+
+# LAW: and one with no ref to follow, asked about or not
+law hold_name:
+  for sel: Bool
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +dep: M.Dep
+  {fate.name(Up.dep.hold(sel, rs, only, hub, dep), M.dep.name(dep)) == M.dep.name(dep) : String}
+
+def hold_name(sel, rs, only, hub, dep):
+  match sel:
+    case True{}:
+      +nv = Up.follows(M.source.dep(dep), String.is_empty(only), M.dep.name(dep))
+      asked_name(String.is_empty(nv), nv, rs, hub, dep)
+    case False{}:
+      {==}
+
 # LAW: whatever the upgrade makes of one dependency, what it leaves in the
 # ledger has the dependency's name
 law one_name:
@@ -208,10 +262,10 @@ law one_name:
   for +dep: M.Dep
   {fate.name(Up.dep.one(aim, rs, only, hub, dep), M.dep.name(dep)) == M.dep.name(dep) : String}
 
-def one_name(aim, rs, _only, hub, dep):
+def one_name(aim, rs, only, hub, dep):
   match aim:
     case U.Hold{}:
-      {==}
+      hold_name(U.chosen(only, M.dep.name(dep)), rs, only, hub, dep)
     case U.Follow{ref}:
       tip_name(Up.follow(rs, M.source.url(M.source.dep(dep)), ref), rs, hub, dep)
     case U.Forward{}:
@@ -269,33 +323,110 @@ def join_skip(f, r, x, m, nf, ne):
         case Up.Deps{ds, ss, es, any, sy, tr, asks, bad}:
           {==}
 
-# LAW: an entry that is held, joined in front of the rest, is the one a lookup
-# of its name finds
-law held_find:
-  for aim: U.Aim
+# whether the upgrade leaves a dependency where it is, whatever it is told: it
+# is not asked about, or it is and has nothing to follow
+def held.at(sel: Bool, src: M.Source, all: Bool, name: String) -> Bool:
+  match sel:
+    case True{}:
+      match src:
+        case M.Hub{nv}:
+          String.is_empty(Up.follows(M.Hub{nv}, all, name))
+        case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
+          False{}
+        case M.Member{_path, _nv}:
+          True{}
+    case False{}:
+      True{}
+
+# whether the upgrade leaves the dependency of this name and source
+def held(+only: String, src: M.Source, +name: String) -> Bool:
+  held.at(U.chosen(only, name), src, String.is_empty(only), name)
+
+# whether a fate leaves the dependency as it was
+def fate.left(f: Up.Fate, +dep: M.Dep) -> Type:
+  match f:
+    case Up.Became{d, _old, _new, _edits, _moved, _says, _trees}:
+      {d == dep : M.Dep}
+    case Up.Waits{_asks}:
+      Empty
+    case Up.Halts{_why}:
+      Empty
+
+# LAW: a dependency that is held is left as it was
+law held_left:
+  for sel: Bool
   for +rs: List<&2, Up.Reply>
   for +only: String
   for +hub: String
   for +hn: String
   for +hh: String
   for +he: String
-  for +hs: M.Source
-  for r: Up.Deps
-  for +m: String
-  for e: {String.eq(hn, m) == True{} : Bool}
-  for h: {aim == U.Hold{} : U.Aim}
-  {M.find(deps.of(Up.deps.join(Up.dep.one(aim, rs, only, hub, M.Dep{hn, hh, he, hs}), r)), m)
-    == M.Dep{hn, hh, he, hs} : M.Dep}
+  for hs: M.Source
+  for +ec: {U.chosen(only, hn) == sel : Bool}
+  for h: {held.at(sel, hs, String.is_empty(only), hn) == True{} : Bool}
+  fate.left(Up.dep.one(U.aim(U.chosen(only, hn), hs), rs, only, hub, M.Dep{hn, hh, he, hs}), M.Dep{hn, hh, he, hs})
 
-def held_find(aim, rs, only, hub, hn, hh, he, hs, r, m, e, h):
-  match r:
-    case Up.Deps{+ds, +ss, +es, +any, +sy, +tr, +asks, +bad}:
-      hsym = Equal.sym(U.Aim, aim, U.Hold{}, h)
-      %hsym : {M.find(deps.of(Up.deps.join(Up.dep.one(_, rs, only, hub, M.Dep{hn, hh, he, hs}),
-        Up.Deps{ds, ss, es, any, sy, tr, asks, bad})), m) == M.Dep{hn, hh, he, hs} : M.Dep}
-      es2 = Equal.sym(Bool, String.eq(hn, m), True{}, e)
-      %es2 : {M.find.pick(_, M.Dep{hn, hh, he, hs}, M.find(ds, m)) == M.Dep{hn, hh, he, hs} : M.Dep}
+def held_left(sel, rs, only, hub, hn, hh, he, hs, ec, h):
+  match sel:
+    case True{}:
+      match hs:
+        case M.Hub{+nv}:
+          %Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+            : fate.left(Up.dep.one(U.aim(_, M.Hub{nv}), rs, only, hub, M.Dep{hn, hh, he, M.Hub{nv}}),
+              M.Dep{hn, hh, he, M.Hub{nv}})
+          %Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+            : fate.left(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Hub{nv}}), M.Dep{hn, hh, he, M.Hub{nv}})
+          +was = Up.follows(M.Hub{nv}, String.is_empty(only), hn)
+          %Equal.sym(Bool, String.is_empty(was), True{}, h)
+            : fate.left(Up.dep.asked(_, was, rs, hub, M.Dep{hn, hh, he, M.Hub{nv}}), M.Dep{hn, hh, he, M.Hub{nv}})
+          {==}
+        case M.Git{+url, +rev, +tag, +root, +nar, +vend}:
+          Eq.bit.absurd(&1, fate.left(Up.dep.one(U.aim(U.chosen(only, hn), M.Git{url, rev, tag, root, nar, vend}), rs,
+            only, hub, M.Dep{hn, hh, he, M.Git{url, rev, tag, root, nar, vend}}),
+            M.Dep{hn, hh, he, M.Git{url, rev, tag, root, nar, vend}}), h)
+        case M.Member{+mp, +mn}:
+          %Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+            : fate.left(Up.dep.one(U.aim(_, M.Member{mp, mn}), rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}),
+              M.Dep{hn, hh, he, M.Member{mp, mn}})
+          %Equal.sym(Bool, U.chosen(only, hn), True{}, ec)
+            : fate.left(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, M.Member{mp, mn}}),
+              M.Dep{hn, hh, he, M.Member{mp, mn}})
+          {==}
+    case False{}:
+      +src : M.Source = hs
+      %Equal.sym(Bool, U.chosen(only, hn), False{}, ec)
+        : fate.left(Up.dep.one(U.aim(_, src), rs, only, hub, M.Dep{hn, hh, he, src}), M.Dep{hn, hh, he, src})
+      %Equal.sym(Bool, U.chosen(only, hn), False{}, ec)
+        : fate.left(Up.dep.hold(_, rs, only, hub, M.Dep{hn, hh, he, src}), M.Dep{hn, hh, he, src})
       {==}
+
+# LAW: an entry left as it was, joined in front of the rest, is the one a
+# lookup of its name finds
+law left_find:
+  for f: Up.Fate
+  for r: Up.Deps
+  for +dep: M.Dep
+  for +m: String
+  for e: {String.eq(M.dep.name(dep), m) == True{} : Bool}
+  for h: fate.left(f, dep)
+  {M.find(deps.of(Up.deps.join(f, r)), m) == dep : M.Dep}
+
+def left_find(f, r, dep, m, e, h):
+  match f:
+    case Up.Became{d, _old, _new, _edits, _mv, _says, _trees}:
+      match r:
+        case Up.Deps{+ds, _ss, _es, _any, _sy, _tr, _asks, _bad}:
+          match dep:
+            case M.Dep{+dn, +dh, +de, +dsrc}:
+              %Equal.sym(M.Dep, d, M.Dep{dn, dh, de, dsrc}, h)
+                : {M.find(_ <> ds, m) == M.Dep{dn, dh, de, dsrc} : M.Dep}
+              %Equal.sym(Bool, String.eq(dn, m), True{}, e)
+                : {M.find.pick(_, M.Dep{dn, dh, de, dsrc}, M.find(ds, m)) == M.Dep{dn, dh, de, dsrc} : M.Dep}
+              {==}
+    case Up.Waits{more}:
+      Empty.absurd({M.find(deps.of(Up.deps.join(Up.Waits{more}, r)), m) == dep : M.Dep}, h)
+    case Up.Halts{why}:
+      Empty.absurd({M.find(deps.of(Up.deps.join(Up.Halts{why}, r)), m) == dep : M.Dep}, h)
 
 # LAW: one dependency of the walk. Its name either is the one looked up, and
 # then it is held and found as it was, or it is not, and the lookup goes on to
@@ -312,9 +443,8 @@ law find_walk.hit:
   for +t: List<&2, M.Dep>
   for +m: String
   for +e: {String.eq(hn, m) == hit : Bool}
-  for pre: {U.aim(U.chosen(only, m),
-    M.source.dep(M.find.pick(hit, M.Dep{hn, hh, he, hs}, M.find(t, m)))) == U.Hold{} : U.Aim}
-  for ih: {U.aim(U.chosen(only, m), M.source.dep(M.find(t, m))) == U.Hold{} : U.Aim}
+  for pre: {held(only, M.source.dep(M.find.pick(hit, M.Dep{hn, hh, he, hs}, M.find(t, m))), m) == True{} : Bool}
+  for ih: {held(only, M.source.dep(M.find(t, m)), m) == True{} : Bool}
     -> {M.find(deps.of(Up.deps.walk(rs, only, hub, t)), m) == M.find(t, m) : M.Dep}
   {M.find(deps.of(Up.deps.join(Up.dep.one(U.aim(U.chosen(only, hn), hs), rs, only, hub,
     M.Dep{hn, hh, he, hs}), Up.deps.walk(rs, only, hub, t))), m)
@@ -323,12 +453,11 @@ law find_walk.hit:
 def find_walk.hit(hit, rs, only, hub, hn, hh, he, hs, t, m, e, pre, ih):
   match hit:
     case True{}:
-      held_find(U.aim(U.chosen(only, hn), hs), rs, only, hub, hn, hh, he, hs,
-        Up.deps.walk(rs, only, hub, t), m, e,
-        Equal.trans(U.Aim, U.aim(U.chosen(only, hn), hs), U.aim(U.chosen(only, m), hs), U.Hold{},
-          Equal.cong(String, U.Aim, x => U.aim(U.chosen(only, x), hs), hn, m,
-            Str.string_eq_true(hn, m, e)),
-          pre))
+      left_find(Up.dep.one(U.aim(U.chosen(only, hn), hs), rs, only, hub, M.Dep{hn, hh, he, hs}),
+        Up.deps.walk(rs, only, hub, t), M.Dep{hn, hh, he, hs}, m, e,
+        held_left(U.chosen(only, hn), rs, only, hub, hn, hh, he, hs, {==},
+          Equal.trans(Bool, held(only, hs, hn), held(only, hs, m), True{},
+            Equal.cong(String, Bool, x => held(only, hs, x), hn, m, Str.string_eq_true(hn, m, e)), pre)))
     case False{}:
       Equal.trans(M.Dep,
         M.find(deps.of(Up.deps.join(Up.dep.one(U.aim(U.chosen(only, hn), hs), rs, only, hub,
@@ -348,7 +477,7 @@ law find_walk:
   for +hub: String
   for ds: List<&2, M.Dep>
   for +m: String
-  for pre: {U.aim(U.chosen(only, m), M.source.dep(M.find(ds, m))) == U.Hold{} : U.Aim}
+  for pre: {held(only, M.source.dep(M.find(ds, m)), m) == True{} : Bool}
   {M.find(deps.of(Up.deps.walk(rs, only, hub, ds)), m) == M.find(ds, m) : M.Dep}
 
 def find_walk(rs, only, hub, ds, m, pre):

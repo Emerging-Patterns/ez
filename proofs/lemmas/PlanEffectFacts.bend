@@ -721,7 +721,7 @@ def mv.stop_empty(nx, _listing, _replies, ok):
 
 # a dependency kept as it is, with the lines it says
 def kept(d: M.Dep, s: List<&2, String>) -> Up.Fate:
-  Up.Became{d, "", "", "", False{}, s, []}
+  Up.Became{d, "", "", [], False{}, s, []}
 
 # a fate with the pin it left kept, saying the lines given
 def still(f: Up.Fate, s: List<&2, String>) -> Up.Fate:

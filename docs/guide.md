@@ -328,9 +328,9 @@ The files rewritten are the `.bend` files `git ls-files` lists, the ones the
 lock reads, and only the import lines that name the old version change. A file
 git does not list keeps its old import, so `git add` it first. A tree under
 `.ez/`, a vendored package, is never rewritten, since its hash covers its
-bytes. `ez lock --upgrade` moves git dependencies the same way, to what the
-remote has now; a hub dependency moves only by an add, since its version is
-the pin.
+bytes. `ez lock --upgrade` moves dependencies the same way, a git one to what
+the remote has now and a hub one to its newest version (see
+[Upgrade](#upgrade)).
 
 ### Trying an unreleased version
 
@@ -513,20 +513,26 @@ names the command that fills it, `ez lock --upgrade --package bolt`.
 
 ## Upgrade
 
-`ez lock --upgrade` re-pins git dependencies and `[tools.*]` pins, then
-writes the lock. `--package NAME` limits that to one dependency or one tool,
-and every other ledger entry keeps its rev, tag and hash (EZ-RES-6).
+`ez lock --upgrade` moves hub dependencies to their newest versions, re-pins
+git dependencies and `[tools.*]` pins, then writes the lock. `--package NAME`
+limits that to one dependency or one tool, and every other ledger entry keeps
+its version, rev, tag and hash (EZ-RES-6).
 
 - A `tag` is re-resolved (EZ-RES-8).
 - A dependency with only a `rev` moves to the default branch tip when the
   pinned commit is an ancestor of it, and stays a commit pin. Otherwise the
   upgrade refuses (EZ-RES-5).
-- A hub dependency does not move (EZ-RES-4). `ez add <name>@<version>` moves
-  it, and every import line that names it (see
-  [Adding a dependency](#adding-a-dependency)). Do not edit its version in
-  ez.toml first: the add moves the imports from the version ez.toml records.
-- A tool pinned by its hub name does not move either. Edit the version in
-  ez.toml and run `ez lock`.
+- A hub dependency moves to the version the hub calls newest, and every import
+  line that names it moves with it. To take another version, use
+  `ez add <name>@<version>` (see [Adding a dependency](#adding-a-dependency)).
+  Do not edit the version in ez.toml first: both move the imports from the
+  version ez.toml records.
+- A hub dependency under a name of its own, `[deps.snap-old]` for a `snap`,
+  stays, since that is how a project keeps an older version. `--package
+  snap-old` moves it. Two names for one version stop the upgrade, since the
+  same import lines would move for both: `ez remove` one of them first.
+- A tool pinned by its hub name does not move. Edit the version in ez.toml and
+  run `ez lock`.
 - An empty tool pin is filled, its tag re-resolved and its `narHash` filled,
   the way a git dependency's is.
 - A pinned commit whose tree no longer hashes to the pin is a drift, and
