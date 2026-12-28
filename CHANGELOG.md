@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.42.0](https://github.com/Emerging-Patterns/ez/compare/v1.41.0...v1.42.0) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** ezhttp 0.33.0, snap 1.7.0, so a hub URL with a bad port says so ([#237](https://github.com/Emerging-Patterns/ez/issues/237)) ([2fdbe1d](https://github.com/Emerging-Patterns/ez/commit/2fdbe1d4b20a5ad6fd53930243c931494423a6e9))
+* read a package bend fetched itself, which has no manifest file ([#238](https://github.com/Emerging-Patterns/ez/issues/238)) ([ec20836](https://github.com/Emerging-Patterns/ez/commit/ec20836840c82d29292deae8df7cb61f838d03a3))
+
 ## [1.41.0](https://github.com/Emerging-Patterns/ez/compare/v1.40.0...v1.41.0) (2026-12-28)
 
 
