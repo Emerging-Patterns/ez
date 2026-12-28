@@ -181,6 +181,12 @@ def named(world: World) -> Bool:
 def hub(world: World) -> String:
   M.hub_of(read(world))
 
+# the World with another target and ref asked for
+def aimed(world: World, target: String, ref: String) -> World:
+  World{given, here, home, ledger, ignore, replies, hubs} = world
+  Args{_t, _r, entry, rename} = given
+  World{Args{target, ref, entry, rename}, here, home, ledger, ignore, replies, hubs}
+
 # the World with more of git's answers in it
 def more(world: World, rs: List<&2, Up.Reply>) -> World:
   World{args, here, home, ledger, ignore, replies, hubs} = world

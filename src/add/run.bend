@@ -9,7 +9,8 @@
 # the add, each package and name it reads, as `ez lock` answers them), and
 # goes on from where they leave the add, until nothing is left to ask. Then it
 # runs the planner's plan with the lock's effect runner (`Run.exec.plan`),
-# which exits 1 with the reason when the plan refuses. It decides nothing; that it
+# which exits 1 with the reason when the plan refuses. A hub package given
+# with no version has its version picked first (add/newest.bend). It decides nothing; that it
 # reads and executes faithfully is trusted in ez/app.bend.
 import Base
 import snap@1.7.0.0/main.bend as R
@@ -21,6 +22,8 @@ import ../lock/book.bend as Book
 import ../lock/lock.bend as L
 import ../relock/run.bend as Pins
 import ../hub/get.bend as Net
+import ../lock/plan.bend as LP
+import ./newest.bend as N
 import ./world.bend as A
 import ../ws/run.bend as WsRun
 import ./relock.bend as AR
@@ -76,6 +79,46 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
     case 1n+f:
       loop.step(Rd.round(ws, at), lib, line, ws, at, now => loop(f, lib, line, ws, now))
 
+# the loop for an add of this target, with the ref a workspace gives it
+def run.started(+lib: String, +line: Net.Line, +ws: Rel.Ws, ls: W.Listing, +aw: A.World, +to: String) -> IO(Unit):
+  loop(rounds(), lib, line, ws,
+    Rd.settle(ws, AR.World{A.aimed(aw, to, O.ref(ws, A.home(aw), to, A.ref(aw))), ls, []}))
+
+# whether anything by this name is where ez runs, asked only of a word that
+# can name a hub package
+def run.here(bare: Bool, +target: String) -> IO(Bool):
+  match bare:
+    case True{}:
+      do IO<Bool>:
+        +ck : String <- R.exec(["test", "-e", target])
+        return R.ok(ck)
+    case False{}:
+      IO.pure(Bool, True{})
+
+# the add, once its target is settled (add/newest.bend). Only the first step
+# asks, so one that still does has nothing to go on with, and is refused.
+def run.settled(st: N.Step, +lib: String, go: String -> IO(Unit)) -> IO(Unit):
+  match st:
+    case N.Go{target}:
+      go(target)
+    case N.Ask{_asks}:
+      Run.exec.plan(lib, LP.Plan{[], LP.Refused{"ez: the hub was asked for a version twice"}})
+    case N.Stop{why}:
+      Run.exec.plan(lib, LP.Plan{[], LP.Refused{why}})
+
+# the first step taken: the hub asked for a name's newest version when the
+# planner asks for it
+def run.first(st: N.Step, +lib: String, line: Net.Line, +aw: A.World, go: String -> IO(Unit)) -> IO(Unit):
+  match st:
+    case N.Ask{asks}:
+      do IO<Unit>:
+        rs : List<&2, W.Reply> <- Run.answer.all(lib, line, asks)
+        run.settled(N.next(rs, aw), lib, go)
+    case N.Go{target}:
+      go(target)
+    case N.Stop{why}:
+      run.settled(N.Stop{why}, lib, go)
+
 # `ez add <target> [ref] [entry.bend] [--rename NAME]`
 def run(  # noqa: L001 IO entry of the command
   +target: String,
@@ -95,5 +138,8 @@ def run(  # noqa: L001 IO entry of the command
     +line : Net.Line <- Net.fetch.line()
     +pins : L.Pins <- Pins.pins(lib, line, String.trim(R.text(pwd)), ws, led, ls)
     +all : Rel.Ws <- IO.pure(Rel.Ws, O.ws(ws, pins))
-    loop(rounds(), lib, line, all, Rd.settle(all, AR.World{A.World{A.Args{target, O.ref(all, home, target, ref), entry,
-      rename}, String.trim(R.text(pwd)), home, O.own(led, pins), F.text_of(ig), [], []}, ls, []}))
+    near : Bool <- run.here(N.bare(target), target)
+    +aw : A.World <- IO.pure(A.World, A.World{A.Args{target, ref, entry, rename}, String.trim(R.text(pwd)),
+      home, O.own(led, pins), F.text_of(ig), [], []})
+    run.first(N.step(near, O.member.named(all, target), O.pins.deps(all), aw), lib, line, aw, to =>
+      run.started(lib, line, all, ls, aw, to))

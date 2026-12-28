@@ -420,6 +420,10 @@ entry = "main.bend"
 hash = "0xd9a2fae439ac7ff9e21e0853948f94fe"
 hub = "bend-collections@1.0.0.0"
 entry = "main.bend"
+[deps.ezjson]
+hash = "0x597f8af3f77d8983aacfa076df42d235"
+hub = "ezjson@1.5.0.0"
+entry = "main.bend"
 [tools]
 [tools.bolt]
 hub = "bolt@1.90.0.0"

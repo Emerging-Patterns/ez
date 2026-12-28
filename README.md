@@ -110,6 +110,7 @@ git init myapp && cd myapp
 ez init myapp --description "my first app"
                                  # ez.toml, .gitignore, main.bend, src/lib.bend
 git add -A
+ez add ezjson                    # add the newest version of a hub package
 ez add Emerging-Patterns/snap    # pin a git package and lock; prints its import line
                                  # import it in main.bend, then `git add main.bend`
 ez lock                          # lock what the listed files import

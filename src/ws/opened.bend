@@ -173,6 +173,40 @@ def joint.deps(jj: J.Joint) -> List<&2, M.Dep>:
       M.Manifest{_n, _e, _b, _h, _pa, _pv, ds, _ts} = mm
       ds
 
+# every dependency of a workspace, none for a project of its own
+def pins.deps(at: Rel.Ws) -> List<&2, M.Dep>:
+  match at:
+    case Rel.Own{}:
+      []
+    case Rel.Inside{root}:
+      Rel.Rooted{_dir, _rel, book, found, listing, _lock} = root
+      joint.deps(J.joint(book, found, J.files(listing)))
+
+# whether some member was found
+def member.found(got: Maybe<&2, J.Member>) -> Bool:
+  match got:
+    case None{}:
+      False{}
+    case Some{_mb}:
+      True{}
+
+# whether a member of these ledgers has this `[package] name`
+def member.read(rd: J.Read, +name: String) -> Bool:
+  match rd:
+    case J.Unread{_why}:
+      False{}
+    case J.Read{ms}:
+      member.found(J.named(ms, name))
+
+# whether a workspace has a member of this name
+def member.named(at: Rel.Ws, +name: String) -> Bool:
+  match at:
+    case Rel.Own{}:
+      False{}
+    case Rel.Inside{root}:
+      Rel.Rooted{_dir, _rel, book, found, listing, _lock} = root
+      member.read(J.resolved(book, found, J.files(listing)), name)
+
 # the ref `ez add <target> [ref]` goes on with: in a workspace, the pin the
 # workspace already records for the source (laws/WorkspaceOnePinPerSource.bend)
 def ref(at: Rel.Ws, +home: String, +target: String, +given: String) -> String:

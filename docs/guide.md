@@ -150,8 +150,12 @@ read, so they only meet values you typed or edited in.
 `ez add <target> [ref] [entry.bend] [--rename NAME]` vendors a git package and
 records it in the ledger. On success it prints the import line for the
 entry's path inside the package, the line `ez publish` prints (EZ-RES-2).
-`ez add <name>@<version> [entry.bend]` records a hub package by its name
-instead (see "Named imports" below).
+`ez add <name>[@<version>] [entry.bend]` records a hub package by its name
+instead (see "Named imports" below). With no version it takes the newest:
+
+```bash
+ez add ezjson                        # records ezjson@1.5.0.0
+```
 
 ### Targets
 
@@ -168,6 +172,12 @@ instead (see "Named imports" below).
   `-`, 1 to 64 characters, then `@` and four numbers like `1.0.0.0`) is that
   package on the hub. A git URL, `git@host:path` or `owner/repo` never is.
   Write `./` in front of a directory with such a name.
+- For `ez add`, a hub package's name alone (`ezjson`) is its newest version on
+  the hub, unless a file or directory of that name is where ez runs, which is
+  then the path it names (`laws/BareNameAddsNewest.bend`). In a workspace, a
+  package another member records and this one does not takes the version
+  recorded there. The name of a member is refused: a member is depended on by
+  a section (see [Depending on a member](#depending-on-a-member)).
 
 A relative path is recorded as it was given, relative to the project, which
 is the directory ez runs in, since every command reads `ez.toml` from there.
@@ -305,6 +315,7 @@ same command:
 
 ```bash
 ez add ezsys@0.2.0.0                 # was ezsys@0.1.0.0
+ez add ezsys                         # to the newest there is
 ```
 
 ```text

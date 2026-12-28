@@ -63,7 +63,7 @@ def spec.init() -> Shake.Sub:
 def spec.add() -> Shake.Sub:
   Shake.sub("add", "record a git or hub package",
     [
-      Shake.pos("target", "owner/repo, git url, path, or name@version", True{}, None{},
+      Shake.pos("target", "owner/repo, git url, path, or hub name[@version]", True{}, None{},
         []),
       Shake.pos("ref", "commit, tag or branch", False{}, None{}, []),
       Shake.pos("entry", "entry file", False{}, None{}, []),

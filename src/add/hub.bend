@@ -161,7 +161,7 @@ def early(+world: A.World) -> String:
   Bool.pick(String,
     Bool.or(String.is_empty(A.ref(world)), String.is_empty(A.entry.arg(world))),
     Named.hub.why(A.deps(world), key(world), nv(world), A.rename(world)),
-    "ez: " ++ nv(world) ++ " pins its version; the word after it is the entry, " ++
+    "ez: " ++ nv(world) ++ " takes no ref; the word after it is the entry, " ++
       "and there is only one")
 
 # a refusal the ledger alone decides
