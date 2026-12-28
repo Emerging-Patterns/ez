@@ -1,6 +1,6 @@
 # proofs of laws/VersionNamesBuild.bend
 import Base
-import shake@0.9.0.0/main.bend as Shake
+import shake@0.10.0.0/main.bend as Shake
 import ../src/ez/version.bend as V
 import ../src/ez/line.bend as L
 import ../src/ws/doctor.bend as Doc
