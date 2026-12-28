@@ -9,9 +9,7 @@
 # text that is the SHA-256 of the file's bytes, which is what `bend
 # --publish` and the hub compute. Proved in bend-collections@1.0.0.0
 # (proofs/crypto/sha/packed) against an executable FIPS 180-4 specification;
-# ez's gate does not re-check it. That proof checks on Bend 2.0.40. On 2.0.41
-# its lemma `mod_quotient` has to name Base's new `Nat.mod.go`, and then it
-# checks there too, the code unchanged. Collision resistance is also assumed.
+# ez's gate does not re-check it. Collision resistance is also assumed.
 import Base
 import bend-collections@1.0.0.0/src/crypto/sha/packed/sha256.bend as S
 
