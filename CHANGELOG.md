@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.0](https://github.com/Emerging-Patterns/ez/compare/v1.35.0...v1.36.0) (2026-12-28)
+
+
+### Features
+
+* pin a tool by its hub name ([#223](https://github.com/Emerging-Patterns/ez/issues/223)) ([ace244f](https://github.com/Emerging-Patterns/ez/commit/ace244f18dcb09a2c22fab21f8617ace52d763c9))
+
 ## [1.35.0](https://github.com/Emerging-Patterns/ez/compare/v1.34.0...v1.35.0) (2026-12-28)
 
 
