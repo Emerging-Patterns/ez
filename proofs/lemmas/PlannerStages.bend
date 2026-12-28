@@ -365,3 +365,31 @@ def gone_file(open, w, miss):
 
 def L2.tool_refuses_missing_entry(w, miss):
   fin(w, gone_file(TP.file.asks(w), w, miss))
+
+# LAW: a World whose target refuses is refused past a cache root
+law gone_root:
+  for m: Maybe<&2, String>
+  for +w: TW.World
+  for h: {TP.refuses.plan(TP.plan.v(TP.decide.src(TP.src(w), w), w)) == True{} : Bool}
+  {TP.refuses.plan(TP.plan.v(TP.decide.root(m, w), w)) == True{} : Bool}
+
+def gone_root(m, _w, h):
+  match m:
+    case None{}:
+      {==}
+    case Some{_r}:
+      h
+
+# LAW: and past a link directory
+law gone_bin:
+  for none: Bool
+  for +w: TW.World
+  for h: {TP.refuses.plan(TP.plan.v(TP.decide.src(TP.src(w), w), w)) == True{} : Bool}
+  {TP.refuses.plan(TP.plan.v(TP.decide.bin(none, w), w)) == True{} : Bool}
+
+def gone_bin(none, w, h):
+  match none:
+    case True{}:
+      {==}
+    case False{}:
+      gone_root(TW.cache.of(w), w, h)

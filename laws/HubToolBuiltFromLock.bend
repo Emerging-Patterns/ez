@@ -17,6 +17,7 @@ import ../src/toml/toml.bend as T
 import ../src/ledger/manifest.bend as M
 import ../src/lock/lock.bend as L
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/lock/plan.bend as P
 import ../src/ez/target.bend as Tgt
 import ../src/tool/world.bend as TW
@@ -61,6 +62,8 @@ law hub_pin_src:
   for named: {TP.unpinned(m, TW.target(w)) == False{} : Bool}
   for lock: {TW.lock(w) == Some{ss} : Maybe<&2, List<&2, T.Sect>>}
   for pinned: {String.is_empty(M.tool.name(TP.pin.in(ss, TW.target(w)))) == False{} : Bool}
+  for held: {Book.tool.held("", M.tool.find(TP.tools.of(m), TW.target(w)), TP.pin.in(ss, TW.target(w)))
+    == True{} : Bool}
   for hub: {M.tool.source(TP.pin.in(ss, TW.target(w))) == M.Hub{nv} : M.Source}
   {TP.src(w) == TP.HubPin{TW.target(w), nv, TP.hub.hash(ss, nv),
     TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))), M.tool.entry(TP.pin.in(ss, TW.target(w)))),

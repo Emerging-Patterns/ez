@@ -19,8 +19,9 @@ import ../src/tool/plan.bend as TP
 # ---------------------------------------------------------------------------
 # laws/ToolTargetBuildsPin.bend: what a target builds
 
-# LAW: a name the project's ledger pins, that the lock pins in a git repo, is
-# the pin the lock records under it, `ss` being the lock's tables
+# LAW: a name the project's ledger pins, that the lock pins in a git repo as
+# the ledger asks for it (laws/EditedToolPinRefused.bend), is the pin the lock
+# records under it, `ss` being the lock's tables
 law tool_pin_src:
   for +w: TW.World
   for +m: M.Manifest
@@ -29,6 +30,8 @@ law tool_pin_src:
   for named: {TP.unpinned(m, TW.target(w)) == False{} : Bool}
   for lock: {TW.lock(w) == Some{ss} : Maybe<&2, List<&2, T.Sect>>}
   for pinned: {String.is_empty(M.tool.name(TP.pin.in(ss, TW.target(w)))) == False{} : Bool}
+  for held: {Book.tool.held("", M.tool.find(TP.tools.of(m), TW.target(w)), TP.pin.in(ss, TW.target(w)))
+    == True{} : Bool}
   for git: {M.source.is_git(M.tool.source(TP.pin.in(ss, TW.target(w)))) == True{} : Bool}
   {TP.src(w) == TP.Pin{TW.target(w),
     M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),

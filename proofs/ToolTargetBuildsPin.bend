@@ -6,6 +6,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/git/git.bend as Git
 import ../src/toml/toml.bend as T
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/ez/target.bend as Tgt
 import ../src/tool/world.bend as TW
 import ../src/tool/plan.bend as TP
@@ -39,15 +40,19 @@ def git_pin(src, ss, name, over, git):
     case M.Member{_path, _nv}:
       Eq.bit.absurd(&2, {TP.Pin{name, "", "", over} == TP.Pin{name, "", "", over} : TP.Src}, git)
 
-def Laws.tool_pin_src(w, m, ss, led, named, lock, pinned, git):
+def Laws.tool_pin_src(w, m, ss, led, named, lock, pinned, held, git):
   +pin = TP.pin.in(ss, TW.target(w))
+  +asked = M.tool.find(TP.tools.of(m), TW.target(w))
   +over = TP.over.of(M.tool.bin(pin), M.tool.entry(pin))
   +goal : TP.Src = TP.Pin{TW.target(w), M.source.url(M.tool.source(pin)), M.source.rev(M.tool.source(pin)), over}
   %Equal.sym(M.Read, TW.project(w), M.Good{m}, led) : {TP.src.read(_, w) == goal : TP.Src}
-  %Equal.sym(Bool, TP.unpinned(m, TW.target(w)), False{}, named) : {TP.src.pick(_, w) == goal : TP.Src}
-  %Equal.sym(Maybe<&2, List<&2, T.Sect>>, TW.lock(w), Some{ss}, lock) : {TP.pinned(_, TW.target(w)) == goal : TP.Src}
+  %Equal.sym(Bool, TP.unpinned(m, TW.target(w)), False{}, named) : {TP.src.pick(_, asked, w) == goal : TP.Src}
+  %Equal.sym(Maybe<&2, List<&2, T.Sect>>, TW.lock(w), Some{ss}, lock)
+    : {TP.pinned(_, asked, TW.target(w)) == goal : TP.Src}
   %Equal.sym(Bool, String.is_empty(M.tool.name(pin)), False{}, pinned)
-    : {TP.pin.go(_, pin, ss, TW.target(w)) == goal : TP.Src}
+    : {TP.pin.go(_, Book.tool.held("", asked, pin), pin, ss, TW.target(w)) == goal : TP.Src}
+  %Equal.sym(Bool, Book.tool.held("", asked, pin), True{}, held)
+    : {TP.pin.held(_, pin, ss, TW.target(w)) == goal : TP.Src}
   git_pin(M.tool.source(pin), ss, TW.target(w), over, git)
 
 def Laws.tool_lock_is_the_file(_act, _target, _want, _here, _env, _bend, _ledger, _body, _rs, _us):
@@ -73,7 +78,7 @@ def Laws.tool_free_src(w, m, led, free):
   %Equal.sym(M.Read, TW.project(w), M.Good{m}, led)
     : {TP.src.read(_, w) == TP.Free{Tgt.classify(TW.target(w))} : TP.Src}
   %Equal.sym(Bool, TP.unpinned(m, TW.target(w)), True{}, free)
-    : {TP.src.pick(_, w) == TP.Free{Tgt.classify(TW.target(w))} : TP.Src}
+    : {TP.src.pick(_, M.tool.find(TP.tools.of(m), TW.target(w)), w) == TP.Free{Tgt.classify(TW.target(w))} : TP.Src}
   {==}
 
 def Laws.tool_free_rev(w, url, slug, text, s, said):
