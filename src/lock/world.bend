@@ -374,6 +374,30 @@ def laid.hub(
 ) -> Maybe<&2, Answer>:
   laid.recorded(L.records.hub(T.sects(T.parse(text)), hub, hash), hash, manifest, ss)
 
+# the manifest of the files a lock records for a package, "" when it records
+# none
+def recorded(text: String, +hash: String) -> String:
+  L.pack.manifest(L.pack_of(T.sects(T.parse(text)), hash))
+
+# a recorded manifest, once the texts beside it were judged
+def bare.judged(verdict: Verdict, manifest: String) -> Maybe<&2, String>:
+  match verdict:
+    case Ok{_fs, _ss}:
+      Some{manifest}
+    case No{_why}:
+      None{}
+    case Named{_names}:
+      None{}
+
+# the manifest of a tree under BEND_LIB that has none beside it, which is how
+# bend lays a package it fetched (laws/BareTreeReadByLock.bend). `text` is the
+# project's lock, and `ss` the texts of the files it records for the hash, as
+# the tree holds them. The recorded manifest is the tree's when those texts
+# pass every check a manifest beside them would have to pass.
+def bare(text: String, +hash: String, +ss: List<&2, String>) -> Maybe<&2, String>:
+  +manifest = recorded(text, hash)
+  bare.judged(body(hash, manifest, ss), manifest)
+
 # a workspace member's package, by how it arrived. Its tree is the committed
 # one, read from the workspace as a tree under BEND_LIB is read, and judged
 # by its bytes alone, as any tree there is; only the hub could serve it

@@ -155,6 +155,27 @@ def disk.all(+dir: String, fs: List<&2, K.Item>) -> IO(List<&2, String>):
         rest : List<&2, String> <- disk.all(dir, t)
         return F.text_of(m) <> rest
 
+# the manifest beside a tree, or, for one that has none, the one the lock
+# records for it when the files there are the package's (`W.bare`)
+def manifest.or(got: Maybe<&2, String>, +dir: String, +hash: String) -> IO(Maybe<&2, String>):
+  match got:
+    case Some{text}:
+      IO.pure(Maybe<&2, String>, Some{text})
+    case None{}:
+      do IO<Maybe<&2, String>>:
+        lock : Maybe<&2, String> <- F.read(W.lockfile())
+        +text : String <- IO.pure(String, F.text_of(lock))
+        ss : List<&2, String> <- disk.all(dir, L.manifest.files(String.lines(W.recorded(text, hash))))
+        return W.bare(text, hash, ss)
+
+# a package's manifest under BEND_LIB. ez lays one beside the files, and bend,
+# which lays the packages it fetches itself, does not.
+def manifest.at(+lib: String, +hash: String) -> IO(Maybe<&2, String>):
+  +dir = lib ++ "/" ++ hash
+  do IO<Maybe<&2, String>>:
+    m : Maybe<&2, String> <- F.read(dir ++ "/manifest")
+    manifest.or(m, dir, hash)
+
 # a hub package, from the tree under BEND_LIB when it answers for the hub, and
 # from the hub when it does not
 def hub.pick(laid: Maybe<&2, W.Answer>, +line: Net.Line, +hub: String, +hash: String) -> IO(IO(W.Answer)):
@@ -185,7 +206,7 @@ def hub.seen(
 # a hub package
 def answer.laid(+lib: String, +line: Net.Line, +hub: String, +hash: String) -> IO(IO(W.Answer)):
   do IO<IO(W.Answer)>:
-    m : Maybe<&2, String> <- F.read(lib ++ "/" ++ hash ++ "/manifest")
+    m : Maybe<&2, String> <- manifest.at(lib, hash)
     hub.seen(m, lib, line, hub, hash)
 
 # a tree under BEND_LIB, as it is
@@ -278,7 +299,7 @@ def git.seen(
 # a git package
 def answer.git(+lib: String, +hash: String, +url: String, +rev: String, +entry: String) -> IO(W.Answer):
   do IO<W.Answer>:
-    m : Maybe<&2, String> <- F.read(lib ++ "/" ++ hash ++ "/manifest")
+    m : Maybe<&2, String> <- manifest.at(lib, hash)
     git.seen(m, lib, hash, url, rev, entry)
 
 # a package, from where its source says
@@ -813,7 +834,7 @@ def settle.one(rp: W.Reply, +lib: String) -> IO(W.Reply):
   W.Reply{+ask, answer} = rp
   +hash = W.ask.hash(ask)
   do IO<W.Reply>:
-    got : Maybe<&2, String> <- F.read(lib ++ "/" ++ hash ++ "/manifest")
+    got : Maybe<&2, String> <- manifest.at(lib, hash)
     settle.seen(got, ask, answer, lib, hash)
 
 # every member's package, so

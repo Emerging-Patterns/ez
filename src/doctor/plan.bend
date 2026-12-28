@@ -688,15 +688,15 @@ def fresh.named(as: List<&2, W.Ask>, +lw: W.World, +text: String) -> Note:
 
 # the lock, once every question the lock planner asks is known: when none is
 # left, its names, then what it decided; when some are, they are about
-# packages BEND_LIB does not hold, and doctor does not ask the network for
-# them
+# packages BEND_LIB does not hold as they were published, and doctor does not
+# ask the network for them
 def fresh.away(as: List<&2, W.Ask>, +lw: W.World, +text: String) -> Note:
   match as:
     case []:
       fresh.named(P.wants.names(lw), lw, text)
     case h <> t:
       Note{True{}, DW.lockfile() ++ ": not checked, since BEND_LIB lacks " ++
-        String.join(ask.hashes(h <> t), " ") ++ " and doctor does not use the network"}
+        String.join(ask.hashes(h <> t), " ") ++ " or holds other files under it; run ez fetch"}
 
 # the check over the sources git listed. Sources git could not list are the
 # drift report's to say.
