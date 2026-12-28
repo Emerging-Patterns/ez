@@ -426,6 +426,9 @@ Checks:
   rewritten already records it from the same hub and the tree passes the
   checks above. Otherwise it is fetched from the hub, so relocking a project
   whose packages are all in place needs no network for them.
+- A tree with no `manifest` file beside it, which is how bend leaves a package
+  it fetched itself, is read by the files the lock records for it. `ez fetch`
+  and `ez doctor` read one the same way.
 - A hash neither the ledger nor the lock names is fetched from the hub. When the hub does
   not have it, the lock says the ledger does not name it and exits 1.
 - A lock whose hashes, paths or values would not read back (a repeated hash,

@@ -9,8 +9,8 @@
 # is asked through run/bend since it has answered the question two ways over
 # its versions. The library is listed with `ls`, the sources are read as
 # `ez lock` reads them (`Run.read.listing`), and a package's tree is read
-# from under BEND_LIB as `ez lock` reads one there (`Run.disk.all`), and
-# never fetched, and a name's file under `BEND_LIB/names` is read as it
+# from under BEND_LIB as `ez lock` reads one there (`Run.manifest.at`,
+# `Run.disk.all`), and never fetched, and a name's file under `BEND_LIB/names` is read as it
 # is. None of these writes anything, and the plan writes nothing either. It
 # decides nothing; that it reads and executes faithfully is trusted in
 # ez/app.bend.
@@ -54,10 +54,13 @@ def tree.seen(got: Maybe<&2, String>, +dir: String) -> IO(DW.Answer):
       IO.pure(DW.Answer, DW.Away{})
 
 # a package's tree under the library directory
-def tree(+dir: String) -> IO(DW.Answer):  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/app.bend)
+def tree(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/app.bend)
+  +lib: String,
+  +hash: String
+) -> IO(DW.Answer):
   do IO<DW.Answer>:
-    m : Maybe<&2, String> <- F.read(dir ++ "/manifest")
-    tree.seen(m, dir)
+    m : Maybe<&2, String> <- Run.manifest.at(lib, hash)
+    tree.seen(m, lib ++ "/" ++ hash)
 
 # one question, answered. `lib` is the library directory the planner names.
 def answer(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/app.bend)
@@ -78,7 +81,7 @@ def answer(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez
         l : W.Listing <- Run.read.listing()
         return DW.Listed{l}
     case DW.Tree{a}:
-      tree(lib ++ "/" ++ W.ask.hash(a))
+      tree(lib, W.ask.hash(a))
     case DW.Name{nv}:
       do IO<DW.Answer>:
         m : Maybe<&2, String> <- F.read(lib ++ "/names/" ++ nv)

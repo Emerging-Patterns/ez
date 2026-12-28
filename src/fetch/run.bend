@@ -38,10 +38,9 @@ def laid(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/a
   +lib: String,
   +hash: String
 ) -> IO(W.Answer):
-  +dir = lib ++ "/" ++ hash
   do IO<W.Answer>:
-    m : Maybe<&2, String> <- F.read(dir ++ "/manifest")
-    laid.seen(m, dir)
+    m : Maybe<&2, String> <- Run.manifest.at(lib, hash)
+    laid.seen(m, lib ++ "/" ++ hash)
 
 # a package's answer, as this planner reads it
 def answer.read(a: IO(W.Answer)) -> IO(FW.Answer):
