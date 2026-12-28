@@ -7,8 +7,9 @@
 #
 # A git dependency with a tag is re-resolved to that tag; one with only a
 # commit fast-forwards to the default branch tip when the pin is an ancestor
-# of it. A hub dependency is left, because the hash is the pin. `--package`
-# selects one dependency or tool, and no other entry is asked about. A tool
+# of it. A hub dependency moves to the newest version the hub names
+# (`dep.newer`, laws/UpgradeMovesHub.bend). `--package` selects one dependency
+# or tool, and no other entry is asked about. A tool
 # pin with no commit or no NAR hash is filled here and nowhere else. A moved
 # dependency marked `vendor = true` has its new tree committed under
 # `.ez/lib` and its old one removed, the gitignore allowlist is derived again
@@ -28,7 +29,9 @@ import ../ledger/ignore.bend as I
 import ../git/git.bend as Git
 import ../pkg/pkg.bend as K
 import ../pkg/path.bend as Path
+import ../pkg/entry.bend as Ent
 import ../hub/hub.bend as Web
+import ../hub/newest.bend as New
 import ../share/sha.bend as Sha
 import ../share/say.bend as Say
 import ../ez/named.bend as Named
@@ -51,7 +54,7 @@ type Ask is Data:
   Tree{url: String, rev: String, entry: String}  # a checkout at rev: narHash, root, the package its entry reaches
   Weigh{url: String, rev: String}                # a checkout at rev, narHash only, for a tool
   HubHas{hub: String, hash: String}              # the hub's manifest for a hash a dependency moved to
-  HubName{hub: String, nv: String}               # the hub's hash for a name and version, for `ez lock`
+  HubName{hub: String, nv: String}               # what the hub says of a name: its hash at a version, or its newest
   Ignore{}                                       # `.gitignore`, "" when missing
   Sources{}                                      # every `.bend` file outside `.ez` and `.git`
   Committed{}                                    # every `.bend` file git tracks, for a git ask's name (lock/open.bend)
@@ -604,19 +607,19 @@ def hash.kept(+pin: String, +manifest: String) -> String:
 # one dependency
 
 # what one dependency became: its entry in the ledger the upgrade leaves, the
-# committed tree to remove ("" for none), its new hash, the hash an import
-# must stop naming ("" for none), whether it moved, what a person is told, and
-# the tree checked out at its new rev. Or the questions still open, or why the
-# upgrade refuses.
+# committed tree to remove ("" for none), its new hash, what an import line
+# must stop naming and what it names instead, whether it moved, what a person
+# is told, and the tree checked out at its new rev. Or the questions still
+# open, or why the upgrade refuses.
 type Fate is Data:
-  Became{dep: M.Dep, old: String, new: String, prev: String, moved: Bool,
+  Became{dep: M.Dep, old: String, new: String, edits: List<&2, U.Swap>, moved: Bool,
     says: List<&2, String>, trees: List<&2, Laid>}
   Waits{asks: List<&2, Ask>}
   Halts{why: String}
 
 # a dependency left as it was
 def stay(dep: M.Dep, says: List<&2, String>) -> Fate:
-  Became{dep, "", "", "", False{}, says, []}
+  Became{dep, "", "", [], False{}, says, []}
 
 # the old hash, or "" when it did not change
 def swap.hash(same: Bool, +old: String) -> String:
@@ -633,6 +636,14 @@ def swap.of(vend: Bool, +old: String, +new: String) -> String:
       ""
     case True{}:
       swap.hash(String.eq(old, new), old)
+
+# a moved hash, kept only when there is one
+def swaps.put(empty: Bool, +old: String, +new: String, rest: List<&2, U.Swap>) -> List<&2, U.Swap>:
+  match empty:
+    case True{}:
+      rest
+    case False{}:
+      U.Swap{old, new} <> rest
 
 # a line, only when there is something to say
 def line.if(say: Bool, +text: String) -> List<&2, String>:
@@ -656,7 +667,7 @@ def dep.moved(
   +old = M.dep.hash(dep)
   +drop = swap.of(M.source.vendor(src), old, hash)
   +prev = swap.hash(String.eq(old, hash), old)
-  Became{U.retarget(dep, rev, hash, root, nar), drop, hash, prev, True{},
+  Became{U.retarget(dep, rev, hash, root, nar), drop, hash, swaps.put(String.is_empty(prev), prev, hash, []), True{},
     say.move(name, M.source.rev(src), rev, branch) <>
       List.append(&2, String,
         line.if(Bool.not(String.is_empty(prev)), name ++ ": imports " ++ old ++ " -> " ++ hash),
@@ -784,29 +795,151 @@ def dep.tip(tip: Tip, +rs: List<&2, Reply>, +hub: String, +dep: M.Dep) -> Fate:
     case TipNo{why}:
       Halts{why}
 
-# why a pin is held, said for its source: a hub name is a pin an add moves, a
-# hub package with no name is pinned by its hash, and a workspace member is
-# the committed tree
-def held.why(src: M.Source) -> String:
+# ---------------------------------------------------------------------------
+# one hub dependency (laws/UpgradeMovesHub.bend)
+
+# what the hub says of a package's versions: this one is the newest, or that
+# one is, with its hash and the file it is taken from; a question still to
+# ask; or why it cannot be told
+type Newer is Data:
+  Newest{}
+  Newer{nv: String, hash: String, entry: String}
+  NewAsk{ask: Ask}
+  NewNo{why: String}
+
+# the newest version's package, once its manifest is known to be the one its
+# hash names. The entry is the one an add of it picks (pkg/entry.bend).
+def newer.body(right: Bool, +nv: String, +hash: String, +body: String) -> Newer:
+  match right:
+    case True{}:
+      Newer{nv, hash, Ent.pick(True{}, Named.hub.part(nv), L.manifest.files(String.lines(body)), "")}
+    case False{}:
+      NewNo{"ez: the hub's manifest for " ++ nv ++ " does not hash to " ++ hash}
+
+def newer.got(got: Web.Got, +nv: String, +hash: String) -> Newer:
+  match got:
+    case Web.Have{+body}:
+      newer.body(String.eq(hash.of(body), hash), nv, hash, body)
+    case Web.Miss{why}:
+      NewNo{"ez: " ++ nv ++ " is " ++ hash ++ ", and the hub did not serve it (" ++ why ++ ")"}
+
+def newer.served(got: Heard, ask: Ask, +nv: String, +hash: String) -> Newer:
+  match got:
+    case Open{}:
+      NewAsk{ask}
+    case Heard{answer}:
+      match answer:
+        case HubSaid{served}:
+          newer.got(served, nv, hash)
+        case Miss{why}:
+          NewNo{why}
+        case _:
+          NewNo{"ez: the hub was not answered with what it served"}
+
+# whether an answer names a version of the package that was asked about: a
+# `<name>@<version>` the hub rules in, of that name, and a `0x` hash
+def newer.ok(+part: String, +nv: String, +hash: String) -> Bool:
+  Bool.and(String.eq(Named.hub.part(nv), part), Bool.and(K.name.ok(nv), L.hash.ok(hash)))
+
+def newer.named(ok: Bool, +rs: List<&2, Reply>, +hub: String, +part: String, +nv: String, +hash: String) -> Newer:
+  match ok:
+    case True{}:
+      +ask : Ask = HubHas{hub, hash}
+      newer.served(heard(rs, ask), ask, nv, hash)
+    case False{}:
+      NewNo{"ez: the hub at " ++ hub ++ " did not say which version of " ++ part ++ " is the newest"}
+
+# the newest version, against the one the ledger has
+def newer.other(same: Bool, +rs: List<&2, Reply>, +hub: String, +part: String, +nv: String, +hash: String) -> Newer:
+  match same:
+    case True{}:
+      Newest{}
+    case False{}:
+      newer.named(newer.ok(part, nv, hash), rs, hub, part, nv, hash)
+
+def newer.latest(latest: New.Latest, +rs: List<&2, Reply>, +hub: String, +was: String) -> Newer:
+  New.Latest{+nv, +hash} = latest
+  newer.other(String.eq(nv, was), rs, hub, Named.hub.part(was), nv, hash)
+
+def newer.said(said: Said, +rs: List<&2, Reply>, +hub: String, +was: String) -> Newer:
+  match said:
+    case Said{text}:
+      newer.latest(New.latest(text), rs, hub, was)
+    case Unsaid{why}:
+      NewNo{"ez: the hub at " ++ hub ++ " did not say which versions " ++ Named.hub.part(was) ++ " has (" ++ why ++ ")"}
+    case Unasked{ask}:
+      NewAsk{ask}
+
+# whether the hub has a newer version of the package than `was`, a
+# `<name>@<version>`
+def newer(+rs: List<&2, Reply>, +hub: String, +was: String) -> Newer:
+  newer.said(text.said(rs, HubName{hub, Named.hub.part(was)}), rs, hub, was)
+
+# a hub dependency at another version, and what its imports name then: that
+# version, or its hash where they named the old hash
+def dep.newer(got: Newer, +dep: M.Dep, +was: String) -> Fate:
+  match got:
+    case Newest{}:
+      stay(dep, [M.dep.name(dep) ++ ": unchanged " ++ was])
+    case Newer{+nv, +hash, entry}:
+      M.Dep{+name, +old, _entry, _src} = dep
+      Became{M.Dep{name, hash, entry, M.Hub{nv}}, "", hash,
+        swaps.put(String.is_empty(old), old, hash, [U.Swap{was, nv}]), True{}, [say.move(name, was, nv, "")], []}
+    case NewAsk{ask}:
+      Waits{[ask]}
+    case NewNo{why}:
+      Halts{why}
+
+# the `<name>@<version>` an upgrade looks for a newer version of, "" for none.
+# An entry named by `--package` is asked about, and without one every entry
+# whose name is its package's. One kept under another name stays, since that
+# is how a project keeps an older version (docs/guide.md).
+def follows(src: M.Source, all: Bool, +name: String) -> String:
+  match src:
+    case M.Hub{+nv}:
+      Bool.pick(String, Bool.or(Bool.not(all), String.eq(name, Named.hub.part(nv))), nv, "")
+    case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
+      ""
+    case M.Member{_path, _nv}:
+      ""
+
+# why a pin that was asked about is held, said for its source: a hub package
+# with no name is pinned by its hash, one under a name of its own is moved by
+# that name, and a workspace member is the committed tree
+def held.why(src: M.Source, +name: String) -> String:
   match src:
     case M.Hub{+nv}:
       Bool.pick(String, String.is_empty(nv), ": pinned by its hash",
-        ": pinned at " ++ nv ++ "; `ez add " ++ Named.hub.part(nv) ++ "@<version>` moves it and its imports")
+        ": stays at " ++ nv ++ ", under a name of its own; `ez lock --upgrade --package " ++ name ++ "` moves it")
     case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
       ": pinned by its hash"
     case M.Member{_path, _nv}:
       ": a workspace member, locked from its committed files"
 
-# a hub pin named with `--package` is reported and left. An unselected
-# dependency is left quietly.
-def dep.hold(sel: Bool, +dep: M.Dep) -> Fate:
-  stay(dep, line.if(sel, M.dep.name(dep) ++ held.why(M.source.dep(dep))))
+# a dependency that was asked about and has no ref to follow: a hub one at the
+# version the hub names, and any other left, and said to be
+def dep.asked(none: Bool, +nv: String, +rs: List<&2, Reply>, +hub: String, +dep: M.Dep) -> Fate:
+  match none:
+    case True{}:
+      stay(dep, [M.dep.name(dep) ++ held.why(M.source.dep(dep), M.dep.name(dep))])
+    case False{}:
+      dep.newer(newer(rs, hub, nv), dep, nv)
+
+# a dependency with no ref to follow. One that was not asked about is left
+# quietly.
+def dep.hold(sel: Bool, +rs: List<&2, Reply>, +only: String, +hub: String, +dep: M.Dep) -> Fate:
+  match sel:
+    case True{}:
+      +nv = follows(M.source.dep(dep), String.is_empty(only), M.dep.name(dep))
+      dep.asked(String.is_empty(nv), nv, rs, hub, dep)
+    case False{}:
+      stay(dep, [])
 
 # one dependency, by what it is asked
 def dep.one(aim: U.Aim, +rs: List<&2, Reply>, +only: String, +hub: String, +dep: M.Dep) -> Fate:
   match aim:
     case U.Hold{}:
-      dep.hold(U.chosen(only, M.dep.name(dep)), dep)
+      dep.hold(U.chosen(only, M.dep.name(dep)), rs, only, hub, dep)
     case U.Follow{ref}:
       dep.tip(follow(rs, M.source.url(M.source.dep(dep)), ref), rs, hub, dep)
     case U.Forward{}:
@@ -821,22 +954,14 @@ type Deps is Data:
     moved: Bool, says: List<&2, String>, trees: List<&2, Laid>,
     asks: List<&2, Ask>, bad: String}
 
-# a moved hash, kept only when there is one
-def swaps.put(empty: Bool, +old: String, +new: String, rest: List<&2, U.Swap>) -> List<&2, U.Swap>:
-  match empty:
-    case True{}:
-      rest
-    case False{}:
-      U.Swap{old, new} <> rest
-
 # one dependency in front of the rest. A refusal ahead of the rest wins, so
 # the first in ledger order is the one given.
 def deps.join(fate: Fate, rest: Deps) -> Deps:
   match fate:
-    case Became{d, +old, +new, +prev, m, says, trees}:
+    case Became{d, +old, +new, edits, m, says, trees}:
       Deps{ds, ss, es, any, sy, tr, asks, bad} = rest
       Deps{d <> ds, swaps.put(String.is_empty(old), old, new, ss),
-        swaps.put(String.is_empty(prev), prev, new, es), Bool.or(m, any),
+        List.append(&2, U.Swap, edits, es), Bool.or(m, any),
         List.append(&2, String, says, sy), List.append(&2, Laid, trees, tr), asks, bad}
     case Waits{more}:
       Deps{ds, ss, es, any, sy, tr, asks, bad} = rest
@@ -1086,8 +1211,8 @@ def tool.short(short: Bool, +rs: List<&2, Reply>, +tool: M.Cli) -> Pinned:
     case False{}:
       tool.aim(U.aim(True{}, M.tool.source(tool)), rs, tool)
 
-# a selected tool in no git repo: one a hub name pins is left where it is, as
-# a hub dependency is, and one with neither cannot be pinned
+# a selected tool in no git repo: one a hub name pins is left where it is, and
+# one with neither cannot be pinned
 def tool.held(none: Bool, +tool: M.Cli) -> Pinned:
   match none:
     case False{}:
@@ -1176,14 +1301,48 @@ def model.next(moved: Bool, next: M.Manifest, old: M.Manifest) -> M.Read:
     case False{}:
       M.Good{old}
 
+# whether the import lines stop naming this
+def leaves(es: List<&2, U.Swap>, +nv: String) -> Bool:
+  match es:
+    case []:
+      False{}
+    case U.Swap{old, _new} <> t:
+      +rest = leaves(t, nv)
+      Bool.or(String.eq(old, nv), rest)
+
+# why a dependency the import lines leave behind is refused
+def stranded.why(+name: String, +nv: String) -> String:
+  "ez: deps." ++ name ++ " records " ++ nv ++ " too, and the import lines that name it would move without it; " ++
+    "record it under one name, then upgrade"
+
+# the refusal of this entry, or what the entries after it say
+def stranded.or(hit: Bool, +name: String, +nv: String, rest: Unit -> String) -> String:
+  match hit:
+    case True{}:
+      stranded.why(name, nv)
+    case False{}:
+      rest(Unit{})
+
+# why the ledger an upgrade would write is refused for what the import lines
+# stop naming, "" when it is not: it leaves a dependency at a hub version
+# whose import lines move, an entry of that version under another name
+def stranded(ds: List<&2, M.Dep>, +es: List<&2, U.Swap>) -> String:
+  match ds:
+    case []:
+      ""
+    case M.Dep{+name, _hash, _entry, src} <> t:
+      +nv = M.source.nv(src)
+      stranded.or(Bool.and(Bool.not(String.is_empty(nv)), leaves(es, nv)), name, nv, _u => stranded(t, es))
+
 # why an upgrade that moved a pin stops, "" when it does not: the ledger it
 # would write cannot be written so that it reads back as the model it
 # renders (laws/WrittenLedgerReadsBack.bend), so it is refused, with no
-# effect, rather than written as something else
-def fit.why(moved: Bool, next: M.Manifest) -> String:
+# effect, rather than written as something else; or an entry is left behind
+# by the imports that name it
+def fit.why(moved: Bool, next: M.Manifest, left: String) -> String:
   match moved:
     case True{}:
-      Bool.pick(String, Rend.renderable(next), "", Rend.unrenderable())
+      Bool.pick(String, Rend.renderable(next), left, Rend.unrenderable())
     case False{}:
       ""
 
@@ -1201,7 +1360,7 @@ def done(
   +moved = Bool.or(dmoved, tmoved)
   +allow = I.sync(ds, ignore)
   Next{model.next(moved, M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}, old),
-    moved, fit.why(moved, M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}), [],
+    moved, fit.why(moved, M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}, stranded(ds, edits)), [],
     trees, I.vended(ds),
     List.append(&2, String, dsays, tsays),
     edit.if(String.eq(allow, ignore), ".gitignore", allow, []),

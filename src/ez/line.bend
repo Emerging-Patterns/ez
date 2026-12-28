@@ -77,7 +77,7 @@ def spec.lock() -> Shake.Sub:
   Shake.sub("lock", "resolve every import, write ez.lock.toml",
     [
       Shake.flag("upgrade", None{}, Some{"upgrade"},
-        "re-pin git deps and tools that moved, then write the lock"),
+        "move hub deps to the newest version, re-pin git deps and tools, then lock"),
       Shake.opt("package", None{}, Some{"package"},
         "with --upgrade, only this dependency or tool", False{}, None{}, [])
     ], [])

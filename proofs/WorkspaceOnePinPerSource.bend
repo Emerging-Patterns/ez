@@ -58,6 +58,10 @@ def Laws.pin_back(nn, _hh, _ee, url, _rev, _tag, _root, _nar, vend, js, jn, jh, 
   Equal.cong(M.Dep, M.Dep, dd => UUp.dep.back.at(M.Dep{nn, _hh, _ee, M.Git{url, _rev, _tag, _root, _nar, vend}}, dd),
     M.find(js, nn), M.Dep{jn, jh, je, M.Git{ju, jr, jt, jo, jnar, jv}}, ev)
 
+def Laws.hub_pin_back(nn, _hh, _ee, _nv, js, jn, jh, je, jv, ev):
+  Equal.cong(M.Dep, M.Dep, dd => UUp.dep.back.at(M.Dep{nn, _hh, _ee, M.Hub{_nv}}, dd), M.find(js, nn),
+    M.Dep{jn, jh, je, M.Hub{jv}}, ev)
+
 def Laws.tool_pin_back(nn, ee, bb, url, _rev, _tag, _root, _nar, vend, ts, jn, je, jb, ju, jr, jt, jo, jnar, jv, ev):
   Equal.cong(M.Cli, M.Cli,
     dd => UUp.tool.back.at(M.Cli{nn, ee, bb, M.Git{url, _rev, _tag, _root, _nar, vend}}, dd),

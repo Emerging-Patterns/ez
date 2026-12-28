@@ -2,7 +2,8 @@
 # it talks to a remote. The ledger pins exact commits. A tag is the only
 # floating name a person wrote down, so that is what gets re-resolved. A pin
 # with no tag fast-forwards to the default branch tip when the commit is an
-# ancestor of it, and stays a commit pin. A hub package is the hash itself.
+# ancestor of it, and stays a commit pin. A hub package has no ref, and what
+# it moves to is the hub's to say (lock/up.bend).
 # `vend` says the tree under `.ez/lib/<hash>` is committed, so a move lays the
 # new tree there; the allowlist that names it is `ledger/ignore.bend`'s,
 # derived from the ledger the move writes. A move also rewrites an
@@ -76,7 +77,7 @@ def aim.tag(bare: Bool, +tag: String) -> Aim:
     case False{}:
       Follow{tag}
 
-# a selected hub pin has nothing to follow
+# a hub pin has no ref to follow
 def aim.src(source: M.Source) -> Aim:
   match source:
     case M.Hub{_named}:

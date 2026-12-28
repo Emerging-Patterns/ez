@@ -6,7 +6,7 @@
 # build in every project that pins the tool. A name nothing resolves stops
 # the lock, as an import's does; a tool that names neither a hub package nor
 # a git repo is refused; and `ez lock --upgrade` leaves a hub tool where it
-# is (laws/UpgradeHoldsHub.bend).
+# is (laws/UpgradeMovesHub.bend).
 #
 # The lock's text is these closures (laws/LockRecordsItsPins.bend), and that
 # text reads back as its tables, which is trusted in src/lock/lock.bend.

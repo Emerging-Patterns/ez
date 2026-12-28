@@ -80,7 +80,7 @@ law relock_lays_nothing:
 # reads back as the model it rendered, `P.ledger.next`
 # (`upgrade_reads_back`, laws/WrittenLedgerReadsBack.bend). An upgrade that
 # moved nothing wrote no ledger, and reads back as it is. The upgrade laws
-# of laws/UpgradeHoldsHub.bend, laws/UpgradeRevMovesForward.bend,
+# of laws/UpgradeMovesHub.bend, laws/UpgradeRevMovesForward.bend,
 # laws/UpgradeOnlyNamedPackage.bend and laws/UpgradeTagFollows.bend are
 # stated over the same model.
 

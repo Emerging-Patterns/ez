@@ -100,7 +100,7 @@ law lock_asks_anchored:
   {pkgs.anchored(W.args.here(w), D1.origins(w), step.pkgs(P.step(w))) == True{} : Bool}
 
 # LAW: the upgrade's questions a step puts to git are exactly the questions
-# the upgrade still has (`P.wants.up`), the ones laws/UpgradeHoldsHub.bend,
+# the upgrade still has (`P.wants.up`), the ones laws/UpgradeMovesHub.bend,
 # laws/UpgradeRevMovesForward.bend, laws/UpgradeOnlyNamedPackage.bend and
 # laws/UpgradeTagFollows.bend are stated over
 law upgrade_asks_its_questions:

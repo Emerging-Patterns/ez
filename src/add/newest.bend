@@ -7,18 +7,16 @@
 # path the word has always been. In a workspace, a package the ledger here
 # does not have yet takes the version the workspace has, as a git source
 # takes its pin (laws/WorkspaceOnePinPerSource.bend). Otherwise the version
-# is the hub's newest, which `GET <hub>/name/<name>` says under `latest`.
+# is the hub's newest (hub/newest.bend).
 #
 # A member of the workspace is not looked for on the hub: a section names it,
 # `workspace = true`, and the add says so.
-#
-# Trusted, not proved: the hub's `latest` is the newest version. Its versions
-# only go up, by its guide, https://hub.bend-lang.com/guide.
 import Base
 import ezjson@1.5.0.0/main.bend as Json
 import ezjson@1.5.0.0/src/value.bend as Value
 import ../ez/named.bend as Named
 import ../ez/target.bend as Tgt
+import ../hub/newest.bend as New
 import ../ledger/manifest.bend as M
 import ../lock/world.bend as W
 import ../pkg/pkg.bend as K
@@ -62,25 +60,13 @@ def go(named: Bool, +nv: String, +why: String) -> Step:
     case False{}:
       Stop{why}
 
-# a version read, "" when there is none
-def version.of(said: Maybe<&2, String>) -> String:
-  match said:
-    case None{}:
-      ""
-    case Some{text}:
-      text
-
-# the version the hub calls the newest, as its answer gives it
-def version(said: Value.Json) -> String:
-  version.of(Json.as_str(Json.get(Json.get(said, "latest"), "version")))
-
 # the hub's answer, read as JSON
 def said(got: Maybe<&2, Value.Json>, +name: String, +hub: String) -> Step:
   match got:
     case None{}:
       Stop{"ez: the hub at " ++ hub ++ " did not say which versions " ++ name ++ " has"}
     case Some{val}:
-      +nv = name ++ "@" ++ version(val)
+      +nv = name ++ "@" ++ New.version(val)
       go(Tgt.aim.named(Tgt.aim(nv)), nv,
         "ez: the hub at " ++ hub ++ " did not say which version of " ++ name ++ " is the newest")
 

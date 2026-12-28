@@ -88,10 +88,11 @@ def free_put(es, rest, free):
 # LAW: a ledger the upgrade does not stop over can be written
 law fit_said:
   for fit: Bool
-  for no: {String.is_empty(Bool.pick(String, fit, "", Rend.unrenderable())) == True{} : Bool}
+  for left: String
+  for no: {String.is_empty(Bool.pick(String, fit, left, Rend.unrenderable())) == True{} : Bool}
   {fit == True{} : Bool}
 
-def fit_said(fit, no):
+def fit_said(fit, _left, no):
   match fit:
     case True{}:
       {==}
@@ -116,12 +117,13 @@ law done_leaves.at:
   for moved: Bool
   for +next: M.Manifest
   for old: M.Manifest
-  leaves.at(moved, Up.fit.why(moved, next), Up.model.next(moved, next, old), M.Good{old})
+  for +left: String
+  leaves.at(moved, Up.fit.why(moved, next, left), Up.model.next(moved, next, old), M.Good{old})
 
-def done_leaves.at(moved, next, _old):
+def done_leaves.at(moved, next, _old, left):
   match moved:
     case True{}:
-      no => fit_said(Rend.renderable(next), no)
+      no => fit_said(Rend.renderable(next), left, no)
     case False{}:
       {==}
 
@@ -136,10 +138,10 @@ law done_leaves:
 
 def done_leaves(old, dd, tt, ignore, _fs):
   match old dd tt:
-    case M.Manifest{+name, +entry, +bin, +hub, +pa, +pv, +ods, +ots} Up.Deps{+ds, _ss, _es, dm, _dsy, _dtr, _da, _db}
+    case M.Manifest{+name, +entry, +bin, +hub, +pa, +pv, +ods, +ots} Up.Deps{+ds, _ss, es, dm, _dsy, _dtr, _da, _db}
       Up.Tools{+ts, tm, _tsy, _ta, _tb}:
       (done_leaves.at(Bool.or(dm, tm), M.Manifest{name, entry, bin, hub, pa, pv, ds, ts},
-          M.Manifest{name, entry, bin, hub, pa, pv, ods, ots}),
+          M.Manifest{name, entry, bin, hub, pa, pv, ods, ots}, Up.stranded(ds, es)),
         ignore_free(String.eq(I.sync(ds, ignore), ignore), I.sync(ds, ignore)))
 
 # LAW: once the sources are asked for
