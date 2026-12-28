@@ -283,17 +283,19 @@ def left.at(wrote: P.Wrote, +before: String) -> String:
 # which is `tools.canon`. Law vocabulary: ez never calls these.
 
 # the tables a lock renders after its packages: the `[names]` table, when it
-# resolved a name, then every pin's table. Law vocabulary.
-def tail(nms: List<&2, L.Name>, pn: L.Pins) -> List<&2, T.Sect>:
-  List.append(&2, T.Sect, L.names.sects(nms), L.pin.sects(pn))
+# resolved a name, the `[closures]` one, when a tool is pinned by a hub name,
+# then every pin's table. Law vocabulary.
+def tail(nms: List<&2, L.Name>, cs: List<&2, L.Closure>, pn: L.Pins) -> List<&2, T.Sect>:
+  List.append(&2, T.Sect, L.names.sects(nms),
+    List.append(&2, T.Sect, L.closures.sects(cs), L.pin.sects(pn)))
 
 # a tool's source as the lock gives it back: the lock does not write
-# `vendor` or a hub name, and eztoml reads a git source with no root as rooted
-# at `.` and one with no url as the hub. Law vocabulary.
+# `vendor`, and eztoml reads a git source with no root as rooted at `.` and
+# one with no url as the hub. Law vocabulary.
 def source.canon(source: M.Source) -> M.Source:
   match source:
-    case M.Hub{_named}:
-      M.Hub{""}
+    case M.Hub{named}:
+      M.Hub{named}
     case M.Git{url, rev, tag, root, nar, _vend}:
       +u = url
       M.source.go(String.is_empty(u), u, rev, tag, M.root.or(root), nar, False{})

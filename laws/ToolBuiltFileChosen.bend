@@ -4,6 +4,9 @@
 # link is named after the checkout's package name, or `app`; a plain
 # repository's is the built file's name without `.bend`, or the repository's
 # name when that is `main`; and a name that is not a TOML bare key is refused.
+# A hub package holds no ledger, so its file is the pin's, then `--entry`'s,
+# then `main.bend`, and it is looked for among the files the lock records
+# (laws/HubToolBuiltFromLock.bend).
 import Base
 import ../src/pkg/path.bend as Path
 import ../src/ez/target.bend as Tgt

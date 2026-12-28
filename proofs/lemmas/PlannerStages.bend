@@ -131,6 +131,21 @@ def pre_pin(ok, _n, _r, _w, h):
     case False{}:
       {==}
 
+law pre_hub:
+  for ok: Bool
+  for +n: String
+  for +nv: String
+  for +w: TW.World
+  for h: {TP.refuses.plan(TP.plan.v(TP.decide.place(TP.place(w), w), w)) == True{} : Bool}
+  {TP.refuses.plan(TP.plan.v(TP.decide.hub(ok, n, nv, w), w)) == True{} : Bool}
+
+def pre_hub(ok, _n, _nv, _w, h):
+  match ok:
+    case True{}:
+      h
+    case False{}:
+      {==}
+
 law pre_src:
   for s: TP.Src
   for +w: TW.World
@@ -141,6 +156,8 @@ def pre_src(s, w, h):
   match s:
     case TP.Pin{+n, _u, +r, _o}:
       pre_pin(Git.is_rev(r), n, r, w, h)
+    case TP.HubPin{+n, +nv, +hash, _o, _s}:
+      pre_hub(TP.hub.whole(TP.lock.sects(w), nv, hash), n, nv, w, h)
     case TP.Free{_pl}:
       h
     case TP.NoSrc{_why}:
@@ -221,6 +238,8 @@ law co_head:
 def co_head(s, url, w, h):
   match s:
     case TP.Pin{_n, _u, _r, _o}:
+      h
+    case TP.HubPin{_n, _nv, _h, _o, _s}:
       h
     case TP.Free{_pl}:
       co_said(TP.head.said(w, url), url, w, h)

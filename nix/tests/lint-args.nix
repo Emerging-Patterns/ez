@@ -16,6 +16,8 @@ let
     { pin = { tag = "1.10.0"; }; want = [ ]; }
     { pin = { rev = "9700daf3a447089a8795d311912014382a74a2a9"; }; want = [ "check" ]; }
     { pin = { tag = "main"; }; want = [ "check" ]; }
+    { pin = { hub = "bolt@1.64.0.0"; }; want = [ ]; }
+    { pin = { hub = "bolt@1.90.0.0"; }; want = [ "check" ]; }
     { pin = null; want = [ "check" ]; }
   ];
   wrong = builtins.filter (c: lintArgs c.pin != c.want) cases;

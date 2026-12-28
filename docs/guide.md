@@ -112,8 +112,9 @@ entry = "src/lib.bend"
 - A dependency with no `git` key lives on the hub.
 - `entry` is there when you chose the file, on `ez add`'s command line or by
   hand. Without it the package's own is used.
-- A CLI is a `[tools.*]` pin. It is not imported and not put on `BEND_LIB`
-  (see [Tools](#tools)).
+- A CLI is a `[tools.*]` pin, and the project does not import it (see
+  [Tools](#tools)). The packages of one pinned by a hub name are in the lock,
+  so `ez fetch` puts them on `BEND_LIB` too.
 - `bin` is the file the tool commands build. With no `bin`, that is the entry.
 - `publish-as` and `version` name the package on the hub when it is published
   (see [Publish](#publish)). `ez init` writes neither.
@@ -457,10 +458,11 @@ trimmed ez.toml: it stops at a section with no hash, so move everyone who
 works on the project to this one first.
 
 Tool pins: `ez lock` records each `[tools.*]` pin in `ez.lock.toml`
-(`[tools.bolt]`, say), with the `rev` and `narHash` of the ledger's pin, or the
-ones its `tag` or `rev` resolves to. A section with neither stops `ez lock`
-with exit 1 and names the command that fills it, `ez lock --upgrade --package
-bolt`.
+(`[tools.bolt]`, say). For one with a `hub` name it asks the hub for the hash,
+and records the package and everything it imports. For one with a `git` key it
+records the `rev` and `narHash` of the ledger's pin, or the ones its `tag` or
+`rev` resolves to. A `git` section with neither stops `ez lock` with exit 1 and
+names the command that fills it, `ez lock --upgrade --package bolt`.
 
 ## Upgrade
 
@@ -472,7 +474,8 @@ and every other ledger entry keeps its rev, tag and hash (EZ-RES-6).
 - A dependency with only a `rev` moves to the default branch tip when the
   pinned commit is an ancestor of it, and stays a commit pin. Otherwise the
   upgrade refuses (EZ-RES-5).
-- A hub dependency does not move (EZ-RES-4).
+- A hub dependency does not move (EZ-RES-4), and neither does a tool pinned by
+  its hub name. Edit the version in ez.toml and run `ez lock`.
 - An empty tool pin is filled, its tag re-resolved and its `narHash` filled,
   the way a git dependency's is.
 - A pinned commit whose tree no longer hashes to the pin is a drift, and
@@ -591,26 +594,40 @@ A tool the project uses is a `[tools.*]` pin in the ledger:
 
 ```toml
 [tools.bolt]
+hub = "bolt@1.90.0.0"
+```
+
+or, for a program that is not on the hub or a commit that is not released, a
+git repository:
+
+```toml
+[tools.bolt]
 git = "https://github.com/Emerging-Patterns/bolt"
 tag = "v0.4.0"
 entry = "bolt/main.bend"
 ```
 
 A tool has no `hash` and is never a dependency (EZ-LED-5). `ez lock` records
-the commit its `tag` or `rev` names, and that checkout's `narHash`, in the
-lock, and `ez lock --upgrade` moves it (see [Lock](#lock) and
-[Upgrade](#upgrade)). `ez tool sync` checks every pin against the lock before
+what the pin resolves to in the lock: for a hub name, the package and
+everything it imports; for a repository, the commit its `tag` or `rev` names
+and that checkout's `narHash`. `ez lock --upgrade` moves a `tag` (see
+[Lock](#lock) and [Upgrade](#upgrade)). To move a hub name, edit it and run
+`ez lock`. `ez tool sync` checks every pin against the lock before
 it installs any, then builds and links each at the lock rev. It runs one
 install per pin, so a later install that refuses leaves the earlier ones
 installed, as `cargo install a b` does.
 
 ### What a target builds
 
-A target resolves to a commit (EZ-TOOL-4):
+A target resolves to a commit (EZ-TOOL-4) or to a hub package:
 
-- A name that matches a `[tools.*]` pin resolves to the rev in
-  `ez.lock.toml`, which has to be a full commit. So `ez tool run bolt` uses
-  the lock's rev, while `ez tool run owner/repo` is the repo's HEAD.
+- A name that matches a `[tools.*]` pin resolves to what `ez.lock.toml` has for
+  it. For a `git` pin that is the rev, which has to be a full commit. So `ez
+  tool run bolt` uses the lock's rev, while `ez tool run owner/repo` is the
+  repo's HEAD.
+- For a `hub` pin it is the package the lock gives the name. ez builds it from
+  the packages `[closures]` lists for that name, fetched from the hub, and asks
+  git nothing (`laws/HubToolBuiltFromLock.bend`).
 - A remote resolves to `git ls-remote <url> HEAD`.
 - A path resolves to a clean `HEAD`. A worktree with uncommitted or untracked
   changes (untracked files count whatever the repository's own settings
@@ -622,7 +639,9 @@ The built file is the pin's `bin`, then the pin's `entry`, then the file
 `main.bend` (EZ-TOOL-7). So `--entry` picks another file of an ez project, as
 cargo's `--bin` does, but does not move a pin, which the project decided. A
 built file that is not in the checkout is refused before anything is
-written, with a message that names it and suggests `--entry`.
+written, with a message that names it and suggests `--entry`. A hub package
+has no `ez.toml`, so for one the file is the pin's `bin`, then its `entry`, then
+`--entry`, then `main.bend`.
 
 ### Plain Bend repositories
 
@@ -645,6 +664,8 @@ or `~/.cache/ez/tool/<slug>` when that is unset.
 - The slug of a URL or of `owner/repo` drops a trailing `.git`. A URL with no
   host, `file:///srv/repo`, is cached as `file://localhost/srv/repo` is. A
   slug that is empty, absolute, or climbs with `..` is refused (EZ-TOOL-8).
+- A hub package's slug is its hub and its name, `hub.bend-lang.com/bolt@1.90.0.0`,
+  and it is kept by its hash where a remote is kept by its commit.
 - A remote's checkout is kept per commit, under `<slug>/<rev>/src`, and
   reused while its `rev` record names that commit.
 - Every binary is kept under `<slug>/bin/<record>/`, named by its `key`: that
@@ -673,7 +694,8 @@ success the command names what it installed and where the link is.
 `app` when the ledger names none. For a plain repository it is the built
 file's name without `.bend` (`cli` for `src/cli.bend`), or the repository's
 name, the last segment of its URL or path with `.git` dropped, when that is
-`main`. A name that is not a TOML bare key is refused.
+`main`. For a hub package it is the name before the `@`. A name that is not a
+TOML bare key is refused.
 
 The link goes in the first of these that is set and nonempty (EZ-TOOL-1):
 
@@ -1011,11 +1033,12 @@ lint = ez.mkLint { src = self; };
 - `mkProofs` runs `ez prove` over a copy of `src`. This repo's own `proofs`
   check is that.
 - `mkLint` builds `bolt` from `[tools.bolt]` in the lock and runs `bolt
-  check` over a copy of `src`, or bare `bolt` when the pin's tag is a bolt
-  before 1.65.0, whose bare `bolt` linted (`ez.lintArgs pin` is that
-  choice). `args` overrides the words after `bolt`; with an explicit `bolt`
-  they default to `check`.
-- `toolPackage` builds one locked tool, and `devPackages src` builds every
+  check` over a copy of `src`, or bare `bolt` when the pin's tag or hub
+  version is a bolt before 1.65.0, whose bare `bolt` linted (`ez.lintArgs
+  pin` is that choice). `args` overrides the words after `bolt`; with an
+  explicit `bolt` they default to `check`.
+- `toolPackage` builds one locked tool, from its commit or from its hub
+  packages, and `devPackages src` builds every
   one.
 - `mkShell` puts those on `PATH` when `src` is set.
 

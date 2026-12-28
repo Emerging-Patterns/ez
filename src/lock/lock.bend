@@ -330,6 +330,25 @@ def ledger.names(parsed: M.Read) -> List<&2, Name>:
       M.Manifest{_n, _e, _b, _h, _pa, _pv, ds, _ts} = m
       ledger.names.of(ds)
 
+# the hub name a tool is pinned by, or nothing for one pinned in a git repo
+def tool.hub(tool: M.Cli) -> List<&2, String>:
+  M.Cli{_n, _e, _b, src} = tool
+  +nv = M.source.nv(src)
+  Bool.pick(List<&2, String>, String.is_empty(nv), [], [nv])
+
+# every hub name a list of tools is pinned by, in the order written
+def tool.hubs(ts: List<&2, M.Cli>) -> List<&2, String>:
+  match ts:
+    case []:
+      []
+    case h <> t:
+      List.append(&2, String, tool.hub(h), tool.hubs(t))
+
+# every hub name a ledger's tools are pinned by. One that would not parse has
+# none.
+def ledger.tools(parsed: M.Read) -> List<&2, String>:
+  tool.hubs(M.tools_of(parsed))
+
 # this origin's source when the hash matches, otherwise whatever the rest gave
 def origin.at(known: Origin, rest: Src, wanted: String) -> Src:
   Origin{n, s} = known
@@ -584,8 +603,8 @@ def render(hub: String, ps: List<&2, Pack>) -> String:
 # uses in ez.toml, and not the `[packages.*]` source table.
 def tool.pairs(+entry: String, +binary: String, source: M.Source) -> List<&2, T.Kv>:
   match source:
-    case M.Hub{_named}:
-      List.concat(&2, T.Kv, [kv("entry", entry), kv("bin", binary)])
+    case M.Hub{+named}:
+      List.concat(&2, T.Kv, [kv("hub", named), kv("entry", entry), kv("bin", binary)])
     case M.Git{url, rev, tag, root, nar, _vend}:
       List.concat(&2, T.Kv,
         [kv("git", url), kv("rev", rev), kv("tag", tag), kv("root", root),
@@ -691,10 +710,61 @@ def names.sects(ns: List<&2, Name>) -> List<&2, T.Sect>:
     case +h <> +t:
       [T.Sect{"names", file.pairs(K.files_of(name.files(h <> t)))}]
 
-# the lock with its names and then its pins after the packages
-def render.names(ns: List<&2, Name>, pn: Pins, hub: String, ps: List<&2, Pack>) -> String:
+# the packages a hub tool is built from: its own and every one that reaches,
+# under the name it is pinned by. A build of the tool needs these alone, so
+# it is the same build in every project that pins the tool, whatever else the
+# project's lock holds.
+type Closure is Data:
+  Closure{nv: String, hashes: List<&2, String>}
+
+# hashes as files are kept, to sort them as a package's files are
+def hash.items(hs: List<&2, String>) -> List<&2, K.Item>:
+  match hs:
+    case []:
+      []
+    case h <> t:
+      K.Item{h, ""} <> hash.items(t)
+
+# the paths of files
+def item.paths(fs: List<&2, K.Item>) -> List<&2, String>:
+  match fs:
+    case []:
+      []
+    case K.Item{h, _s} <> t:
+      h <> item.paths(t)
+
+# hashes in order, each once
+def hash.sort(hs: List<&2, String>) -> List<&2, String>:
+  item.paths(K.files_of(hash.items(hs)))
+
+# a closure as the pair the `[closures]` table writes it as: its name, and
+# its hashes in order with a space between them
+def closure.file(closure: Closure) -> K.Item:
+  Closure{nv, hs} = closure
+  K.Item{nv, String.join(hash.sort(hs), " ")}
+
+def closure.files(cs: List<&2, Closure>) -> List<&2, K.Item>:
+  match cs:
+    case []:
+      []
+    case h <> t:
+      closure.file(h) <> closure.files(t)
+
+# the `[closures]` table: every hub tool's packages, in name order. A lock
+# with no hub tool has no such table.
+def closures.sects(cs: List<&2, Closure>) -> List<&2, T.Sect>:
+  match cs:
+    case []:
+      []
+    case +h <> +t:
+      [T.Sect{"closures", file.pairs(K.files_of(closure.files(h <> t)))}]
+
+# the lock with its names, its hub tools' closures and then its pins after
+# the packages
+def render.names(ns: List<&2, Name>, cs: List<&2, Closure>, pn: Pins, hub: String, ps: List<&2, Pack>) -> String:
   text.of(hub, K.file.sort(pack.blocks(ps)),
-    T.render.all(List.append(&2, T.Sect, names.sects(ns), pin.sects(pn))))
+    T.render.all(List.append(&2, T.Sect, names.sects(ns),
+      List.append(&2, T.Sect, closures.sects(cs), pin.sects(pn)))))
 
 # the same, told whether the tool list is empty
 def render.pick(empty: Bool, hub: String, ps: List<&2, Pack>, ts: List<&2, M.Cli>) -> String:
@@ -745,6 +815,20 @@ def names(+ss: List<&2, T.Sect>) -> List<&2, Name>:
 # does not parse records none.
 def names.read(text: String) -> List<&2, Name>:
   names.valid(names(T.sects(T.parse(text))))
+
+# the `[closures]` table of a lock that was read
+def closures.pairs(ss: List<&2, T.Sect>) -> List<&2, T.Kv>:
+  match ss:
+    case []:
+      []
+    case +h <> t:
+      at.pick(named1(segs(h), "closures"), h, closures.pairs(t))
+
+# the packages a lock records for a hub tool's name, none when it records no
+# closure under it
+def closure.of(+ss: List<&2, T.Sect>, +nv: String) -> List<&2, String>:
+  +text = T.value(closures.pairs(ss), nv)
+  Bool.pick(List<&2, String>, String.is_empty(text), [], String.split(text, ' '))
 
 # every hash a lock records, one per `[packages."<hash>".files]` table
 def hash.put(hit: Bool, sect: T.Sect, rest: List<&2, String>) -> List<&2, String>:

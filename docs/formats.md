@@ -72,8 +72,7 @@ entry = "package.bend"
 hub = "emerging-ezjson@1.2.0.0"
 
 [tools.bolt]
-git = "https://github.com/Emerging-Patterns/bolt"
-tag = "v1.17.0"
+hub = "bolt@1.90.0.0"
 ```
 
 ### `[package]`
@@ -147,17 +146,25 @@ it.
 
 ### `[tools.<name>]`
 
-A pinned CLI. It is not a package: it has no `hash`, is not imported and is
-not put on `BEND_LIB` (EZ-LED-5). It takes `git`, and `tag` or `rev`, as a git
-dependency does, plus:
+A pinned CLI. It is not a dependency: it has no `hash`, and the project's own
+files do not import it (EZ-LED-5). It is pinned by one of:
+
+| Key | Meaning |
+| :--- | :--- |
+| `hub` | the `<name>@<version>` of a program published on the hub |
+| `git` | the repository, with `tag` or `rev`, as a git dependency has |
+
+and it may name the file to build:
 
 | Key | Meaning |
 | :--- | :--- |
 | `entry` | the file to build, when the tool's own ledger should not decide |
 | `bin` | the binary file to build, likewise |
 
-`ez lock` resolves the commit and the NAR hash into the lock. A tool that names
-only `git` is filled by `ez lock --upgrade`.
+For a `hub` tool, `ez lock` resolves the name to a hash and records the package
+and everything it imports (`laws/HubToolLocked.bend`). For a `git` tool it
+resolves the commit and the NAR hash. A tool that names only `git` is filled by
+`ez lock --upgrade`. A section with both keys is a `git` tool.
 
 ## ez.lock.toml
 
@@ -179,7 +186,11 @@ narHash = "sha256-Tu8uurWltf6TQd0mNO10BTQq5WYPKrLhOAa+GZRp/zY="
 "package.bend" = "e9b20f06fd38bda4647198d28e1c18cbbe092bb60b79db134bb705efb6fc9da7"
 
 [names]
+"bolt@1.90.0.0" = "0x…"
 "emerging-ezjson@1.2.0.0" = "0x…"
+
+[closures]
+"bolt@1.90.0.0" = "0x… 0x… 0x…"
 
 [deps.sha256]
 hash = "0x3bdc0c9f5265bb49f7fc76b61f529f24"
@@ -195,16 +206,12 @@ hub = "emerging-ezjson@1.2.0.0"
 entry = "main.bend"
 
 [tools.bolt]
-git = "https://github.com/Emerging-Patterns/bolt"
-rev = "358c2da98df8d2d15c5ceaa3a56521212b9029ca"
-tag = "v1.17.0"
-root = "."
-narHash = "sha256-J+XYAGvL7FOs4NgRwGG8itNlYTIQBM7dNq/r5nrB1Z8="
-entry = "main.bend"
+hub = "bolt@1.90.0.0"
 ```
 
 The tables come in this order: `[lock]`, the packages in hash order, `[names]`,
-then the dependencies and the tools, each in ledger order. Each package's files are in path order. The
+`[closures]`, then the dependencies and the tools, each in ledger order. Each
+package's files are in path order. The
 text depends only on what was resolved, not on the order it was found in
 (EZ-DOC-2), and a fresh clone locks to the same bytes (EZ-DOC-3).
 
@@ -245,6 +252,15 @@ name order. Absent when nothing was imported by name. `ez fetch` lays each
 one as `BEND_LIB/names/<name>@<version>`, holding the hash and a newline
 (EZ-HUB-4).
 
+### `[closures]`
+
+One line for each tool pinned by its hub name: the `<name>@<version>`, and the
+hash of its package and of every package that one imports, directly or not, in
+order with a space between them. Absent when no tool is pinned by a hub name.
+A tool is built with these packages and no others of the project's
+(`laws/HubToolBuiltFromLock.bend`), so every project that pins it builds the
+same program.
+
 ### `[deps.<name>]`
 
 What the ledger's `[deps.<name>]` resolved to: its `hash`, its `entry`, and its
@@ -261,8 +277,10 @@ date. One `ez lock` adds them and changes nothing else.
 
 ### `[tools.<name>]`
 
-The ledger's `[tools.<name>]` pin, filled in: its `git`, `tag`, `entry` and
-`bin`, with the `rev`, `root` and `narHash` it resolved to.
+The ledger's `[tools.<name>]` pin, filled in. A `git` tool has its `git`, `tag`,
+`entry` and `bin`, with the `rev`, `root` and `narHash` it resolved to. A `hub`
+tool has its `hub`, `entry` and `bin`; its hash is in `[names]` and its packages
+in `[closures]`.
 
 ## Rewriting these files
 

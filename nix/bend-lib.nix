@@ -23,7 +23,12 @@
 # by its hub name resolves here too (laws/NameFilesLaid.bend). A name or
 # hash bend would not read back fails the evaluation, as `ez fetch` refuses
 # it.
-{ lib, fetchurl, fetchgit, runCommand, python3 }:
+#
+# `only`, when it is a list of hashes, lays those packages and the names of
+# those packages, each package from the hub whatever else the project has it
+# from. That is what `ez tool run` builds a tool pinned by a hub name with
+# (laws/HubToolBuiltFromLock.bend).
+{ lib, fetchurl, fetchgit, runCommand, python3, only ? null }:
 
 lockFile:
 
@@ -100,9 +105,21 @@ let
       printf '%s\n' ${lib.escapeShellArg hash} > "$out/names/"${lib.escapeShellArg nv}
     '';
 
-  names = doc.names or { };
+  recorded = doc.packages or { };
 
-  # `[tools.*]` is a CLI pin. This tree is `[packages.*]` and `[names]` only.
+  packages =
+    if only == null then recorded
+    else lib.genAttrs only (hash: {
+      source.kind = "hub";
+      files = (recorded.${hash} or
+        (throw "bend-lib.nix: the lock records no package ${hash}")).files;
+    });
+
+  names = lib.filterAttrs (_: hash: only == null || builtins.elem hash only) (doc.names or { });
+
+  # A `[tools.*]` pin is not in this tree by being a pin. The packages of one
+  # pinned by a hub name are in `[packages.*]`, listed under its name in
+  # `[closures]`, and nix/lib.nix's toolPackage passes that list as `only`.
 in
 runCommand "bend-lib" {
   passthru = { lock = doc; };
@@ -113,7 +130,7 @@ runCommand "bend-lib" {
   folded() {
     python3 -c 'import hashlib,sys; t=open(sys.argv[1],encoding="utf-8",newline="").read(); print(hashlib.sha256(bytes(ord(c)&255 for c in t)).hexdigest(), end="")' "$1"
   }
-'' + lib.concatStrings (lib.mapAttrsToList pkg (doc.packages or { }))
+'' + lib.concatStrings (lib.mapAttrsToList pkg packages)
   + lib.optionalString (names != { }) ''
     mkdir -p "$out/names"
   '' + lib.concatStrings (lib.mapAttrsToList name names))

@@ -76,6 +76,11 @@ type Walk is Data:
 def first(+bad: String, why: String) -> String:
   Bool.pick(String, String.is_empty(bad), why, bad)
 
+# a refusal's words, by the hash or the name refused: one refused with no
+# words is still refused, or the lock would be written without it
+def refused.why(+what: String, +why: String) -> String:
+  Bool.pick(String, String.is_empty(why), "ez: " ++ what ++ " could not be read", why)
+
 # one package, by its verdict. Its imports are queued by hash, and by the
 # hash the table of names gives each name it imports.
 def step.verdict(
@@ -90,7 +95,7 @@ def step.verdict(
 ) -> Walk:
   match verdict:
     case W.No{why}:
-      Walk{rest, packs, asks, first(bad, why)}
+      Walk{rest, packs, asks, first(bad, refused.why(hash, why))}
     case W.Ok{fs, ss}:
       Walk{List.append(&2, String, rest, L.kids.in(ns, ss)), L.Pack{hash, src, fs} <> packs,
         asks, bad}
@@ -299,16 +304,22 @@ def fuel.judged(js: List<&2, W.Judged>, +ns: List<&2, L.Name>) -> Nat:
 def walk.fuel(queue: List<&2, String>, ns: List<&2, L.Name>, js: List<&2, W.Judged>) -> Nat:
   Nat.add(1n, Nat.add(List.length(&2, String, queue), fuel.judged(js, ns)))
 
-# the walk from every committed source: every package they import by hash,
-# and every one they import by a name the table resolves. A listing git
+# the hashes a walk starts from: every package the committed sources import
+# by hash, every one they import by a name the table resolves, and the
+# package of every hub tool the ledger pins
+def queue(+led: M.Read, +fs: List<&2, W.Source>, +ns: List<&2, L.Name>) -> List<&2, String>:
+  List.append(&2, String, roots(fs), L.name.hashes(ns,
+    List.append(&2, String, roots.named(fs), L.ledger.tools(led))))
+
+# the walk from every committed source and every hub tool. A listing git
 # could not give is a walk refused before its first step.
 def walk.of(+led: M.Read, listing: W.Listing, +ns: List<&2, L.Name>, +js: List<&2, W.Judged>) -> Walk:
   match listing:
     case W.Unlisted{why}:
       Walk{[], [], [], why}
     case W.Listed{+fs}:
-      +queue = List.append(&2, String, roots(fs), L.name.hashes(ns, roots.named(fs)))
-      walk(walk.fuel(queue, ns, js), L.ledger.read(led), ns, js, Walk{queue, [], [], ""})
+      +qu = queue(led, fs, ns)
+      walk(walk.fuel(qu, ns, js), L.ledger.read(led), ns, js, Walk{qu, [], [], ""})
 
 # the committed sources a listing holds, none when git could not list them
 def listing.files(listing: W.Listing) -> List<&2, W.Source>:
@@ -338,6 +349,63 @@ def packs.named(+js: List<&2, W.Judged>, ps: List<&2, L.Pack>) -> List<&2, Strin
     case +h <> t:
       List.append(&2, String, L.kids.named(pack.srcs(look(js, L.pack.hash(h)))),
         packs.named(js, t))
+
+# every name a lock needs that no committed source imports: the ones its
+# hub tools are pinned by, and the ones the packages it walked import
+def named.far(+led: M.Read, +js: List<&2, W.Judged>, packs: List<&2, L.Pack>) -> List<&2, String>:
+  List.append(&2, String, L.ledger.tools(led), packs.named(js, packs))
+
+# the hashes of packages
+def packs.hashes(ps: List<&2, L.Pack>) -> List<&2, String>:
+  match ps:
+    case []:
+      []
+    case h <> t:
+      L.pack.hash(h) <> packs.hashes(t)
+
+# a hub tool's name, and the walk from its package alone
+type Reach is Data:
+  Reach{nv: String, wk: Walk}
+
+# the walk from one package: every package a build of it needs
+def reach.of(+ns: List<&2, L.Name>, +js: List<&2, W.Judged>, +hash: String) -> Walk:
+  walk(walk.fuel([hash], ns, js), [], ns, js, Walk{[hash], [], [], ""})
+
+# every hub tool, so
+def reaches(+ns: List<&2, L.Name>, +js: List<&2, W.Judged>, nvs: List<&2, String>) -> List<&2, Reach>:
+  match nvs:
+    case []:
+      []
+    case +h <> t:
+      Reach{h, reach.of(ns, js, L.name.find(ns, h))} <> reaches(ns, js, t)
+
+# what stops a lock when a walk did not end with every package read, or ""
+def walk.why(+wk: Walk) -> String:
+  Walk{_queue, _packs, asks, +bad} = wk
+  match asks:
+    case []:
+      bad
+    case +h <> _t:
+      Bool.pick(String, String.is_empty(bad), "ez: " ++ h ++ " was never read, so there is nothing to lock it from",
+        bad)
+
+# the first of these walks that stops the lock, or ""
+def reaches.why(rs: List<&2, Reach>) -> String:
+  match rs:
+    case []:
+      ""
+    case Reach{_nv, wk} <> t:
+      +rest = reaches.why(t)
+      +why = walk.why(wk)
+      Bool.pick(String, String.is_empty(why), rest, why)
+
+# each hub tool's closure: the hashes its walk reached
+def closures(rs: List<&2, Reach>) -> List<&2, L.Closure>:
+  match rs:
+    case []:
+      []
+    case Reach{nv, wk} <> t:
+      L.Closure{nv, packs.hashes(walk.packs(wk))} <> closures(t)
 
 # why a plain lock cannot copy the ledger's tool pins, or "" when it can. A
 # ledger that does not parse is refused here too.
@@ -435,8 +503,8 @@ def packs.ok(ps: List<&2, L.Pack>) -> Bool:
 def tool.values(pin: M.Cli) -> List<&2, String>:
   M.Cli{n, e, b, s} = pin
   match s:
-    case M.Hub{_named}:
-      [n, e, b]
+    case M.Hub{named}:
+      [n, e, b, named]
     case M.Git{url, rev, tag, root, nar, _vend}:
       [n, e, b, url, rev, tag, root, nar]
     case M.Member{_path, _named}:
@@ -543,9 +611,20 @@ def names.ok(ns: List<&2, L.Name>) -> Bool:
   +fs = L.name.files(ns)
   Bool.and(paths.ok(fs), clean.all(file.values(fs)))
 
+# and so is a hub tool's closure, its hashes one value
+def closures.ok(cs: List<&2, L.Closure>) -> Bool:
+  +fs = L.closure.files(cs)
+  Bool.and(paths.ok(fs), clean.all(file.values(fs)))
+
 # whether a lock with names can be written so that it reads back
-def lockable.named(ns: List<&2, L.Name>, ps: List<&2, L.Pack>, pn: L.Pins, hub: String) -> Bool:
-  Bool.and(names.ok(ns), lockable(ps, pn, hub))
+def lockable.named(
+  ns: List<&2, L.Name>,
+  cs: List<&2, L.Closure>,
+  ps: List<&2, L.Pack>,
+  pn: L.Pins,
+  hub: String
+) -> Bool:
+  Bool.and(Bool.and(names.ok(ns), closures.ok(cs)), lockable(ps, pn, hub))
 
 # the reason a lock with names that is not lockable gives
 def lockable.why.pick(ok: Bool, ps: List<&2, L.Pack>) -> String:
@@ -593,7 +672,7 @@ def names.open.why(found: Look, +nv: String) -> String:
     case Found{v}:
       match v:
         case W.No{why}:
-          why
+          refused.why(nv, why)
         case _:
           "ez: " ++ nv ++ " was never resolved, so there is nothing to lock it from"
     case Absent{}:
@@ -672,13 +751,14 @@ type Doc is Data:
 def doc.lockable(
   ok: Bool,
   +ns: List<&2, L.Name>,
+  +cs: List<&2, L.Closure>,
   +hub: String,
   packs: List<&2, L.Pack>,
   pn: L.Pins
 ) -> Doc:
   match ok:
     case True{}:
-      Doc{L.render.names(ns, pn, hub, packs)}
+      Doc{L.render.names(ns, cs, pn, hub, packs)}
     case False{}:
       Stop{lockable.why.named(ns, packs)}
 
@@ -688,31 +768,33 @@ def doc.lockable(
 def doc.asks(
   asks: List<&2, String>,
   +ns: List<&2, L.Name>,
+  +cs: List<&2, L.Closure>,
   +hub: String,
   +packs: List<&2, L.Pack>,
   +pn: L.Pins
 ) -> Doc:
   match asks:
     case []:
-      doc.lockable(lockable.named(ns, packs, pn, hub), ns, hub, packs, pn)
+      doc.lockable(lockable.named(ns, cs, packs, pn, hub), ns, cs, hub, packs, pn)
     case h <> _t:
       Stop{"ez: " ++ h ++ " was never read, so there is nothing to lock it from"}
 
 # the names settled: a name that stops the lock stops it, and otherwise the
-# lock records each name it needed with the hash the table gives it
+# lock records each name it needed with the hash the table gives it, and each
+# hub tool with its closure
 def doc.named(
   clean: Bool,
   why: String,
   asks: List<&2, String>,
   +ns: List<&2, L.Name>,
-  +need: List<&2, String>,
+  +cs: List<&2, L.Closure>,
   +hub: String,
   packs: List<&2, L.Pack>,
   pn: L.Pins
 ) -> Doc:
   match clean:
     case True{}:
-      doc.asks(asks, L.name.pairs(ns, need), hub, packs, pn)
+      doc.asks(asks, ns, cs, hub, packs, pn)
     case False{}:
       Stop{why}
 
@@ -730,9 +812,10 @@ def doc.bad(
   match clean:
     case True{}:
       +fs = listing.files(listing)
-      +need = List.append(&2, String, roots.named(fs), packs.named(js, packs))
-      +why = names.why(L.ledger.names(led), ns, js, roots.named(fs), need)
-      doc.named(String.is_empty(why), why, asks, ns, need, M.hub_of(led), packs,
+      +need = List.append(&2, String, roots.named(fs), named.far(led, js, packs))
+      +rs = reaches(ns, js, L.ledger.tools(led))
+      +why = why.then(names.why(L.ledger.names(led), ns, js, roots.named(fs), need), _u => reaches.why(rs))
+      doc.named(String.is_empty(why), why, asks, L.name.pairs(ns, need), closures(rs), M.hub_of(led), packs,
         L.pins(led))
     case False{}:
       Stop{bad}
@@ -1393,7 +1476,7 @@ def names.wants.bad(
   match clean:
     case True{}:
       names.ask(M.hub_of(led), js,
-        names.open(ns, js, roots.named(listing.files(listing)), packs.named(js, packs)))
+        names.open(ns, js, roots.named(listing.files(listing)), named.far(led, js, packs)))
     case False{}:
       []
 

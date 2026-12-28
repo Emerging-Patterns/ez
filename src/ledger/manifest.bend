@@ -35,10 +35,10 @@ type Source is Data:
 type Dep is Data:
   Dep{name: String, hash: String, entry: String, source: Source}
 
-# one pinned CLI. The git fields are a dependency's. It is not a package:
-# it has no `0x` name, it is not imported, and it is not put on BEND_LIB.
-# `entry` and `bin` name the file to build when the tool's own ledger should
-# not be the one.
+# one pinned CLI, by the commit of a git repo or by the `<name>@<version>` of
+# a hub package. The project does not import it, so it is no dependency and
+# has no `hash`. `entry` and `bin` name the file to build when the tool's own
+# ledger should not be the one.
 type Cli is Data:
   Cli{name: String, entry: String, bin: String, source: Source}
 
@@ -87,8 +87,7 @@ def source.go(hub: Bool, url: String, rev: String, tag: String, root: String, na
       Git{url, rev, tag, root, nar, vend}
 
 # a hub source, with the `<name>@<version>` a dependency's section records
-# under `hub`, "" for none. A git source keeps no name, and neither does a
-# tool: a tool is not imported, so nothing names it.
+# under `hub`, "" for none. A git source keeps no name.
 def source.named(named: String, src: Source) -> Source:
   match src:
     case Hub{_old}:
@@ -168,7 +167,7 @@ def deps(ss: List<&2, T.Sect>) -> List<&2, Dep>:
 # a `[tools.<name>]` section as a pinned CLI. The prefix is `tools.`
 def tool_of(+full: String, +pairs: List<&2, T.Kv>) -> Cli:
   Cli{String.drop(full, 6n), value(pairs, "entry"), value(pairs, "bin"),
-    source_of(pairs)}
+    source.named(value(pairs, "hub"), source_of(pairs))}
 
 # a tool's own name
 def tool.name(pin: Cli) -> String:

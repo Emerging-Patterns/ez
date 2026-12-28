@@ -11,7 +11,9 @@
 # (laws/ToolRefusesBadSlug.bend), a name the ledger pins that the lock does
 # not, or pins at no commit. Then it resolves the commit
 # (laws/ToolTargetBuildsPin.bend): a `[tools.*]` pin is the lock's rev, url,
-# entry and bin; a remote is what its HEAD names; a path is its clean HEAD,
+# entry and bin, or, for one a hub name pins, the package the lock gives the
+# name (laws/HubToolBuiltFromLock.bend); a remote is what its HEAD names; a
+# path is its clean HEAD,
 # and a path with uncommitted or untracked changes, or one that is not the
 # top of a checkout, is no commit (laws/DirtyTargetRebuilt.bend). Then the
 # checkout: a remote's is cached per commit and read from there when its
@@ -21,7 +23,11 @@
 # TOML bare key is refused. A checkout with no ez.toml is a plain Bend
 # repository: it builds `main.bend`, or the file `--entry` names, needs no
 # lock, and is linked under that file's stem, or under the repository's name
-# when the stem is `main`. A file to build that is not in the checkout is
+# when the stem is `main`. A hub package has no checkout to ask git for: what
+# is laid is a project of ez's own, an ez.toml with the package's name and the
+# part of the project's lock the package is built from, and the lock's
+# fetching puts the package itself in that project's library, where the file
+# built is. A file to build that is not in the checkout, or in the package, is
 # refused. Then the binary's record: the binary is reused only when it is
 # there and its record is this commit, this file and this bend
 # (laws/ToolCacheReused.bend). Every binary lives in a directory named by
@@ -38,6 +44,7 @@
 # start it (laws/ToolLinkNeverRuns.bend).
 import Base
 import ./world.bend as TW
+import ../lock/lock.bend as L
 import ../lock/plan.bend as P
 import ../lock/up.bend as Up
 import ../lock/book.bend as Book
@@ -82,10 +89,13 @@ def tools.of(manifest: M.Manifest) -> List<&2, M.Cli>:
 # what the target names
 
 # a target resolved as far as the project can say: a `[tools.*]` pin, with
-# the lock's url and rev and the file its `bin` or `entry` names; a free
-# target, with the place its word names; or why there is none
+# the lock's url and rev and the file its `bin` or `entry` names; one a hub
+# name pins, with that name, the hash the lock gives it, that file, and the
+# cache slug of the name on the lock's hub; a free target, with the place its
+# word names; or why there is none
 type Src is Data:
   Pin{name: String, url: String, rev: String, over: String}
+  HubPin{name: String, nv: String, hash: String, over: String, slug: String}
   Free{place: Tgt.Place}
   NoSrc{why: String}
 
@@ -94,18 +104,36 @@ type Src is Data:
 def over.of(+binary: String, +entry: String) -> String:
   Bool.pick(String, String.is_empty(binary), entry, binary)
 
+# the cache slug of a package on a hub, `<hub>/<name>@<version>`, as a git
+# remote's is `<host>/<path>`. Two hubs do not share a cache.
+def hub.slug(+hub: String, +nv: String) -> String:
+  Tgt.slug.url(hub) ++ "/" ++ nv
+
+# the hash a lock gives a hub name, "" when it gives none bend would read
+def hub.hash(+ss: List<&2, T.Sect>, +nv: String) -> String:
+  L.name.find(L.names.valid(L.names(ss)), nv)
+
+# a pin as the lock's tables give its source
+def pin.src(source: M.Source, +ss: List<&2, T.Sect>, +name: String, +over: String) -> Src:
+  match source:
+    case M.Hub{+nv}:
+      HubPin{name, nv, hub.hash(ss, nv), over, hub.slug(L.lock.hub(ss), nv)}
+    case M.Git{url, rev, _tag, _root, _nar, _vend}:
+      Pin{name, url, rev, over}
+    case M.Member{_path, _nv}:
+      Pin{name, "", "", over}
+
 # a pin the lock has, or a refusal when it has none by that name
-def pin.go(empty: Bool, +tool: M.Cli, +name: String) -> Src:
+def pin.go(empty: Bool, +tool: M.Cli, +ss: List<&2, T.Sect>, +name: String) -> Src:
   match empty:
     case True{}:
       NoSrc{"ez: " ++ name ++ " is not pinned in ez.lock.toml"}
     case False{}:
-      Pin{name, M.source.url(M.tool.source(tool)), M.source.rev(M.tool.source(tool)),
-        over.of(M.tool.bin(tool), M.tool.entry(tool))}
+      pin.src(M.tool.source(tool), ss, name, over.of(M.tool.bin(tool), M.tool.entry(tool)))
 
 # the pin the lock has for a name, or a refusal
-def pin.of(+tool: M.Cli, +name: String) -> Src:
-  pin.go(String.is_empty(M.tool.name(tool)), tool, name)
+def pin.of(+tool: M.Cli, +ss: List<&2, T.Sect>, +name: String) -> Src:
+  pin.go(String.is_empty(M.tool.name(tool)), tool, ss, name)
 
 # the pin the lock records under a name, one with empty fields for none
 def pin.in(+ss: List<&2, T.Sect>, +name: String) -> M.Cli:
@@ -116,8 +144,8 @@ def pinned(got: Maybe<&2, List<&2, T.Sect>>, +name: String) -> Src:
   match got:
     case None{}:
       NoSrc{"ez: ez.lock.toml is not there"}
-    case Some{ss}:
-      pin.of(pin.in(ss, name), name)
+    case Some{+ss}:
+      pin.of(pin.in(ss, name), ss, name)
 
 # a name the ledger pins, or a free target
 def src.pick(free: Bool, +world: TW.World) -> Src:
@@ -158,6 +186,8 @@ def place.of(found: Src) -> Tgt.Place:
   match found:
     case Pin{_n, url, _r, _o}:
       place.pin(Tgt.classify(url))
+    case HubPin{_n, nv, _h, _o, slug}:
+      Tgt.remote(nv, slug)
     case Free{pl}:
       pl
     case NoSrc{why}:
@@ -167,11 +197,24 @@ def place.of(found: Src) -> Tgt.Place:
 def place(+world: TW.World) -> Tgt.Place:
   place.of(src(world))
 
+# where a hub package is in the project ez lays to build it: that project's
+# library, which its lock is fetched into
+def hub.dir(+hash: String) -> String:
+  ".ez/lib/" ++ hash
+
+# the file built of a hub package: the pin's `bin`, then its `entry`, then
+# the file `--entry` names, then `main.bend`, which a package published with
+# another entry does not have. A published package holds no ez.toml to choose.
+def hub.file(+over: String, +want: String) -> String:
+  Tgt.file.of(over, want)
+
 # the file a pin names, "" for a free target
-def over.src(found: Src) -> String:
+def over.src(found: Src, +want: String) -> String:
   match found:
     case Pin{_n, _u, _r, o}:
       o
+    case HubPin{_n, _nv, h, o, _s}:
+      Path.join(hub.dir(h), hub.file(o, want))
     case Free{_pl}:
       ""
     case NoSrc{_why}:
@@ -179,7 +222,7 @@ def over.src(found: Src) -> String:
 
 # the file the target names for itself, "" when the checkout chooses
 def over(+world: TW.World) -> String:
-  over.src(src(world))
+  over.src(src(world), TW.want(world))
 
 # ---------------------------------------------------------------------------
 # the commit
@@ -289,12 +332,15 @@ def rev.of(found: Src, +world: TW.World) -> String:
   match found:
     case Pin{_n, _u, r, _o}:
       r
+    case HubPin{_n, _nv, h, _o, _s}:
+      h
     case Free{pl}:
       rev.free(pl, world)
     case NoSrc{_why}:
       ""
 
-# the commit built, "" for none (laws/ToolTargetBuildsPin.bend)
+# the commit built, or a hub package's hash, "" for none
+# (laws/ToolTargetBuildsPin.bend)
 def rev(+world: TW.World) -> String:
   rev.of(src(world), world)
 
@@ -441,18 +487,80 @@ def co.clone(got: Up.Heard, ask: Up.Ask) -> Co:
         case _:
           CoNo{"ez: a checkout was not answered with one"}
 
+# the lock a hub package is built from: the part of the project's that is the
+# package's closure, each package fetched from the hub, whatever else the
+# project has it from, and the names that resolve to one of them
+def hub.packs(+ss: List<&2, T.Sect>, hs: List<&2, String>) -> List<&2, L.Pack>:
+  match hs:
+    case []:
+      []
+    case +h <> t:
+      L.Pack{h, L.Hub{}, L.pack.files(L.pack_of(ss, h))} <> hub.packs(ss, t)
+
+# a name when the package it names is among these, ahead of the rest
+def hub.name.put(among: Bool, name: L.Name, rest: List<&2, L.Name>) -> List<&2, L.Name>:
+  match among:
+    case True{}:
+      name <> rest
+    case False{}:
+      rest
+
+# the names that resolve to one of these packages
+def hub.names(ns: List<&2, L.Name>, +hs: List<&2, String>) -> List<&2, L.Name>:
+  match ns:
+    case []:
+      []
+    case L.Name{+nv, +hash} <> t:
+      hub.name.put(L.seen.holds(hs, hash), L.Name{nv, hash}, hub.names(t, hs))
+
+def hub.lock(+ss: List<&2, T.Sect>, +hs: List<&2, String>) -> String:
+  L.render.names(hub.names(L.names.valid(L.names(ss)), hs), [], L.Pins{[], []}, L.lock.hub(ss), hub.packs(ss, hs))
+
+# the ez.toml it is built with, which names the package
+def hub.toml(+nv: String) -> String:
+  "[package]\nname = \"" ++ K.word(String.split(nv, '@'), 0n) ++ "\"\n"
+
+# the project ez lays to build a hub package in
+def hub.files(+ss: List<&2, T.Sect>, +nv: String) -> List<&2, K.Source>:
+  [K.Source{"ez.toml", hub.toml(nv)}, K.Source{"ez.lock.toml", hub.lock(ss, L.closure.of(ss, nv))}]
+
+# a lock's tables, none for no lock
+def lock.or(got: Maybe<&2, List<&2, T.Sect>>) -> List<&2, T.Sect>:
+  match got:
+    case None{}:
+      []
+    case Some{ss}:
+      ss
+
+# the tables of the project's lock
+def lock.sects(+world: TW.World) -> List<&2, T.Sect>:
+  lock.or(TW.lock(world))
+
+# a target's checkout, made now: a hub pin's from the project's lock, and any
+# other asked of git
+def co.new(found: Src, +url: String, +world: TW.World) -> Co:
+  match found:
+    case HubPin{_n, nv, _h, _o, _s}:
+      Laid{hub.files(lock.sects(world), nv)}
+    case Pin{_n, _u, _r, _o}:
+      co.clone(Up.heard(TW.ups(world), clone.ask(world, url)), clone.ask(world, url))
+    case Free{_pl}:
+      co.clone(Up.heard(TW.ups(world), clone.ask(world, url)), clone.ask(world, url))
+    case NoSrc{why}:
+      CoNo{why}
+
 # the three files of a cached checkout
 def reads(+world: TW.World) -> List<&2, TW.Ask>:
   [TW.Read{stamp.at(world)}, TW.Read{top(world) ++ "/ez.toml"},
     TW.Read{top(world) ++ "/ez.lock.toml"}]
 
-# the cached checkout is this commit and finished, or it is cloned again
+# the cached checkout is this commit and finished, or it is made again
 def co.fresh(fresh: Bool, +url: String, +world: TW.World) -> Co:
   match fresh:
     case True{}:
       Kept{read.got(world, top(world) ++ "/ez.toml"), read.got(world, top(world) ++ "/ez.lock.toml")}
     case False{}:
-      co.clone(Up.heard(TW.ups(world), clone.ask(world, url)), clone.ask(world, url))
+      co.new(src(world), url, world)
 
 # whether the cached checkout's record names this commit. The record is
 # written after every file, so a checkout it names is whole, with or without
@@ -654,7 +762,7 @@ def inside(+dir: String, +path: String) -> String:
 
 # whether the file built is in the checkout: among the files git gave, or
 # read where the checkout is. A file outside the checkout is not in it.
-def present.of(checkout: Co, +world: TW.World) -> Bool:
+def present.co(checkout: Co, +world: TW.World) -> Bool:
   match checkout:
     case Laid{fs}:
       Bool.not(none(K.look(fs, inside(top(world), file(world)))))
@@ -666,13 +774,30 @@ def present.of(checkout: Co, +world: TW.World) -> Bool:
     case CoNo{_why}:
       False{}
 
+# whether a package a lock records has a file
+def hub.has(+ss: List<&2, T.Sect>, +hash: String, +file: String) -> Bool:
+  L.seen.holds(L.item.paths(L.pack.files(L.pack_of(ss, hash))), file)
+
+# whether the file built is there: in the checkout, or, for a hub package,
+# which is not fetched yet, in the files the lock records for it
+def present.of(found: Src, +world: TW.World) -> Bool:
+  match found:
+    case HubPin{_n, _nv, h, o, _s}:
+      hub.has(lock.sects(world), h, hub.file(o, TW.want(world)))
+    case Pin{_n, _u, _r, _o}:
+      present.co(co(world), world)
+    case Free{_pl}:
+      present.co(co(world), world)
+    case NoSrc{_why}:
+      False{}
+
 # whether the file built is there
 def present(+world: TW.World) -> Bool:
-  present.of(co(world), world)
+  present.of(src(world), world)
 
 # the question whether the file built is there, for a checkout read where it
 # is; git gave every file of one cloned now
-def file.asks.of(checkout: Co, +world: TW.World) -> List<&2, TW.Ask>:
+def file.asks.co(checkout: Co, +world: TW.World) -> List<&2, TW.Ask>:
   match checkout:
     case Kept{_t, _l}:
       opens(world, [TW.Read{file(world)}])
@@ -683,8 +808,20 @@ def file.asks.of(checkout: Co, +world: TW.World) -> List<&2, TW.Ask>:
     case CoNo{_why}:
       []
 
+# and none for a hub package, whose files the lock names
+def file.asks.of(found: Src, +world: TW.World) -> List<&2, TW.Ask>:
+  match found:
+    case HubPin{_n, _nv, _h, _o, _s}:
+      []
+    case Pin{_n, _u, _r, _o}:
+      file.asks.co(co(world), world)
+    case Free{_pl}:
+      file.asks.co(co(world), world)
+    case NoSrc{_why}:
+      []
+
 def file.asks(+world: TW.World) -> List<&2, TW.Ask>:
-  file.asks.of(co(world), world)
+  file.asks.of(src(world), world)
 
 # the name the link and the binary are given: for a plain repository the
 # one `plain.name` gives it, and the package's for an ez project
@@ -896,10 +1033,23 @@ def decide.cache(open: List<&2, TW.Ask>, +world: TW.World) -> Verdict:
 
 # why a missing file is refused: a file a pin names is the project's to fix,
 # and any other can be named with `--entry`
+def missing.say(named: Bool, +file: String, +world: TW.World) -> String:
+  +why = "ez: " ++ label(world) ++ " has no " ++ file
+  Bool.pick(String, named, why, why ++ "; name the file to build with --entry <path.bend>")
+
+def missing.of(found: Src, +world: TW.World) -> String:
+  match found:
+    case HubPin{_n, _nv, _h, +o, _s}:
+      missing.say(Bool.not(String.is_empty(o)), hub.file(o, TW.want(world)), world)
+    case Pin{_n, _u, _r, +o}:
+      missing.say(Bool.not(String.is_empty(o)), choice(world), world)
+    case Free{_pl}:
+      missing.say(False{}, choice(world), world)
+    case NoSrc{why}:
+      why
+
 def missing.why(+world: TW.World) -> String:
-  +why = "ez: " ++ label(world) ++ " has no " ++ choice(world)
-  Bool.pick(String, String.is_empty(over(world)),
-    why ++ "; name the file to build with --entry <path.bend>", why)
+  missing.of(src(world), world)
 
 # a file to build that is not in the checkout is refused
 def decide.present(ok: Bool, +world: TW.World) -> Verdict:
@@ -978,10 +1128,13 @@ def decide.said(said: Up.Said, +url: String, +world: TW.World) -> Verdict:
     case Up.Unasked{ask}:
       Pending{[], [ask]}
 
-# a pin's commit is the lock's; a free remote's is asked of its HEAD
+# a pin's commit is the lock's, and so is a hub package's hash; a free
+# remote's commit is asked of its HEAD
 def decide.head(found: Src, +url: String, +world: TW.World) -> Verdict:
   match found:
     case Pin{_n, _u, _r, _o}:
+      decide.co(co(world), world)
+    case HubPin{_n, _nv, _h, _o, _s}:
       decide.co(co(world), world)
     case Free{_pl}:
       decide.said(head.said(world, url), url, world)
@@ -1015,11 +1168,28 @@ def decide.pin(ok: Bool, +name: String, +rev: String, +world: TW.World) -> Verdi
       Stop{"ez: tools." ++ name ++ " in ez.lock.toml has no commit" ++
         Bool.pick(String, String.is_empty(rev), "", ": " ++ rev)}
 
+# whether a lock records what a hub package is built from: a hash for its
+# name, and a closure that holds it. `ez lock` writes both
+# (laws/HubToolLocked.bend).
+def hub.whole(+ss: List<&2, T.Sect>, +nv: String, +hash: String) -> Bool:
+  Bool.and(L.hash.ok(hash), L.seen.holds(L.closure.of(ss, nv), hash))
+
+# a hub name the lock does not resolve cannot be built
+def decide.hub(ok: Bool, +name: String, +nv: String, +world: TW.World) -> Verdict:
+  match ok:
+    case True{}:
+      decide.place(place(world), world)
+    case False{}:
+      Stop{"ez: tools." ++ name ++ " in ez.lock.toml names no package" ++
+        Bool.pick(String, String.is_empty(nv), "", ": " ++ nv) ++ "; run ez lock"}
+
 # what the target names, or why it names nothing
 def decide.src(found: Src, +world: TW.World) -> Verdict:
   match found:
     case Pin{+n, _u, +r, _o}:
       decide.pin(Git.is_rev(r), n, r, world)
+    case HubPin{+n, +nv, +h, _o, _s}:
+      decide.hub(hub.whole(lock.sects(world), nv, h), n, nv, world)
     case Free{_pl}:
       decide.place(place(world), world)
     case NoSrc{why}:
@@ -1101,28 +1271,38 @@ type Sync is Data:
   Sync{names: List<&2, String>}
   SyncNo{why: String}
 
-# a pin the lock lacks, or has at no commit, stops the scan; any other goes
-# on to the rest
+# a pin the lock lacks, or has at no commit and no package, stops the scan;
+# any other goes on to the rest
 def sync.step(bad: Bool, +name: String, rest: Unit -> String) -> String:
   match bad:
     case True{}:
-      "ez: tools." ++ name ++ " is not pinned at a commit in ez.lock.toml"
+      "ez: tools." ++ name ++ " is not pinned in ez.lock.toml; run ez lock"
     case False{}:
       rest(Unit{})
 
-# whether the lock pins a tool at a commit
-def sync.pinned(+tool: M.Cli) -> Bool:
-  Bool.and(Bool.not(String.is_empty(M.tool.name(tool))),
-    Git.is_rev(M.source.rev(M.tool.source(tool))))
+# whether the lock pins a tool's source: at a commit, or by a hub name it
+# resolves
+def sync.source(source: M.Source, +ss: List<&2, T.Sect>) -> Bool:
+  match source:
+    case M.Hub{+nv}:
+      hub.whole(ss, nv, hub.hash(ss, nv))
+    case M.Git{_url, rev, _tag, _root, _nar, _vend}:
+      Git.is_rev(rev)
+    case M.Member{_path, _nv}:
+      False{}
 
-# every tool the ledger names has to be pinned at a commit in the lock; why
-# the first that is not is refused, "" when every one is
+# whether the lock pins a tool
+def sync.pinned(+tool: M.Cli, +ss: List<&2, T.Sect>) -> Bool:
+  Bool.and(Bool.not(String.is_empty(M.tool.name(tool))), sync.source(M.tool.source(tool), ss))
+
+# every tool the ledger names has to be pinned in the lock; why the first
+# that is not is refused, "" when every one is
 def sync.check(ts: List<&2, M.Cli>, +ss: List<&2, T.Sect>) -> String:
   match ts:
     case []:
       ""
     case +h <> t:
-      sync.step(Bool.not(sync.pinned(pin.in(ss, M.tool.name(h)))), M.tool.name(h),
+      sync.step(Bool.not(sync.pinned(pin.in(ss, M.tool.name(h)), ss)), M.tool.name(h),
         _u => sync.check(t, ss))
 
 # the names of the tools a ledger pins
@@ -1141,7 +1321,7 @@ def sync.why(ok: Bool, +why: String, ts: List<&2, M.Cli>) -> Sync:
     case False{}:
       SyncNo{why}
 
-# a ledger with pins needs a lock that pins each at a commit
+# a ledger with pins needs a lock that pins each
 def sync.lock(got: Maybe<&2, List<&2, T.Sect>>, +ts: List<&2, M.Cli>) -> Sync:
   match got:
     case None{}:

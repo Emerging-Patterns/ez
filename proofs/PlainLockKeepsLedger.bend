@@ -74,7 +74,7 @@ def Laws.plain_lock_pins_ledger_sources(w, e):
                   +nx = W.next.plain(ledger, ups)
                   +js = W.judged.of(nx, replies)
                   +ns = P.table(Up.next.model(nx), js)
-                  +rs = List.append(&2, String, P.roots(fs), L.name.hashes(ns, P.roots.named(fs)))
+                  +rs = P.queue(Up.next.model(nx), fs, ns)
                   %M3.plain_bare(ledger, ups) : {D1.pinned.all(W.next.origins(_), P.packs.of(_, W.Listed{fs}, replies))
                     == P.packs.of(_, W.Listed{fs}, replies) : List<&2, L.Pack>}
                   L1.walk_pins_ledger_sources(P.walk.fuel(rs, ns, js), W.next.origins(nx), ns, js,

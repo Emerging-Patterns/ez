@@ -103,6 +103,8 @@ import ./laws/HubImportNeeds0x.bend as HubImportNeeds0x
 import ./laws/HubImportNeedsSlash.bend as HubImportNeedsSlash
 import ./laws/HubNameResolvesToOneHash.bend as HubNameResolvesToOneHash
 import ./laws/HubTargetRunsHubPlanner.bend as HubTargetRunsHubPlanner
+import ./laws/HubToolBuiltFromLock.bend as HubToolBuiltFromLock
+import ./laws/HubToolLocked.bend as HubToolLocked
 import ./laws/ImportHashIsFirstComponent.bend as ImportHashIsFirstComponent
 import ./laws/InitLaysEntryAndLib.bend as InitLaysEntryAndLib
 import ./laws/InitStubHeadsWithDescription.bend as InitStubHeadsWithDescription
@@ -125,6 +127,7 @@ import ./laws/LicenseDirRefused.bend as LicenseDirRefused
 import ./laws/LicenseGoesAlong.bend as LicenseGoesAlong
 import ./laws/LineNeverRunsHelp.bend as LineNeverRunsHelp
 import ./laws/LockedHubTreeRead.bend as LockedHubTreeRead
+import ./laws/LockHoldsEveryImport.bend as LockHoldsEveryImport
 import ./laws/LockIdempotent.bend as LockIdempotent
 import ./laws/LockIgnoresWalkOrder.bend as LockIgnoresWalkOrder
 import ./laws/LockLaysItsNames.bend as LockLaysItsNames

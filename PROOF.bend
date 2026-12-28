@@ -79,6 +79,8 @@ import ./proofs/HubImportNeeds0x.bend as PHubImportNeeds0x
 import ./proofs/HubImportNeedsSlash.bend as PHubImportNeedsSlash
 import ./proofs/HubNameResolvesToOneHash.bend as PHubNameResolvesToOneHash
 import ./proofs/HubTargetRunsHubPlanner.bend as PHubTargetRunsHubPlanner
+import ./proofs/HubToolBuiltFromLock.bend as PHubToolBuiltFromLock
+import ./proofs/HubToolLocked.bend as PHubToolLocked
 import ./proofs/ImportHashIsFirstComponent.bend as PImportHashIsFirstComponent
 import ./proofs/InitLaysEntryAndLib.bend as PInitLaysEntryAndLib
 import ./proofs/InitStubHeadsWithDescription.bend as PInitStubHeadsWithDescription
@@ -101,6 +103,7 @@ import ./proofs/LicenseDirRefused.bend as PLicenseDirRefused
 import ./proofs/LicenseGoesAlong.bend as PLicenseGoesAlong
 import ./proofs/LineNeverRunsHelp.bend as PLineNeverRunsHelp
 import ./proofs/LockedHubTreeRead.bend as PLockedHubTreeRead
+import ./proofs/LockHoldsEveryImport.bend as PLockHoldsEveryImport
 import ./proofs/LockIdempotent.bend as PLockIdempotent
 import ./proofs/LockIgnoresWalkOrder.bend as PLockIgnoresWalkOrder
 import ./proofs/LockLaysItsNames.bend as PLockLaysItsNames

@@ -209,13 +209,11 @@ def deps.ok(ds: List<&2, M.Dep>) -> Bool:
       rest = deps.ok(t)
       Bool.and(dep.ok(h), rest)
 
-# whether a pinned CLI's source does. A tool is never imported, so the reader
-# keeps no hub name for one, and one written with a name would read back
-# without it.
+# whether a pinned CLI's source does. A workspace member is no tool.
 def tool.src.ok(src: M.Source) -> Bool:
   match src:
     case M.Hub{named}:
-      String.is_empty(named)
+      clean(named)
     case M.Git{url, rev, tag, root, nar, vend}:
       source.ok(M.Git{url, rev, tag, root, nar, vend})
     case M.Member{_path, _named}:

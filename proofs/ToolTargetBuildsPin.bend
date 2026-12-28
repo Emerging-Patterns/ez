@@ -21,32 +21,34 @@ def Laws.local_rev_clean(abs, head):
 # ---------------------------------------------------------------------------
 # laws/ToolTargetBuildsPin.bend
 
-def Laws.tool_pin_src(w, m, ss, led, named, lock, pinned):
-  %Equal.sym(M.Read, TW.project(w), M.Good{m}, led)
-    : {TP.src.read(_, w) == TP.Pin{TW.target(w),
-      M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
-      M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),
-      TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))),
-        M.tool.entry(TP.pin.in(ss, TW.target(w))))} : TP.Src}
-  %Equal.sym(Bool, TP.unpinned(m, TW.target(w)), False{}, named)
-    : {TP.src.pick(_, w) == TP.Pin{TW.target(w),
-      M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
-      M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),
-      TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))),
-        M.tool.entry(TP.pin.in(ss, TW.target(w))))} : TP.Src}
-  %Equal.sym(Maybe<&2, List<&2, T.Sect>>, TW.lock(w), Some{ss}, lock)
-    : {TP.pinned(_, TW.target(w)) == TP.Pin{TW.target(w),
-      M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
-      M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),
-      TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))),
-        M.tool.entry(TP.pin.in(ss, TW.target(w))))} : TP.Src}
-  %Equal.sym(Bool, String.is_empty(M.tool.name(TP.pin.in(ss, TW.target(w)))), False{}, pinned)
-    : {TP.pin.go(_, TP.pin.in(ss, TW.target(w)), TW.target(w)) == TP.Pin{TW.target(w),
-      M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
-      M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),
-      TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))),
-        M.tool.entry(TP.pin.in(ss, TW.target(w))))} : TP.Src}
-  {==}
+# LAW: a git source is a pin at its rev, from its url
+law git_pin:
+  for src: M.Source
+  for +ss: List<&2, T.Sect>
+  for +name: String
+  for +over: String
+  for git: {M.source.is_git(src) == True{} : Bool}
+  {TP.pin.src(src, ss, name, over) == TP.Pin{name, M.source.url(src), M.source.rev(src), over} : TP.Src}
+
+def git_pin(src, ss, name, over, git):
+  match src:
+    case M.Hub{+nv}:
+      Eq.bit.absurd(&2, {TP.pin.src(M.Hub{nv}, ss, name, over) == TP.Pin{name, "", "", over} : TP.Src}, git)
+    case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
+      {==}
+    case M.Member{_path, _nv}:
+      Eq.bit.absurd(&2, {TP.Pin{name, "", "", over} == TP.Pin{name, "", "", over} : TP.Src}, git)
+
+def Laws.tool_pin_src(w, m, ss, led, named, lock, pinned, git):
+  +pin = TP.pin.in(ss, TW.target(w))
+  +over = TP.over.of(M.tool.bin(pin), M.tool.entry(pin))
+  +goal : TP.Src = TP.Pin{TW.target(w), M.source.url(M.tool.source(pin)), M.source.rev(M.tool.source(pin)), over}
+  %Equal.sym(M.Read, TW.project(w), M.Good{m}, led) : {TP.src.read(_, w) == goal : TP.Src}
+  %Equal.sym(Bool, TP.unpinned(m, TW.target(w)), False{}, named) : {TP.src.pick(_, w) == goal : TP.Src}
+  %Equal.sym(Maybe<&2, List<&2, T.Sect>>, TW.lock(w), Some{ss}, lock) : {TP.pinned(_, TW.target(w)) == goal : TP.Src}
+  %Equal.sym(Bool, String.is_empty(M.tool.name(pin)), False{}, pinned)
+    : {TP.pin.go(_, pin, ss, TW.target(w)) == goal : TP.Src}
+  git_pin(M.tool.source(pin), ss, TW.target(w), over, git)
 
 def Laws.tool_lock_is_the_file(_act, _target, _want, _here, _env, _bend, _ledger, _body, _rs, _us):
   {==}
@@ -64,7 +66,7 @@ def Laws.tool_pin_url(w, n, u, r, o, s):
   {==}
 
 def Laws.tool_pin_over(w, n, u, r, o, s):
-  %Equal.sym(TP.Src, TP.src(w), TP.Pin{n, u, r, o}, s) : {TP.over.src(_) == o : String}
+  %Equal.sym(TP.Src, TP.src(w), TP.Pin{n, u, r, o}, s) : {TP.over.src(_, TW.want(w)) == o : String}
   {==}
 
 def Laws.tool_free_src(w, m, led, free):
