@@ -23,7 +23,7 @@ where every release of the whole program is published as `ezx`. Put this in
 
 <!-- x-release-please-start-version -->
 ```bend
-import ezx@1.45.0.0/main.bend as Ez
+import ezx@1.46.0.0/main.bend as Ez
 
 def main() -> IO(Unit):
   Ez.main()
@@ -44,7 +44,7 @@ into `~/.bend/lib`.
 
 <!-- x-release-please-start-version -->
 To pin it by content instead, import `0x<hash>/main.bend`, with the hash
-<https://hub.bend-lang.com/name/ezx@1.45.0.0> answers with.
+<https://hub.bend-lang.com/name/ezx@1.46.0.0> answers with.
 <!-- x-release-please-end -->
 
 ez's ledger library, which reads `ez.toml`, comes in the same package, at
@@ -52,7 +52,7 @@ ez's ledger library, which reads `ez.toml`, comes in the same package, at
 
 <!-- x-release-please-start-version -->
 ```bend
-import ezx@1.45.0.0/src/ledger/manifest.bend as Ledger
+import ezx@1.46.0.0/src/ledger/manifest.bend as Ledger
 
 def main() -> String:
   Ledger.show(Ledger.parse("[package]\nname = \"app\"\nentry = \"main.bend\"\n"))
