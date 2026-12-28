@@ -133,6 +133,7 @@ import ./laws/LockedHubTreeRead.bend as LockedHubTreeRead
 import ./laws/LockHoldsEveryImport.bend as LockHoldsEveryImport
 import ./laws/LockIdempotent.bend as LockIdempotent
 import ./laws/LockIgnoresWalkOrder.bend as LockIgnoresWalkOrder
+import ./laws/LockKeepsWhatItFetched.bend as LockKeepsWhatItFetched
 import ./laws/LockLaysItsNames.bend as LockLaysItsNames
 import ./laws/LockNamesHub.bend as LockNamesHub
 import ./laws/LockPinsReadBack.bend as LockPinsReadBack

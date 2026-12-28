@@ -265,7 +265,7 @@ law seed_cloned:
   for nar: String
   for manifest: String
   for ss: List<&2, String>
-  {P.cloned([W.Reply{W.Pkg{hash, src, hub}, W.Got{W.Clone{nar}, manifest, ss}}]) == [hash]
+  {P.fetched([W.Reply{W.Pkg{hash, src, hub}, W.Got{W.Clone{nar}, manifest, ss}}]) == [hash]
     : List<&2, String>}
 
 # LAW: the lock takes a member's dependency for a member's tree

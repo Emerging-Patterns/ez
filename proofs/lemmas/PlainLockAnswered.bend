@@ -141,7 +141,7 @@ def plain_answered(ledger, listing, replies, ups, go):
       R.refuses(P.plan.of(nx, listing, replies)), False{},
       Equal.sym(Bool, R.refuses(P.plan.of(nx, listing, replies)),
         P.refuses.doc(P.decide(W.inputs.of(nx, listing, replies))),
-        made_refuses(nx, P.cloned(W.replies.of(nx, replies)), js, P.decide(W.inputs.of(nx, listing, replies)))), go)))
+        made_refuses(nx, P.fetched(W.replies.of(nx, replies)), js, P.decide(W.inputs.of(nx, listing, replies)))), go)))
 
 # LAW: so one that has a question left refuses, by whether it does
 law plain_open.at:

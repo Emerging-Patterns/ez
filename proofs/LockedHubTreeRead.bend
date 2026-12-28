@@ -79,7 +79,7 @@ law judged.answers:
   for +manifest: String
   for +ss: List<&2, String>
   {W.laid.judged(v, manifest, ss) == Bool.pick(Maybe<&2, W.Answer>, D1.passed(v),
-    Some{W.Got{W.Served{}, manifest, ss}}, None{}) : Maybe<&2, W.Answer>}
+    Some{W.Got{W.Served{True{}}, manifest, ss}}, None{}) : Maybe<&2, W.Answer>}
 
 def judged.answers(v, _manifest, _ss):
   match v:
@@ -98,7 +98,7 @@ law recorded.answers:
   for +ss: List<&2, String>
   {W.laid.recorded(b, hash, manifest, ss) == Bool.pick(Maybe<&2, W.Answer>,
     Bool.and(b, D1.passed(W.body(hash, manifest, ss))),
-    Some{W.Got{W.Served{}, manifest, ss}}, None{}) : Maybe<&2, W.Answer>}
+    Some{W.Got{W.Served{True{}}, manifest, ss}}, None{}) : Maybe<&2, W.Answer>}
 
 def recorded.answers(b, hash, manifest, ss):
   match b:
@@ -114,8 +114,8 @@ def Laws.laid_answers_for_hub(text, hub, hash, manifest, ss):
       holds.packs(sects, L.hashes(sects), hash))
     : {W.laid.hub(text, hub, hash, manifest, ss) == Bool.pick(Maybe<&2, W.Answer>,
       Bool.and(Bool.and(String.eq(L.lock.hub(sects), hub), _),
-        D1.passed(W.accept.src(L.Hub{}, W.Served{}, hash, manifest, ss))),
-      Some{W.Got{W.Served{}, manifest, ss}}, None{}) : Maybe<&2, W.Answer>}
+        D1.passed(W.accept.src(L.Hub{}, W.Served{False{}}, hash, manifest, ss))),
+      Some{W.Got{W.Served{True{}}, manifest, ss}}, None{}) : Maybe<&2, W.Answer>}
   recorded.answers(L.records.hub(sects, hub, hash), hash, manifest, ss)
 
 def Laws.git_tree_asks_hub(text, hub, hash, manifest, ss, git):

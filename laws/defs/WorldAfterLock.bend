@@ -64,7 +64,8 @@ def after.clone(laid: Bool, +got: String, +manifest: String, +ss: List<&2, Strin
     case False{}:
       W.Got{W.Clone{got}, manifest, ss}
 
-# one answer by how it arrived. Only a clone that passed is laid.
+# one answer by how it arrived. Only a clone that passed is laid, and only
+# what the hub served that passed, which is then read from BEND_LIB too.
 def after.how(
   how: W.How,
   +orgs: List<&2, L.Origin>,
@@ -79,8 +80,9 @@ def after.how(
     case W.Clone{+got}:
       after.clone(D1.passed(W.accept(orgs, hub, hash, W.Got{W.Clone{got}, manifest, ss})),
         got, manifest, ss)
-    case W.Served{}:
-      W.Got{W.Served{}, manifest, ss}
+    case W.Served{+held}:
+      W.Got{W.Served{Bool.or(held,
+        D1.passed(W.accept(orgs, hub, hash, W.Got{W.Served{held}, manifest, ss})))}, manifest, ss}
 
 # one answer as the next lock reads it
 def after.one(+orgs: List<&2, L.Origin>, +hub: String, +hash: String, answer: W.Answer) -> W.Answer:

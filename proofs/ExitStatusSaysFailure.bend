@@ -108,7 +108,7 @@ def Laws.lock_exits_as_it_refuses(w):
   match w:
     case W.World{+args, +ledger, listing, +replies, +ups}:
       made_code(W.next(args, ledger, ups),
-        P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
+        P.fetched(W.replies.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies),
         P.decide(W.Inputs{Up.next.model(W.next(args, ledger, ups)),
           Up.next.stop(W.next(args, ledger, ups)),

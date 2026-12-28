@@ -51,11 +51,12 @@ type Listing is Data:
 # how the interpreter came by a package's bytes. A tree already under
 # BEND_LIB, vendored or left by an earlier lock, was read from there. One that
 # was not was cloned at the rev the ledger pins, and weighed. A hub package was
-# served by the hub, to this lock or to the one being rewritten (`laid.hub`).
+# served by the hub: `held` when that was to the lock being rewritten, and its
+# tree is under BEND_LIB since (`laid.hub`), and not when it was to this one.
 type How is Data:
   Lib{}
   Clone{nar: String}
-  Served{}
+  Served{held: Bool}
 
 # a question the planner asks, answered by one IO action: a package's
 # manifest and the text of each file it names, where the source says to read
@@ -324,7 +325,7 @@ def git.how(
       git.weighed(L.nar.why(nar, nar, url, rev), hash, manifest, ss)
     case Clone{got}:
       git.weighed(L.nar.why(nar, got, url, rev), hash, manifest, ss)
-    case Served{}:
+    case Served{_held}:
       No{"ez: " ++ hash ++ " is a git package and was not read from git"}
 
 # a hub package, by how it arrived. Only the hub serves one.
@@ -334,14 +335,14 @@ def hub.how(how: How, +hash: String, +manifest: String, +ss: List<&2, String>) -
       No{"ez: " ++ hash ++ " is a hub package and was not served by the hub"}
     case Clone{_got}:
       No{"ez: " ++ hash ++ " is a hub package and was not served by the hub"}
-    case Served{}:
+    case Served{_held}:
       body(hash, manifest, ss)
 
 # a tree under BEND_LIB as the hub's answer, once its bytes were judged
 def laid.judged(verdict: Verdict, manifest: String, ss: List<&2, String>) -> Maybe<&2, Answer>:
   match verdict:
     case Ok{_fs, _ss}:
-      Some{Got{Served{}, manifest, ss}}
+      Some{Got{Served{True{}}, manifest, ss}}
     case No{_why}:
       None{}
     case Named{_names}:
@@ -408,7 +409,7 @@ def member.how(how: How, +hash: String, +manifest: String, +ss: List<&2, String>
       body(hash, manifest, ss)
     case Clone{_got}:
       body(hash, manifest, ss)
-    case Served{}:
+    case Served{_held}:
       No{"ez: " ++ hash ++ " is a workspace member and was not read from the workspace"}
 
 # a package's answer against where the ledger says it comes from
@@ -649,8 +650,8 @@ def reclone.how(how: How, +src: L.Src) -> How:
       Clone{L.src.nar(src)}
     case Clone{got}:
       Clone{got}
-    case Served{}:
-      Served{}
+    case Served{held}:
+      Served{held}
 
 def reclone.one(+orgs: List<&2, L.Origin>, +hash: String, answer: Answer) -> Answer:
   match answer:

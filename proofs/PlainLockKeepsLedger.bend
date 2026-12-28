@@ -45,7 +45,7 @@ def Laws.plain_lock_keeps_ledger(w, e):
                 replies, ups}, "ez.toml") == P.Kept{} : P.Wrote}, e)
             case False{}:
               +nx = W.next.plain(ledger, ups)
-              +cs = P.cloned(W.replies.of(nx, replies))
+              +cs = P.fetched(W.replies.of(nx, replies))
               +js = W.judged.of(nx, replies)
               +dc = P.decide(W.inputs.of(nx, listing, replies))
               %M3.plain_bare(ledger, ups) : {P.put.plan(P.made(_, cs, js, dc), "ez.toml") == P.Kept{} : P.Wrote}

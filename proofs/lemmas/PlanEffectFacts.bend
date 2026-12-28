@@ -630,7 +630,7 @@ def put_decides(w):
   match w:
     case W.World{+args, +ledger, listing, +replies, +ups}:
       made_put(W.next(args, ledger, ups),
-        P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
+        P.fetched(W.replies.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies),
         P.decide(W.Inputs{Up.next.model(W.next(args, ledger, ups)),
           Up.next.stop(W.next(args, ledger, ups)),
@@ -810,7 +810,7 @@ def L3.plain_lock_writes_only_lock(w, e, path, ep):
                 replies, ups}, path) == P.Kept{} : P.Wrote}, e)
             case False{}:
               +nx = W.next.plain(ledger, ups)
-              +cs = P.cloned(W.replies.of(nx, replies))
+              +cs = P.fetched(W.replies.of(nx, replies))
               +js = W.judged.of(nx, replies)
               +dc = P.decide(W.inputs.of(nx, listing, replies))
               %M8.plain_bare(ledger, ups) : {P.put.plan(P.made(_, cs, js, dc), path) == P.Kept{} : P.Wrote}

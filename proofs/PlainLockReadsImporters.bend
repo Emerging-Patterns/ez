@@ -402,7 +402,7 @@ law plan_same:
 def plan_same(nx, listing, replies):
   +js = W.judged.of(M1.bare(nx), replies)
   +stop = Up.next.stop(nx)
-  Equal.cong(P.Doc, P.Plan, d => P.made(M1.bare(nx), P.cloned(W.replies.of(M1.bare(nx), replies)), js, d),
+  Equal.cong(P.Doc, P.Plan, d => P.made(M1.bare(nx), P.fetched(W.replies.of(M1.bare(nx), replies)), js, d),
     P.decide.stop(String.is_empty(stop), stop, Up.next.model(nx), P.listing.sift(listing), js),
     P.decide.stop(String.is_empty(stop), stop, Up.next.model(nx), listing, js),
     decide_same(String.is_empty(stop), stop, Up.next.model(nx), listing, js))

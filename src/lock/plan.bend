@@ -949,35 +949,36 @@ type Wrote is Data:
 def lockfile() -> String:
   "ez.lock.toml"
 
-# every hash a clone answered: those are the trees a lock lays under BEND_LIB
-# for the build that follows
-def cloned.how(how: W.How, +hash: String) -> List<&2, String>:
+# every hash whose package was fetched for this lock, cloned or served by the
+# hub: those are the trees a lock lays under BEND_LIB for the build that
+# follows. One read from BEND_LIB is there already.
+def fetched.how(how: W.How, +hash: String) -> List<&2, String>:
   match how:
     case W.Lib{}:
       []
     case W.Clone{_nar}:
       [hash]
-    case W.Served{}:
-      []
+    case W.Served{held}:
+      Bool.pick(List<&2, String>, held, [], [hash])
 
-def cloned.one(+hash: String, answer: W.Answer) -> List<&2, String>:
+def fetched.one(+hash: String, answer: W.Answer) -> List<&2, String>:
   match answer:
     case W.Miss{_why}:
       []
     case W.Got{how, _manifest, _ss}:
-      cloned.how(how, hash)
+      fetched.how(how, hash)
     case W.Said{_text}:
       []
     case W.Locked{_text}:
       []
 
-# every hash a clone answered, in the order they were answered
-def cloned(rs: List<&2, W.Reply>) -> List<&2, String>:
+# every hash fetched, in the order they were answered
+def fetched(rs: List<&2, W.Reply>) -> List<&2, String>:
   match rs:
     case []:
       []
     case W.Reply{ask, answer} <> t:
-      List.append(&2, String, cloned.one(W.ask.hash(ask), answer), cloned(t))
+      List.append(&2, String, fetched.one(W.ask.hash(ask), answer), fetched(t))
 
 # where a tree is laid: under `.ez/lib`, committed, when the ledger the lock
 # is made from vendors its hash, and under BEND_LIB otherwise
@@ -1009,7 +1010,7 @@ def lay.pick(hit: Bool, verdict: W.Verdict, place: Place, +hash: String, rest: L
     case False{}:
       rest
 
-# every cloned tree that passed its checks, laid ahead of what follows. `vs`
+# every fetched tree that passed its checks, laid ahead of what follows. `vs`
 # are the hashes committed under `.ez/lib`; a plain lock has none, and lays
 # every tree in the cache.
 def lays(
@@ -1097,7 +1098,7 @@ def made(+nx: Up.Next, cs: List<&2, String>, js: List<&2, W.Judged>, doc: Doc) -
 # `ez lock` once the upgrade decided: every package checked once, and the plan
 def plan.of(+nx: Up.Next, listing: W.Listing, +replies: List<&2, W.Reply>) -> Plan:
   +js = W.judged.of(nx, replies)
-  made(nx, cloned(W.replies.of(nx, replies)), js,
+  made(nx, fetched(W.replies.of(nx, replies)), js,
     decide(W.Inputs{Up.next.model(nx), Up.next.stop(nx), W.listing.of(nx, listing), js}))
 
 # `ez lock` over a World
