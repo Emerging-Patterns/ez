@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.0](https://github.com/Emerging-Patterns/ez/compare/v1.33.0...v1.34.0) (2026-12-28)
+
+
+### Features
+
+* ez --version, and ez doctor names the ez it runs ([#217](https://github.com/Emerging-Patterns/ez/issues/217)) ([1acf67e](https://github.com/Emerging-Patterns/ez/commit/1acf67e659e15c9e905c156643894750b85ec17c))
+
 ## [1.33.0](https://github.com/Emerging-Patterns/ez/compare/v1.32.0...v1.33.0) (2026-12-26)
 
 
