@@ -24,12 +24,17 @@ import ./cmd.bend as Cmd
 import ./test.bend as Test
 import ./prove.bend as Prove
 import ../doctor/run.bend as DoctorRun
+import ../tree/run.bend as TreeRun
 import ../tool/run.bend as ToolRun
 import ../tool/world.bend as TW
 import ../share/say.bend as Say
 import ../io/file.bend as F
 import ../ez/line.bend as L
 import ../ws/run.bend as WsRun
+
+# `ez init`: the name, entry and description the line bound
+def dispatch.init(+matched: Shake.Matched) -> IO(Unit):
+  Cmd.init(L.get(matched, "name"), L.get(matched, "entry"), L.get(matched, "description"))
 
 # `ez add`: the target, ref, entry and rename the line bound, in the member
 def dispatch.add(+matched: Shake.Matched) -> IO(Unit):
@@ -38,6 +43,11 @@ def dispatch.add(+matched: Shake.Matched) -> IO(Unit):
   +entry = L.get(matched, "entry")
   +rename = L.get(matched, "rename")
   WsRun.in.member(_u => Cmd.add(target, ref, entry, rename))
+
+# `ez remove`: the name the line bound, in the member
+def dispatch.remove(+matched: Shake.Matched) -> IO(Unit):
+  +name = L.get(matched, "name")
+  WsRun.in.member(_u => Cmd.remove(name))
 
 # `ez lock`: `--upgrade` and the package it is limited to, at the root
 def dispatch.lock(+matched: Shake.Matched) -> IO(Unit):
@@ -53,13 +63,11 @@ def dispatch.lock(+matched: Shake.Matched) -> IO(Unit):
 def dispatch(sub: L.Sub, +matched: Shake.Matched, +as: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
   match sub:
     case L.CInit{}:
-      Cmd.init(L.get(matched, "name"), L.get(matched, "entry"),
-        L.get(matched, "description"))
+      dispatch.init(matched)
     case L.CAdd{}:
       dispatch.add(matched)
     case L.CRemove{}:
-      +name = L.get(matched, "name")
-      WsRun.in.member(_u => Cmd.remove(name))
+      dispatch.remove(matched)
     case L.CLock{}:
       dispatch.lock(matched)
     case L.CFetch{}:
@@ -88,6 +96,8 @@ def dispatch(sub: L.Sub, +matched: Shake.Matched, +as: List<&2, String>) -> IO(U
       Prove.run()
     case L.CDoctor{}:
       WsRun.at.root(_u => DoctorRun.run())
+    case L.CTree{}:
+      WsRun.at.root(_u => TreeRun.run())
     case L.CHelp{}:
       IO.write(Shake.help(L.spec(), []))
 

@@ -42,6 +42,7 @@ type Sub is Data:
   CTest{}
   CProve{}
   CDoctor{}
+  CTree{}
   CToolSync{}
   CToolRun{}
   CToolInstall{}
@@ -114,6 +115,7 @@ def spec() -> Shake.Cli:
         ], []),
       spec.lock(),
       Shake.sub("fetch", "fill BEND_LIB from the lock", [], []),
+      Shake.sub("tree", "show what the project depends on, as a tree", [], []),
       Shake.sub("check", "check the entry, without running it", [], []),
       Shake.sub("build", "build the entry to a native binary",
         [
@@ -144,13 +146,14 @@ def command(+name: String) -> Sub:
                     Bool.pick(Sub, String.eq(name, "test"), CTest{},
                       Bool.pick(Sub, String.eq(name, "prove"), CProve{},
                         Bool.pick(Sub, String.eq(name, "doctor"), CDoctor{},
-                          Bool.pick(Sub, String.eq(name, "tool/sync"), CToolSync{},
-                            Bool.pick(Sub, String.eq(name, "tool/run"), CToolRun{},
-                              Bool.pick(Sub, String.eq(name, "tool/install"),
-                                CToolInstall{},
-                                Bool.pick(Sub, String.eq(name, "tool/upgrade"),
-                                  CToolUpgrade{},
-                                  CHelp{}))))))))))))))))
+                          Bool.pick(Sub, String.eq(name, "tree"), CTree{},
+                            Bool.pick(Sub, String.eq(name, "tool/sync"), CToolSync{},
+                              Bool.pick(Sub, String.eq(name, "tool/run"), CToolRun{},
+                                Bool.pick(Sub, String.eq(name, "tool/install"),
+                                  CToolInstall{},
+                                  Bool.pick(Sub, String.eq(name, "tool/upgrade"),
+                                    CToolUpgrade{},
+                                    CHelp{})))))))))))))))))
 
 # whether a subcommand is the one that names no command
 def is.help(sub: Sub) -> Bool:

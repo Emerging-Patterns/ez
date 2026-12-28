@@ -29,6 +29,7 @@ A command that refuses writes nothing (EZ-OUT-2).
 - [Tools](#tools)
 - [The hub](#the-hub)
 - [Publish](#publish)
+- [Tree](#tree)
 - [Doctor](#doctor)
 - [Workspaces](#workspaces)
 - [Nix](#nix)
@@ -876,6 +877,43 @@ someone else's or a version that does not go up.
   key is missing or wrong.
 - With neither, it publishes by hash as above.
 
+## Tree
+
+`ez tree` shows what the project depends on, as `cargo tree` does: the
+dependencies ez.toml names, and under each package the packages its own
+`.bend` files import. The tools ez.toml pins come after, under `[tools]`.
+
+```text
+ezhttp
+├── bend-kit-bytes@0.3.2.0
+│   └── 0x4eed9d7ac6ece61523d747a9d804e4f0
+├── bend-kit-dns@0.6.0.2
+│   ├── bend-kit-bytes@0.3.2.0 (*)
+│   └── bend-kit-wire@0.4.6.1
+├── bend-kit-wire@0.4.9.0
+└── ezjson@1.5.0.0
+[tools]
+└── bolt@1.90.0.0
+    ├── ezjson@1.5.0.0
+    └── shake@0.9.0.0
+(*) what it imports is listed above
+```
+
+Here two versions of bend-kit-wire are locked, and the tree shows which
+package brings in the older one.
+
+- A package goes by its name on the hub, or by its name in ez.toml and its
+  repo or its member's path, or by its repo alone, or by its hash when
+  nothing names it.
+- A package marked `(*)` has a line above with what it imports under it.
+- The tree is of `ez.lock.toml` as it stands. Whether the lock is up to date
+  is what `ez doctor` says. A dependency the lock does not hold, such as one
+  no source imports, is marked `(not in ez.lock.toml)`.
+- A tool from a git repo has one line: it is locked in its own repo.
+- When a locked package is not under `BEND_LIB`, `ez tree` runs `ez fetch`
+  first, and it writes nothing else. When one is still not there, it refuses
+  with exit 1 and prints no tree.
+
 ## Doctor
 
 `ez doctor` reports on the toolchain and the project, and never writes to
@@ -930,6 +968,7 @@ member. With none, the directory is a project of its own, as before
 | :-- | :-- |
 | `ez lock`, `ez lock --upgrade` | every member's ledger; writes one `ez.lock.toml` at the root |
 | `ez fetch` | the root's lock, into the root's `.ez/lib` |
+| `ez tree` | every member's dependencies and tools, and the root's lock |
 | `ez doctor` | every member, and the root's lock |
 | `ez add`, `ez remove` | the member's own ledger, then the root's `ez.lock.toml` |
 | `ez check`, `ez build`, `ez run` | the member's own entry, with `BEND_LIB` at the root's `.ez/lib` |
