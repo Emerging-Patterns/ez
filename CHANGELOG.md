@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.41.0](https://github.com/Emerging-Patterns/ez/compare/v1.40.0...v1.41.0) (2026-12-28)
+
+
+### Bug Fixes
+
+* **lock:** say that `ez add` moves a hub pin ([#235](https://github.com/Emerging-Patterns/ez/issues/235)) ([5d3534a](https://github.com/Emerging-Patterns/ez/commit/5d3534a9499be9ab134a86225b66ab75218ffb4b))
+
 ## [1.40.0](https://github.com/Emerging-Patterns/ez/compare/v1.39.0...v1.40.0) (2026-12-28)
 
 
