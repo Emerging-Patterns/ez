@@ -331,7 +331,7 @@ def go(  # noqa: L001 IO driver
 ) -> IO(Unit):
   do IO<Unit>:
     line : Net.Line <- Net.fetch.line()
-    loop(rounds(), line, TW.World{act, target, want, here, vars, bend, led, lock, [], []})
+    loop(rounds(), line, TW.start(act, target, want, here, vars, bend, led, lock))
 
 # `ez tool run [--entry <file>] <target> [-- args…]`, `install` and `upgrade`
 def run(act: TW.Act, +target: String, +want: String) -> IO(Unit):  # noqa: L001 IO entry of the command

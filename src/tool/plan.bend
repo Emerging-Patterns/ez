@@ -78,10 +78,6 @@ def tools.of(manifest: M.Manifest) -> List<&2, M.Cli>:
   M.Manifest{_n, _e, _b, _h, _pa, _pv, _ds, ts} = manifest
   ts
 
-# the pins a lock's text records
-def locked(+body: String) -> List<&2, M.Cli>:
-  M.tools(T.sects(T.parse(body)))
-
 # ---------------------------------------------------------------------------
 # what the target names
 
@@ -112,16 +108,16 @@ def pin.of(+tool: M.Cli, +name: String) -> Src:
   pin.go(String.is_empty(M.tool.name(tool)), tool, name)
 
 # the pin the lock records under a name, one with empty fields for none
-def pin.in(+body: String, +name: String) -> M.Cli:
-  M.tool.find(locked(body), name)
+def pin.in(+ss: List<&2, T.Sect>, +name: String) -> M.Cli:
+  M.tool.find(M.tools(ss), name)
 
 # a name the ledger pins is built as the lock pins it
-def pinned(got: Maybe<&2, String>, +name: String) -> Src:
+def pinned(got: Maybe<&2, List<&2, T.Sect>>, +name: String) -> Src:
   match got:
     case None{}:
       NoSrc{"ez: ez.lock.toml is not there"}
-    case Some{body}:
-      pin.of(pin.in(body, name), name)
+    case Some{ss}:
+      pin.of(pin.in(ss, name), name)
 
 # a name the ledger pins, or a free target
 def src.pick(free: Bool, +world: TW.World) -> Src:
@@ -1121,13 +1117,13 @@ def sync.pinned(+tool: M.Cli) -> Bool:
 
 # every tool the ledger names has to be pinned at a commit in the lock; why
 # the first that is not is refused, "" when every one is
-def sync.check(ts: List<&2, M.Cli>, +body: String) -> String:
+def sync.check(ts: List<&2, M.Cli>, +ss: List<&2, T.Sect>) -> String:
   match ts:
     case []:
       ""
     case +h <> t:
-      sync.step(Bool.not(sync.pinned(pin.in(body, M.tool.name(h)))), M.tool.name(h),
-        _u => sync.check(t, body))
+      sync.step(Bool.not(sync.pinned(pin.in(ss, M.tool.name(h)))), M.tool.name(h),
+        _u => sync.check(t, ss))
 
 # the names of the tools a ledger pins
 def names.of(ts: List<&2, M.Cli>) -> List<&2, String>:
@@ -1146,17 +1142,17 @@ def sync.why(ok: Bool, +why: String, ts: List<&2, M.Cli>) -> Sync:
       SyncNo{why}
 
 # a ledger with pins needs a lock that pins each at a commit
-def sync.lock(got: Maybe<&2, String>, +ts: List<&2, M.Cli>) -> Sync:
+def sync.lock(got: Maybe<&2, List<&2, T.Sect>>, +ts: List<&2, M.Cli>) -> Sync:
   match got:
     case None{}:
       Bool.pick(Sync, List.is_empty(&2, M.Cli, ts), Sync{[]},
         SyncNo{"ez: ez.lock.toml is not there"})
-    case Some{body}:
-      +why = sync.check(ts, body)
+    case Some{ss}:
+      +why = sync.check(ts, ss)
       sync.why(String.is_empty(why), why, ts)
 
 # a project ledger that does not parse is refused
-def sync.read(led: M.Read, got: Maybe<&2, String>) -> Sync:
+def sync.read(led: M.Read, got: Maybe<&2, List<&2, T.Sect>>) -> Sync:
   match led:
     case M.Bad{why}:
       SyncNo{"ez: error: " ++ why}
@@ -1172,7 +1168,7 @@ def sync(ledger: Maybe<&2, String>, +lock: Maybe<&2, String>) -> Sync:
       SyncNo{"ez: no ez.toml here; ez tool sync installs the tools a project's " ++
         "ledger pins, and ez init makes one"}
     case Some{text}:
-      sync.read(TW.project.of(Book.of.files(Some{text}, "", lock)), lock)
+      sync.read(TW.project.of(Book.of.files(Some{text}, "", lock)), TW.tables(lock))
 
 # how a sync ends once every install it runs has ended: 1 with the reason
 # when it refused, and 0 when it did not (laws/ExitStatusSaysFailure.bend).

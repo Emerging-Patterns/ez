@@ -8,6 +8,8 @@
 # That the answers are what the other program printed is trusted in
 # src/ez/app.bend.
 import Base
+import ../src/toml/toml.bend as T
+import ../src/ledger/manifest.bend as M
 import ../src/lock/world.bend as W
 import ../src/lock/up.bend as Up
 import ../src/lock/book.bend as Book
@@ -73,14 +75,14 @@ law tool_replies_join:
   for here: String
   for env: TW.Env
   for bend: String
-  for ledger: Maybe<&2, String>
-  for lock: Maybe<&2, String>
+  for project: M.Read
+  for lock: Maybe<&2, List<&2, T.Sect>>
   for replies: List<&2, TW.Reply>
   for ups: List<&2, Up.Reply>
   for rs: List<&2, TW.Reply>
   for us: List<&2, Up.Reply>
-  {TW.more(TW.World{act, target, want, here, env, bend, ledger, lock, replies, ups}, rs, us)
-    == TW.World{act, target, want, here, env, bend, ledger, lock,
+  {TW.more(TW.World{act, target, want, here, env, bend, project, lock, replies, ups}, rs, us)
+    == TW.World{act, target, want, here, env, bend, project, lock,
       List.append(&2, TW.Reply, replies, rs), List.append(&2, Up.Reply, ups, us)} : TW.World}
 
 # LAW: `ez add` adds git's answers after the ones the add's World held

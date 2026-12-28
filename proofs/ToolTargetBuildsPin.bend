@@ -4,6 +4,7 @@ import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
 import ../src/ledger/manifest.bend as M
 import ../src/git/git.bend as Git
+import ../src/toml/toml.bend as T
 import ../src/lock/up.bend as Up
 import ../src/ez/target.bend as Tgt
 import ../src/tool/world.bend as TW
@@ -20,31 +21,37 @@ def Laws.local_rev_clean(abs, head):
 # ---------------------------------------------------------------------------
 # laws/ToolTargetBuildsPin.bend
 
-def Laws.tool_pin_src(w, m, body, led, named, lock, pinned):
+def Laws.tool_pin_src(w, m, ss, led, named, lock, pinned):
   %Equal.sym(M.Read, TW.project(w), M.Good{m}, led)
     : {TP.src.read(_, w) == TP.Pin{TW.target(w),
-      M.source.url(M.tool.source(TP.pin.in(body, TW.target(w)))),
-      M.source.rev(M.tool.source(TP.pin.in(body, TW.target(w)))),
-      TP.over.of(M.tool.bin(TP.pin.in(body, TW.target(w))),
-        M.tool.entry(TP.pin.in(body, TW.target(w))))} : TP.Src}
+      M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+      M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+      TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))),
+        M.tool.entry(TP.pin.in(ss, TW.target(w))))} : TP.Src}
   %Equal.sym(Bool, TP.unpinned(m, TW.target(w)), False{}, named)
     : {TP.src.pick(_, w) == TP.Pin{TW.target(w),
-      M.source.url(M.tool.source(TP.pin.in(body, TW.target(w)))),
-      M.source.rev(M.tool.source(TP.pin.in(body, TW.target(w)))),
-      TP.over.of(M.tool.bin(TP.pin.in(body, TW.target(w))),
-        M.tool.entry(TP.pin.in(body, TW.target(w))))} : TP.Src}
-  %Equal.sym(Maybe<&2, String>, TW.lock(w), Some{body}, lock)
+      M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+      M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+      TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))),
+        M.tool.entry(TP.pin.in(ss, TW.target(w))))} : TP.Src}
+  %Equal.sym(Maybe<&2, List<&2, T.Sect>>, TW.lock(w), Some{ss}, lock)
     : {TP.pinned(_, TW.target(w)) == TP.Pin{TW.target(w),
-      M.source.url(M.tool.source(TP.pin.in(body, TW.target(w)))),
-      M.source.rev(M.tool.source(TP.pin.in(body, TW.target(w)))),
-      TP.over.of(M.tool.bin(TP.pin.in(body, TW.target(w))),
-        M.tool.entry(TP.pin.in(body, TW.target(w))))} : TP.Src}
-  %Equal.sym(Bool, String.is_empty(M.tool.name(TP.pin.in(body, TW.target(w)))), False{}, pinned)
-    : {TP.pin.go(_, TP.pin.in(body, TW.target(w)), TW.target(w)) == TP.Pin{TW.target(w),
-      M.source.url(M.tool.source(TP.pin.in(body, TW.target(w)))),
-      M.source.rev(M.tool.source(TP.pin.in(body, TW.target(w)))),
-      TP.over.of(M.tool.bin(TP.pin.in(body, TW.target(w))),
-        M.tool.entry(TP.pin.in(body, TW.target(w))))} : TP.Src}
+      M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+      M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+      TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))),
+        M.tool.entry(TP.pin.in(ss, TW.target(w))))} : TP.Src}
+  %Equal.sym(Bool, String.is_empty(M.tool.name(TP.pin.in(ss, TW.target(w)))), False{}, pinned)
+    : {TP.pin.go(_, TP.pin.in(ss, TW.target(w)), TW.target(w)) == TP.Pin{TW.target(w),
+      M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+      M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),
+      TP.over.of(M.tool.bin(TP.pin.in(ss, TW.target(w))),
+        M.tool.entry(TP.pin.in(ss, TW.target(w))))} : TP.Src}
+  {==}
+
+def Laws.tool_lock_is_the_file(_act, _target, _want, _here, _env, _bend, _ledger, _body, _rs, _us):
+  {==}
+
+def Laws.tool_ledger_is_the_file(_act, _target, _want, _here, _env, _bend, _ledger, _lock, _rs, _us):
   {==}
 
 def Laws.tool_pin_rev(w, n, u, r, o, s):
