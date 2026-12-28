@@ -5,7 +5,9 @@
 # own name, and a directory by the directory's. The entry file names nothing,
 # because most packages call theirs `main.bend`, and two of them would share
 # one `[deps.main]`. A name the ledger gives to another source is refused
-# rather than written over.
+# rather than written over, unless `--rename` asks for that very name: then
+# the add takes that one's place, as `cargo add --rename` does. An entry for a
+# workspace member is never replaced so.
 #
 # A ledger may record a package more than once, each version under a name of
 # its own, as cargo's `package` key allows: `--rename` adds one, or says which
@@ -151,14 +153,35 @@ def clash(ds: List<&2, M.Dep>, +name: String, +url: String) -> Bool:
       M.Dep{n, _h, _e, s} = h
       clash.at(String.eq(n, name), s, url, clash(t, name, url))
 
-# why a name cannot be recorded, or nothing when it can
-def why(ds: List<&2, M.Dep>, +name: String, +url: String) -> String:
-  Bool.pick(String, String.is_empty(name),
-    "ez: " ++ url ++ " has no name to record it under",
-    Bool.pick(String, clash(ds, name, url),
-      "ez: ez.toml already has a deps." ++ name ++ " from another source; " ++
-        "remove it first, or add this one with --rename",
+# whether a source is a workspace member
+def member.src(src: M.Source) -> Bool:
+  match src:
+    case M.Hub{_named}:
+      False{}
+    case M.Git{_u, _rev, _tag, _root, _nar, _vend}:
+      False{}
+    case M.Member{_path, _named}:
+      True{}
+
+# whether the ledger gives this name to a workspace member
+def member(ds: List<&2, M.Dep>, +name: String) -> Bool:
+  member.src(M.source.dep(M.find(ds, name)))
+
+# why a name the ledger has is not this add's to take, or nothing when it is.
+# A workspace member keeps its name. Another source's is taken only when
+# `--rename` asks for it, so that none is replaced unasked.
+def taken.why(member: Bool, clash: Bool, +name: String, +rename: String) -> String:
+  Bool.pick(String, member,
+    "ez: deps." ++ name ++ " in ez.toml is a member of this workspace; give --rename a new name",
+    Bool.pick(String, Bool.and(String.is_empty(rename), clash),
+      "ez: ez.toml already has a deps." ++ name ++ " from another source; put this one in its " ++
+        "place with --rename " ++ name ++ ", or give --rename a new name to keep both",
       ""))
+
+# why a name cannot be recorded, or nothing when it can
+def why(+ds: List<&2, M.Dep>, +name: String, +url: String, +rename: String) -> String:
+  +taken = taken.why(member(ds, name), clash(ds, name, url), name, rename)
+  Bool.pick(String, String.is_empty(name), "ez: " ++ url ++ " has no name to record it under", taken)
 
 # `--rename`, the way `cargo add --rename` works: when it is given, it is the
 # name, ahead of every rule above
@@ -252,7 +275,7 @@ def why.as(
 ) -> String:
   +all = names(ds, url)
   +old = held(ds, name, url, rev, entry)
-  +other = why(ds, name, url)
+  +other = why(ds, name, url, rename)
   Bool.pick(String, renamed.ok(rename),
     Bool.pick(String, open(all, rename), open.why(url, all),
       Bool.pick(String, String.is_empty(old), other, held.why(url ++ " at " ++ rev, old, name))),
@@ -346,19 +369,15 @@ def hub.held(ds: List<&2, M.Dep>, +name: String, +nv: String) -> String:
 
 # why a hub package cannot be recorded under a name, or nothing when it can:
 # a `--rename` that is no key, an add that leaves open which version it
-# replaces, a version the ledger records under another name, or a name the
-# ledger gives another source
+# replaces, a version the ledger records under another name, or a name that is
+# not this add's to take
 def hub.why(+ds: List<&2, M.Dep>, +name: String, +nv: String, +rename: String) -> String:
   +part = hub.part(nv)
   +all = hub.names(ds, part)
   +old = hub.held(ds, name, nv)
+  +taken = taken.why(member(ds, name), hub.clash(ds, name, part), name, rename)
   Bool.pick(String, renamed.ok(rename),
     Bool.pick(String, open(all, rename), open.why(part, all),
-      Bool.pick(String, String.is_empty(old),
-        Bool.pick(String, hub.clash(ds, name, part),
-          "ez: ez.toml already has a deps." ++ name ++ " from another source; " ++
-            "remove it first, or add this one with --rename",
-          ""),
-        held.why(nv, old, name))),
+      Bool.pick(String, String.is_empty(old), taken, held.why(nv, old, name))),
     "ez: --rename " ++ rename ++ " is not a TOML bare key " ++
       "(letters, digits, `-` and `_`)")

@@ -100,6 +100,7 @@ import ./laws/HashedBodyIsHave.bend as HashedBodyIsHave
 import ./laws/HashedMemberMovesCascade.bend as HashedMemberMovesCascade
 import ./laws/HeaderModuleKept.bend as HeaderModuleKept
 import ./laws/HeaderReadAsScanned.bend as HeaderReadAsScanned
+import ./laws/HubAddIsNotVendored.bend as HubAddIsNotVendored
 import ./laws/HubEntryLendsNoName.bend as HubEntryLendsNoName
 import ./laws/HubEntryNamedLikePackage.bend as HubEntryNamedLikePackage
 import ./laws/HubImportNeeds0x.bend as HubImportNeeds0x

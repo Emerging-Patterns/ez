@@ -22,6 +22,15 @@
 # ledgers this leaves cannot be joined, as when two members give one key to
 # two packages, the add refuses and writes nothing.
 #
+# An add given `--rename` with the key of another package puts the one it
+# adds in that package's place (laws/DependencyNameChosen.bend), and does so
+# in every ledger: an entry of the hash replaced takes what the add records,
+# whatever its key, and keeps its key and its vendor bit. A path is written
+# from the directory of the ledger the entry is in, so that the root reads it
+# as it reads the add's. That it does is checked when the add runs, and is
+# proved here for a hub package, a URL and an absolute path; an entry it did
+# not hold for would be left as it was.
+#
 # Import lines move with it in every file git lists under the root
 # (laws/AddMovesImports.bend), for what each ledger's entry moved from, and
 # so does each import of a member by its hash, when moving that member's own
@@ -49,6 +58,8 @@ import ../src/ws/spread.bend as Sp
 # one entry. An add moves (`Sp.Moving`) the entries pinned at `olds`, a hub
 # package's version or a git source's commit, to the dependency it records, as
 # the root reads it. `dir` is the directory of the ledger the entry is in.
+# These say how one is moved when the add does not replace its package with
+# another (`Sp.repin`), which is what is left of it then (`others_are_moved`).
 
 # LAW: an add with no `--rename`, of a package the workspace records at one
 # version, replaces what every entry is pinned at
@@ -226,35 +237,134 @@ law repin_other_git:
     Sp.Moving{olds, M.Dep{name, nh, ne, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}})
     == M.Dep{key, oh, oe, M.Git{url, rev, tag, root, nar, vend}} : M.Dep}
 
+# ---------------------------------------------------------------------------
+# one entry of a package the add replaces with another. `gone` is the entry
+# replaced, as the root reads it, and blank when there is none.
+
+# LAW: with no `--rename` no package is replaced with another
+law gone_needs_rename:
+  for +was: M.Dep
+  for +dep: M.Dep
+  {Sp.gone("", was, dep) == M.Dep{"", "", "", M.Hub{""}} : M.Dep}
+
+# LAW: with one, what the workspace has under the key is, when it is of
+# another package
+law gone_is_what_the_key_had:
+  for +rename: String
+  for +was: M.Dep
+  for +dep: M.Dep
+  for given: {String.is_empty(rename) == False{} : Bool}
+  for another: {Sp.other(was, dep) == True{} : Bool}
+  {Sp.gone(rename, was, dep) == was : M.Dep}
+
+# LAW: and another version of the package is not, nor a workspace member
+law gone_same_package:
+  for +rename: String
+  for +was: M.Dep
+  for +dep: M.Dep
+  for same: {Sp.other(was, dep) == False{} : Bool}
+  {Sp.gone(rename, was, dep) == M.Dep{"", "", "", M.Hub{""}} : M.Dep}
+
+# LAW: a hub package and a git one are two packages, whatever their names
+law hub_and_git_are_two:
+  for +key: String
+  for +hash: String
+  for +entry: String
+  for +nv: String
+  for +dep: M.Dep
+  for git: {M.source.is_git(M.source.dep(dep)) == True{} : Bool}
+  {Sp.other(M.Dep{key, hash, entry, M.Hub{nv}}, dep) == True{} : Bool}
+
+# LAW: an entry of the hash replaced, but a workspace member's, takes the
+# hash, the entry and the source the add records, under its own key, once the
+# ledger can name that source and has not got it yet
+law replaced_in_every_ledger:
+  for +dir: String
+  for +own: M.Dep
+  for +gone: M.Dep
+  for +olds: List<&2, String>
+  for +dep: M.Dep
+  for +member: {Named.member.src(M.source.dep(own)) == False{} : Bool}
+  for +full: {String.is_empty(M.dep.hash(gone)) == False{} : Bool}
+  for +hash: {String.eq(M.dep.hash(own), M.dep.hash(gone)) == True{} : Bool}
+  for +open: {Sp.settled(dir, own, dep) == False{} : Bool}
+  for +reads: {Sp.reads(dir, M.source.dep(dep)) == True{} : Bool}
+  {Sp.change(dir, own, Sp.Change{gone, Sp.Moving{olds, dep}}) == M.Dep{M.dep.name(own), M.dep.hash(dep),
+    M.dep.entry(dep), Rend.revend(M.source.vendor(M.source.dep(own)), Sp.source.from(dir, M.source.dep(dep)))} : M.Dep}
+
+# LAW: and the root then reads that source as the add's
+law replaced_reads_back:
+  for +dir: String
+  for +src: M.Source
+  for reads: {Sp.reads(dir, src) == True{} : Bool}
+  {J.source.at(dir, Sp.source.from(dir, src)) == src : M.Source}
+
+# LAW: a ledger can name every hub package
+law reads_hub:
+  for +dir: String
+  for +nv: String
+  {Sp.reads(dir, M.Hub{nv}) == True{} : Bool}
+
+# LAW: and every git source with a URL or an absolute path
+law reads_fixed:
+  for +dir: String
+  for +url: String
+  for +rev: String
+  for +tag: String
+  for +root: String
+  for +nar: String
+  for +vend: Bool
+  for +fixed: {Path.fixed(url) == True{} : Bool}
+  {Sp.reads(dir, M.Git{url, rev, tag, root, nar, vend}) == True{} : Bool}
+
+# LAW: an entry of any other hash is moved as one no package is replaced for
+law others_are_moved:
+  for +dir: String
+  for +own: M.Dep
+  for +gone: M.Dep
+  for +olds: List<&2, String>
+  for +dep: M.Dep
+  for other: {String.eq(M.dep.hash(own), M.dep.hash(gone)) == False{} : Bool}
+  {Sp.change(dir, own, Sp.Change{gone, Sp.Moving{olds, dep}}) == Sp.repin(dir, own, Sp.Moving{olds, dep}) : M.Dep}
+
+# LAW: and so is every one when no package is replaced
+law none_replaced_all_moved:
+  for +dir: String
+  for +own: M.Dep
+  for +olds: List<&2, String>
+  for +dep: M.Dep
+  {Sp.change(dir, own, Sp.Change{M.Dep{"", "", "", M.Hub{""}}, Sp.Moving{olds, dep}})
+    == Sp.repin(dir, own, Sp.Moving{olds, dep}) : M.Dep}
+
 # LAW: an entry for a workspace member is as it was, whatever is added
-law repin_member:
+law change_member:
   for +dir: String
   for +key: String
   for +oh: String
   for +oe: String
   for +path: String
   for +named: String
-  for +mv: Sp.Moving
-  {Sp.repin(dir, M.Dep{key, oh, oe, M.Member{path, named}}, mv) == M.Dep{key, oh, oe, M.Member{path, named}} : M.Dep}
+  for +ch: Sp.Change
+  {Sp.change(dir, M.Dep{key, oh, oe, M.Member{path, named}}, ch) == M.Dep{key, oh, oe, M.Member{path, named}} : M.Dep}
 
 # LAW: and every entry keeps its key
-law repin_keeps_key:
+law change_keeps_key:
   for +dir: String
   for +own: M.Dep
-  for +mv: Sp.Moving
-  {M.dep.name(Sp.repin(dir, own, mv)) == M.dep.name(own) : String}
+  for +ch: Sp.Change
+  {M.dep.name(Sp.change(dir, own, ch)) == M.dep.name(own) : String}
 
 # ---------------------------------------------------------------------------
 # one ledger
 
 # LAW: in a ledger, the dependency of a key afterwards is the one it was, so
 # moved
-law ledger_repins_each:
+law ledger_changes_each:
   for +dir: String
   for ds: List<&2, M.Dep>
-  for +mv: Sp.Moving
+  for +ch: Sp.Change
   for +key: String
-  {M.find(Sp.repins(dir, ds, mv), key) == Sp.repin(dir, M.find(ds, key), mv) : M.Dep}
+  {M.find(Sp.changes(dir, ds, ch), key) == Sp.change(dir, M.find(ds, key), ch) : M.Dep}
 
 # LAW: and its package table and its tools are as they were
 law ledger_keeps_rest:
@@ -267,31 +377,31 @@ law ledger_keeps_rest:
   for pubver: String
   for ds: List<&2, M.Dep>
   for ts: List<&2, M.Cli>
-  for +mv: Sp.Moving
-  {Sp.repin.ledger(dir, M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}, mv)
-    == M.Manifest{name, entry, bin, hub, pubas, pubver, Sp.repins(dir, ds, mv), ts} : M.Manifest}
+  for +ch: Sp.Change
+  {Sp.change.ledger(dir, M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts}, ch)
+    == M.Manifest{name, entry, bin, hub, pubas, pubver, Sp.changes(dir, ds, ch), ts} : M.Manifest}
 
 # LAW: a member's ledger the add moves nothing in keeps its bytes
 law member_same_keeps_bytes:
   for +dir: String
   for +book: Book.Book
-  for +mv: Sp.Moving
+  for +ch: Sp.Change
   for +mm: M.Manifest
   for rd: {Book.read(book) == M.Good{mm} : M.Read}
-  for same: {String.eq(Rend.show(Sp.repin.ledger(dir, mm, mv)), Rend.show(mm)) == True{} : Bool}
-  {Sp.member.book(dir, book, mv) == book : Book.Book}
+  for same: {String.eq(Rend.show(Sp.change.ledger(dir, mm, ch)), Rend.show(mm)) == True{} : Bool}
+  {Sp.member.book(dir, book, ch) == book : Book.Book}
 
 # LAW: and one it moves is the ledger with its entries moved, its ez.toml as
 # what was asked for (laws/WrittenLedgerIsAsks.bend) beside the pins
 law member_moved_rendered:
   for +dir: String
   for +book: Book.Book
-  for +mv: Sp.Moving
+  for +ch: Sp.Change
   for +mm: M.Manifest
   for rd: {Book.read(book) == M.Good{mm} : M.Read}
-  for moved: {String.eq(Rend.show(Sp.repin.ledger(dir, mm, mv)), Rend.show(mm)) == False{} : Bool}
-  {Sp.member.book(dir, book, mv)
-    == Asks.book(Asks.show(Asks.written(Some{book}), Sp.repin.ledger(dir, mm, mv)), Sp.repin.ledger(dir, mm, mv))
+  for moved: {String.eq(Rend.show(Sp.change.ledger(dir, mm, ch)), Rend.show(mm)) == False{} : Bool}
+  {Sp.member.book(dir, book, ch)
+    == Asks.book(Asks.show(Asks.written(Some{book}), Sp.change.ledger(dir, mm, ch)), Sp.change.ledger(dir, mm, ch))
     : Book.Book}
 
 # ---------------------------------------------------------------------------
@@ -304,13 +414,13 @@ law found_member:
   for +at: String
   for +book: Book.Book
   for tl: List<&2, J.Found>
-  for +mv: Sp.Moving
+  for +ch: Sp.Change
   for +ledger: WWorkspace.Ledger
   for own: {WWorkspace.ledger.of(at, Book.text(book)) == Some{ledger} : Maybe<&2, WWorkspace.Ledger>}
   for yes: {WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)) == True{} : Bool}
-  {Sp.founds(J.Found{at, book} <> tl, dirs, mv)
-    == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, mv)}
-      <> Sp.founds(tl, dirs, mv) : List<&2, J.Found>}
+  {Sp.founds(J.Found{at, book} <> tl, dirs, ch)
+    == J.Found{at, Sp.member.book(WWorkspace.segs.text(WWorkspace.ledger.dir(ledger)), book, ch)}
+      <> Sp.founds(tl, dirs, ch) : List<&2, J.Found>}
 
 # LAW: and one that is not holds what it held
 law found_other:
@@ -318,11 +428,11 @@ law found_other:
   for +at: String
   for +book: Book.Book
   for tl: List<&2, J.Found>
-  for +mv: Sp.Moving
+  for +ch: Sp.Change
   for +ledger: WWorkspace.Ledger
   for own: {WWorkspace.ledger.of(at, Book.text(book)) == Some{ledger} : Maybe<&2, WWorkspace.Ledger>}
   for no: {WWorkspace.has(dirs, WWorkspace.ledger.dir(ledger)) == False{} : Bool}
-  {Sp.founds(J.Found{at, book} <> tl, dirs, mv) == J.Found{at, book} <> Sp.founds(tl, dirs, mv)
+  {Sp.founds(J.Found{at, book} <> tl, dirs, ch) == J.Found{at, book} <> Sp.founds(tl, dirs, ch)
     : List<&2, J.Found>}
 
 # LAW: a ledger whose text moves is written as the lock reads it, with a line
@@ -365,8 +475,8 @@ law ledger_moves_imports:
   for +dir: String
   for +own: M.Dep
   for tl: List<&2, M.Dep>
-  for +mv: Sp.Moving
-  {Sp.swaps.deps(dir, own <> tl, mv) == Mvs.join(Mvs.of(own, Sp.repin(dir, own, mv)), Sp.swaps.deps(dir, tl, mv))
+  for +ch: Sp.Change
+  {Sp.swaps.deps(dir, own <> tl, ch) == Mvs.join(Mvs.of(own, Sp.change(dir, own, ch)), Sp.swaps.deps(dir, tl, ch))
     : List<&2, U.Swap>}
 
 # LAW: moves joined to others keep every one of the others

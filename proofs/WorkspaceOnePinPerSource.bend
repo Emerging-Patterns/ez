@@ -107,6 +107,11 @@ def Laws.add_keeps_one_pin(
   pick,
   same
 ):
+  +own : M.Dep = M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}}
+  +dep : M.Dep = M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}
+  %Equal.sym(M.Dep, Sp.change(dir, own, Sp.Change{M.Dep{"", "", "", M.Hub{""}}, Sp.Moving{olds, dep}}),
+    Sp.repin(dir, own, Sp.Moving{olds, dep}), L1.none_replaced_all_moved(dir, own, olds, dep))
+    : {J.pin.same(J.source.at(dir, M.source.dep(_)), M.Git{nu, nrev, ntag, nroot, nnar, nvend}) == True{} : Bool}
   %Equal.sym(M.Dep, Sp.repin(dir, M.Dep{key, oh, entry, M.Git{url, rev, tag, root, nar, vend}},
       Sp.Moving{olds, M.Dep{name, nh, entry, M.Git{nu, nrev, ntag, nroot, nnar, nvend}}}),
     M.Dep{key, nh, entry, M.Git{url, nrev, ntag, nroot, nnar, vend}},

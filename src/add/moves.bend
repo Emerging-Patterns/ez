@@ -47,12 +47,14 @@ def spelled(+dep: M.Dep) -> String:
   Bool.pick(String, String.is_empty(nv), M.dep.hash(dep), nv)
 
 # the moves an entry replaced by another makes: its hash to the new hash, and
-# its name to how an import names the new one
+# its name to how an import names the new one. A source with no name is only
+# imported by its hash, so that moves to how an import names the new one too:
+# a git dependency replaced by a hub package leaves lines that name the hub's.
 def of(+old: M.Dep, +new: M.Dep) -> List<&2, U.Swap>:
   +oh = M.dep.hash(old)
-  +nh = M.dep.hash(new)
   +on = named(M.source.dep(old))
   +nn = spelled(new)
+  +nh = Bool.pick(String, String.is_empty(on), nn, M.dep.hash(new))
   put(moved(oh, nh), oh, nh, put(moved(on, nn), on, nn, []))
 
 # whether two moves are one

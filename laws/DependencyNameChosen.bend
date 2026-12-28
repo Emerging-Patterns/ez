@@ -5,7 +5,10 @@
 # package added by its `<name>@<version>` is named by `--rename` when given;
 # otherwise by the name the ledger already records for a dependency added by
 # the same name part, so another version replaces it; otherwise by the name
-# part. A name the ledger gives a different source is refused.
+# part. A name the ledger gives a different source is refused, unless
+# `--rename` asks for that very name: then the add takes that one's place, a
+# commit a hub version's and a hub version a commit's among them. An entry for
+# a workspace member keeps its name, whatever `--rename` says.
 #
 # A ledger may record a package at several versions, each under its own name.
 # `--rename` with a name the ledger does not have adds a version beside those
@@ -46,8 +49,8 @@ law add_named_key:
 
 # LAW: and whenever `Named.hub.why` objects to it, the add refuses: a
 # `--rename` that is no key, an add that leaves open which version it
-# replaces, a version the ledger records under another key, or a key the
-# ledger gives another dependency
+# replaces, a version the ledger records under another key, or a key that is
+# not the add's to take
 law add_named_refuses_clash:
   for +w: A.World
   for why: {False{} == String.is_empty(Named.hub.why(A.deps(w), H.key(w), A.target(w),
@@ -176,8 +179,9 @@ law same_commit_refused:
   {False{} == String.is_empty(Named.why.as(M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t,
     name, url, rev, en, rename)) : Bool}
 
-# LAW: any other commit is not refused under a `--rename` that is a bare key
-# no other source has, however many the ledger records
+# LAW: any other commit is not refused under a `--rename` that is a bare key,
+# however many the ledger records and whatever source has that name, unless it
+# is a workspace member's
 law rename_takes_another_commit:
   for +ds: List<&2, M.Dep>
   for +rename: String
@@ -186,29 +190,30 @@ law rename_takes_another_commit:
   for +entry: String
   for +key: {True{} == Named.bare(rename) : Bool}
   for other: {"" == Named.held(ds, rename, url, rev, entry) : String}
-  for free: {False{} == Named.clash(ds, rename, url) : Bool}
+  for free: {False{} == Named.member(ds, rename) : Bool}
   {Named.why.as(ds, rename, url, rev, entry, rename) == "" : String}
 
-# LAW: and a `--rename` the ledger gives to another source still clashes
-law rename_clash:
-  for +r: String
-  for +h: String
-  for +en: String
-  for +u: String
+# LAW: a name the ledger gives another source is refused when `--rename` does
+# not ask for it
+law other_source_refused:
+  for +ds: List<&2, M.Dep>
+  for +name: String
   for +url: String
   for +rev: String
-  for +tag: String
-  for +root: String
-  for +nar: String
-  for +vend: Bool
-  for +t: List<&2, M.Dep>
-  for +pkg: String
-  for +fresh: String
-  for ne: {False{} == String.eq(u, url) : Bool}
-  for er: {False{} == String.is_empty(r) : Bool}
-  {Named.clash(M.Dep{r, h, en, M.Git{u, rev, tag, root, nar, vend}} <> t,
-    Named.as(M.Dep{r, h, en, M.Git{u, rev, tag, root, nar, vend}} <> t, url, r,
-      pkg, fresh), url) == True{} : Bool}
+  for +entry: String
+  for clash: {True{} == Named.clash(ds, name, url) : Bool}
+  {False{} == String.is_empty(Named.why.as(ds, name, url, rev, entry, "")) : Bool}
+
+# LAW: and one it gives a workspace member is refused, whatever `--rename` says
+law member_refused:
+  for +ds: List<&2, M.Dep>
+  for +name: String
+  for +url: String
+  for +rev: String
+  for +entry: String
+  for +rename: String
+  for held: {True{} == Named.member(ds, name) : Bool}
+  {False{} == String.is_empty(Named.why.as(ds, name, url, rev, entry, rename)) : Bool}
 
 # LAW: the name held by this same git source is not a clash: that is a re-add
 law clash_same:
@@ -225,8 +230,7 @@ law clash_same:
   {Named.clash(M.Dep{n, h, en, M.Git{url, rev, tag, root, nar, vend}} <> t, n,
     url) == False{} : Bool}
 
-# LAW: the name held by another git source is a clash, and is refused rather
-# than written over
+# LAW: the name held by another git source is a clash
 law clash_other:
   for +n: String
   for h: String
@@ -338,13 +342,32 @@ law same_version_refused:
   for +ne: {False{} == String.eq(n, name) : Bool}
   {False{} == String.is_empty(Named.hub.why(M.Dep{n, h, en, M.Hub{nv}} <> t, name, nv, rename)) : Bool}
 
-# LAW: any other version is not refused under a `--rename` that is a bare key
-# no other source has, however many the ledger records
+# LAW: any other version is not refused under a `--rename` that is a bare key,
+# however many the ledger records and whatever source has that name, unless it
+# is a workspace member's
 law rename_takes_another_version:
   for +ds: List<&2, M.Dep>
   for +rename: String
   for +nv: String
   for +key: {True{} == Named.bare(rename) : Bool}
   for other: {"" == Named.hub.held(ds, rename, nv) : String}
-  for free: {False{} == Named.hub.clash(ds, rename, Named.hub.part(nv)) : Bool}
+  for free: {False{} == Named.member(ds, rename) : Bool}
   {Named.hub.why(ds, rename, nv, rename) == "" : String}
+
+# LAW: a key the ledger gives another source is refused when `--rename` does
+# not ask for it
+law hub_other_source_refused:
+  for +ds: List<&2, M.Dep>
+  for +name: String
+  for +nv: String
+  for clash: {True{} == Named.hub.clash(ds, name, Named.hub.part(nv)) : Bool}
+  {False{} == String.is_empty(Named.hub.why(ds, name, nv, "")) : Bool}
+
+# LAW: and one it gives a workspace member is refused, whatever `--rename` says
+law hub_member_refused:
+  for +ds: List<&2, M.Dep>
+  for +name: String
+  for +nv: String
+  for +rename: String
+  for held: {True{} == Named.member(ds, name) : Bool}
+  {False{} == String.is_empty(Named.hub.why(ds, name, nv, rename)) : Bool}

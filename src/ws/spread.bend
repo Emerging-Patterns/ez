@@ -9,8 +9,14 @@
 # workspace records at more than one version, moves only the version recorded
 # under the key it records: the others are there on purpose. It moves that
 # version under every key, since an import line names the version and not the
-# key, and the add moves the import lines of the whole workspace. Everything
-# here is pure: ws/relock.bend plans with it.
+# key, and the add moves the import lines of the whole workspace.
+#
+# An add given the name of another package, `--rename` included, puts the one
+# it adds in that package's place, a hub version and a commit of its
+# repository among them. Then every entry of the package replaced, which is
+# one of its hash, takes what the add records, whatever its key: a workspace
+# key is one package, and the import lines move off that hash everywhere.
+# Everything here is pure: ws/relock.bend plans with it.
 import Base
 import ../ez/named.bend as Named
 import ../ledger/manifest.bend as M
@@ -29,6 +35,11 @@ import ./up.bend as Up
 # the root reads it
 type Moving is Data:
   Moving{olds: List<&2, String>, dep: M.Dep}
+
+# what an add changes in the ledgers of a workspace: the entry it replaces,
+# when that is of another package than the one it records, and what it moves
+type Change is Data:
+  Change{gone: M.Dep, moving: Moving}
 
 # ---------------------------------------------------------------------------
 # which entries
@@ -175,20 +186,94 @@ def repin(+dir: String, +own: M.Dep, mv: Moving) -> M.Dep:
   repin.at(held(olds, pin(M.source.dep(own))), dir, own, dep)
 
 # ---------------------------------------------------------------------------
+# one entry of a package the add replaces with another
+
+# whether what a source records is of another package than what an add
+# records, `file` whether the two are for one entry file. A workspace
+# member's is not one an add replaces.
+def other.src(was: M.Source, now: M.Source, file: Bool) -> Bool:
+  match was now:
+    case M.Hub{+wn} M.Hub{+nn}:
+      Bool.not(part.eq(Named.hub.part(wn), Named.hub.part(nn)))
+    case M.Git{wu, _wr, _wt, _wo, _wa, _wv} M.Git{nu, _nr, _nt, _no, _na, _nv}:
+      Bool.not(Bool.and(String.eq(wu, nu), file))
+    case M.Member{_path, _nv} _:
+      False{}
+    case _ _:
+      True{}
+
+# whether an entry is of another package than the one an add records
+def other(+was: M.Dep, +dep: M.Dep) -> Bool:
+  other.src(M.source.dep(was), M.source.dep(dep), String.eq(M.dep.entry(was), M.dep.entry(dep)))
+
+# the entry an add replaces with another package's, by what the workspace has
+# under the key it records: none unless `--rename` gives that key
+def gone(+rename: String, +was: M.Dep, +dep: M.Dep) -> M.Dep:
+  Bool.pick(M.Dep, Bool.and(Bool.not(String.is_empty(rename)), other(was, dep)), was,
+    M.Dep{"", "", "", M.Hub{""}})
+
+# a source as the root reads it, the way the ledger in `dir` writes it
+def source.from(+dir: String, src: M.Source) -> M.Source:
+  match src:
+    case M.Hub{nv}:
+      M.Hub{nv}
+    case M.Git{url, rev, tag, root, nar, vend}:
+      M.Git{Path.back(dir, url), rev, tag, root, nar, vend}
+    case M.Member{path, named}:
+      M.Member{path, named}
+
+# whether the root reads a source back from what the ledger in `dir` writes
+def reads(+dir: String, +src: M.Source) -> Bool:
+  J.source.eq(J.source.at(dir, source.from(dir, src)), src)
+
+# whether an entry has what the add records already: the ledger the add runs
+# in does
+def settled(+dir: String, +own: M.Dep, +dep: M.Dep) -> Bool:
+  Bool.and(String.eq(pin(M.source.dep(own)), pin(M.source.dep(dep))),
+    String.eq(M.source.url(J.source.at(dir, M.source.dep(own))), M.source.url(M.source.dep(dep))))
+
+# whether an entry of the ledger in `dir` is of the package the add replaces
+# and is to take what it records
+def over(+dir: String, +own: M.Dep, +gone: M.Dep, +dep: M.Dep) -> Bool:
+  Bool.and(Bool.not(Named.member.src(M.source.dep(own))),
+    Bool.and(Bool.and(Bool.not(String.is_empty(M.dep.hash(gone))), String.eq(M.dep.hash(own), M.dep.hash(gone))),
+      Bool.and(Bool.not(settled(dir, own, dep)), reads(dir, M.source.dep(dep)))))
+
+# such an entry with what the add records, under its own key and with its own
+# vendor bit
+def taken(+dir: String, +own: M.Dep, dep: M.Dep) -> M.Dep:
+  M.Dep{_n, nh, ne, src} = dep
+  M.Dep{M.dep.name(own), nh, ne, Rend.revend(M.source.vendor(M.source.dep(own)), source.from(dir, src))}
+
+# an entry, once it is known whether the add replaces its package
+def change.at(hit: Bool, +dir: String, +own: M.Dep, +mv: Moving, +dep: M.Dep) -> M.Dep:
+  match hit:
+    case True{}:
+      taken(dir, own, dep)
+    case False{}:
+      repin(dir, own, mv)
+
+# an entry of the ledger in `dir` after an add, whatever the add replaces
+def change(+dir: String, +own: M.Dep, ch: Change) -> M.Dep:
+  Change{+gone, mv} = ch
+  Moving{+olds, +dep} = mv
+  change.at(over(dir, own, gone, dep), dir, own, Moving{olds, dep}, dep)
+
+# ---------------------------------------------------------------------------
 # one ledger
 
 # every entry of a ledger, so
-def repins(+dir: String, ds: List<&2, M.Dep>, +mv: Moving) -> List<&2, M.Dep>:
+def changes(+dir: String, ds: List<&2, M.Dep>, +ch: Change) -> List<&2, M.Dep>:
   match ds:
     case []:
       []
     case hd <> tl:
-      repin(dir, hd, mv) <> repins(dir, tl, mv)
+      change(dir, hd, ch) <> changes(dir, tl, ch)
 
 # a ledger after the add
-def repin.ledger(+dir: String, mm: M.Manifest, +mv: Moving) -> M.Manifest:
+def change.ledger(+dir: String, mm: M.Manifest, +ch: Change) -> M.Manifest:
   M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts} = mm
-  M.Manifest{name, entry, bin, hub, pubas, pubver, repins(dir, ds, mv), ts}
+  M.Manifest{name, entry, bin, hub, pubas, pubver, changes(dir, ds, ch), ts}
 
 # a ledger, once it is known whether the add moves an entry of it
 def book.put(same: Bool, old: Book.Book, new: Book.Book) -> Book.Book:
@@ -204,33 +289,33 @@ def book.read(
   rd: M.Read,
   +dir: String,
   +book: Book.Book,
-  +mv: Moving,
+  +ch: Change,
   render: M.Manifest -> String
 ) -> Book.Book:
   match rd:
     case M.Bad{_why}:
       book
     case M.Good{+mm}:
-      +next = repin.ledger(dir, mm, mv)
+      +next = change.ledger(dir, mm, ch)
       book.put(String.eq(Rend.show(next), Rend.show(mm)), book,
         Asks.book(render(Asks.ledger(Asks.written(Some{book}), next)), next))
 
 # a member's ledger after the add
-def member.book(+dir: String, +book: Book.Book, +mv: Moving) -> Book.Book:
-  book.read(Book.read(book), dir, book, mv, mm => Rend.show(mm))
+def member.book(+dir: String, +book: Book.Book, +ch: Change) -> Book.Book:
+  book.read(Book.read(book), dir, book, ch, mm => Rend.show(mm))
 
 # the root's ledger after the add, keeping its `[workspace]` table
-def root.book(+spec: W.Spec, +book: Book.Book, +mv: Moving) -> Book.Book:
-  book.read(Book.read(book), "", book, mv, mm => Up.root.text(mm, spec, W.root.of(Book.text(book))))
+def root.book(+spec: W.Spec, +book: Book.Book, +ch: Change) -> Book.Book:
+  book.read(Book.read(book), "", book, ch, mm => Up.root.text(mm, spec, W.root.of(Book.text(book))))
 
 # ---------------------------------------------------------------------------
 # every ledger under the root
 
 # a listed ez.toml after the add, once it is known whether it is a member's
-def found.put(member: Bool, +dir: String, +at: String, +book: Book.Book, +mv: Moving) -> J.Found:
+def found.put(member: Bool, +dir: String, +at: String, +book: Book.Book, +ch: Change) -> J.Found:
   match member:
     case True{}:
-      J.Found{at, member.book(dir, book, mv)}
+      J.Found{at, member.book(dir, book, ch)}
     case False{}:
       J.Found{at, book}
 
@@ -240,21 +325,21 @@ def found.at(
   +dirs: List<&2, List<&2, String>>,
   +at: String,
   +book: Book.Book,
-  +mv: Moving
+  +ch: Change
 ) -> J.Found:
   match lg:
     case None{}:
       J.Found{at, book}
     case Some{+ll}:
-      found.put(W.has(dirs, W.ledger.dir(ll)), W.segs.text(W.ledger.dir(ll)), at, book, mv)
+      found.put(W.has(dirs, W.ledger.dir(ll)), W.segs.text(W.ledger.dir(ll)), at, book, ch)
 
 # every listed ez.toml after the add, `dirs` the members' directories
-def founds(fs: List<&2, J.Found>, +dirs: List<&2, List<&2, String>>, +mv: Moving) -> List<&2, J.Found>:
+def founds(fs: List<&2, J.Found>, +dirs: List<&2, List<&2, String>>, +ch: Change) -> List<&2, J.Found>:
   match fs:
     case []:
       []
     case J.Found{+at, +book} <> tl:
-      found.at(W.ledger.of(at, Book.text(book)), dirs, at, book, mv) <> founds(tl, dirs, mv)
+      found.at(W.ledger.of(at, Book.text(book)), dirs, at, book, ch) <> founds(tl, dirs, ch)
 
 # the members' directories, none when the member set is refused, which the
 # join refuses too
@@ -311,26 +396,26 @@ def writes(+name: String, os: List<&2, J.Found>, ns: List<&2, J.Found>) -> List<
 # the imports
 
 # what the entries of a ledger are imported by, moved to what they move to
-def swaps.deps(+dir: String, ds: List<&2, M.Dep>, +mv: Moving) -> List<&2, U.Swap>:
+def swaps.deps(+dir: String, ds: List<&2, M.Dep>, +ch: Change) -> List<&2, U.Swap>:
   match ds:
     case []:
       []
     case +hd <> tl:
-      Mvs.join(Mvs.of(hd, repin(dir, hd, mv)), swaps.deps(dir, tl, mv))
+      Mvs.join(Mvs.of(hd, change(dir, hd, ch)), swaps.deps(dir, tl, ch))
 
 # and of a ledger as it was read
-def swaps.read(rd: M.Read, +dir: String, +mv: Moving) -> List<&2, U.Swap>:
+def swaps.read(rd: M.Read, +dir: String, +ch: Change) -> List<&2, U.Swap>:
   match rd:
     case M.Bad{_why}:
       []
     case M.Good{mm}:
-      swaps.deps(dir, J.deps.of(mm), mv)
+      swaps.deps(dir, J.deps.of(mm), ch)
 
 # and of a listed ez.toml, once it is known whether it is a member's
-def swaps.put(member: Bool, +dir: String, +book: Book.Book, +mv: Moving) -> List<&2, U.Swap>:
+def swaps.put(member: Bool, +dir: String, +book: Book.Book, +ch: Change) -> List<&2, U.Swap>:
   match member:
     case True{}:
-      swaps.read(Book.read(book), dir, mv)
+      swaps.read(Book.read(book), dir, ch)
     case False{}:
       []
 
@@ -339,38 +424,38 @@ def swaps.at(
   lg: Maybe<&2, W.Ledger>,
   +dirs: List<&2, List<&2, String>>,
   +book: Book.Book,
-  +mv: Moving
+  +ch: Change
 ) -> List<&2, U.Swap>:
   match lg:
     case None{}:
       []
     case Some{+ll}:
-      swaps.put(W.has(dirs, W.ledger.dir(ll)), W.segs.text(W.ledger.dir(ll)), book, mv)
+      swaps.put(W.has(dirs, W.ledger.dir(ll)), W.segs.text(W.ledger.dir(ll)), book, ch)
 
 # and of every listed ez.toml
-def swaps.founds(fs: List<&2, J.Found>, +dirs: List<&2, List<&2, String>>, +mv: Moving) -> List<&2, U.Swap>:
+def swaps.founds(fs: List<&2, J.Found>, +dirs: List<&2, List<&2, String>>, +ch: Change) -> List<&2, U.Swap>:
   match fs:
     case []:
       []
     case J.Found{+at, +book} <> tl:
-      Mvs.join(swaps.at(W.ledger.of(at, Book.text(book)), dirs, book, mv), swaps.founds(tl, dirs, mv))
+      Mvs.join(swaps.at(W.ledger.of(at, Book.text(book)), dirs, book, ch), swaps.founds(tl, dirs, ch))
 
 # ---------------------------------------------------------------------------
 # every entry, for the versions they record
 
-# the dependencies of a ledger as it was read
-def entries.read(rd: M.Read) -> List<&2, M.Dep>:
+# the dependencies of the ledger in `dir`, as the root reads them
+def entries.read(rd: M.Read, +dir: String) -> List<&2, M.Dep>:
   match rd:
     case M.Bad{_why}:
       []
     case M.Good{mm}:
-      J.deps.of(mm)
+      J.deps.at(dir, J.deps.of(mm))
 
 # and of a listed ez.toml, once it is known whether it is a member's
-def entries.put(member: Bool, +book: Book.Book) -> List<&2, M.Dep>:
+def entries.put(member: Bool, +dir: String, +book: Book.Book) -> List<&2, M.Dep>:
   match member:
     case True{}:
-      entries.read(Book.read(book))
+      entries.read(Book.read(book), dir)
     case False{}:
       []
 
@@ -379,8 +464,8 @@ def entries.at(lg: Maybe<&2, W.Ledger>, +dirs: List<&2, List<&2, String>>, +book
   match lg:
     case None{}:
       []
-    case Some{ll}:
-      entries.put(W.has(dirs, W.ledger.dir(ll)), book)
+    case Some{+ll}:
+      entries.put(W.has(dirs, W.ledger.dir(ll)), W.segs.text(W.ledger.dir(ll)), book)
 
 # and of every listed ez.toml
 def entries.founds(fs: List<&2, J.Found>, +dirs: List<&2, List<&2, String>>) -> List<&2, M.Dep>:

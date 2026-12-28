@@ -474,26 +474,38 @@ def hsays_keep(c, _a, _b, _p):
     case False{}:
       {==}
 
+# LAW: `.gitignore`'s write leaves ez.toml as what follows it does
+law hignore_keeps:
+  for b: Bool
+  for +next: String
+  for +rest: List<&2, P.Effect>
+  for kept: {P.put.in(rest, "ez.toml") == P.Kept{} : P.Wrote}
+  {P.put.in(H.ignore.put(b, next, rest), "ez.toml") == P.Kept{} : P.Wrote}
+
+def hignore_keeps(b, next, rest, kept):
+  match b:
+    case True{}:
+      kept
+    case False{}:
+      %Equal.sym(P.Wrote, P.put.in(rest, "ez.toml"), P.Kept{}, kept)
+        : {P.put.one(P.Write{".gitignore", next}, "ez.toml", _) == P.Kept{} : P.Wrote}
+      {==}
+
 # LAW: nor does anything after the ledger's write, `.gitignore` included
 law hignore_keeps_ledger:
   for b: Bool
   for +next: String
+  for +gs: List<&2, String>
   for +h: String
   for +e: String
   for +w: A.World
-  {P.put.in(H.ignore.put(b, next, H.says(h, e, w)), "ez.toml") == P.Kept{} : P.Wrote}
+  {P.put.in(H.ignore.put(b, next, P.drops.of(gs, H.says(h, e, w))), "ez.toml") == P.Kept{} : P.Wrote}
 
-def hignore_keeps_ledger(b, next, h, e, w):
-  match b:
-    case True{}:
-      hsays_keep(String.is_empty(e), A.target(w) ++ " is " ++ h,
-        Git.import.line(A.target(w), Path.norm(e)), "ez.toml")
-    case False{}:
-      %Equal.sym(P.Wrote, P.put.in(H.says(h, e, w), "ez.toml"), P.Kept{},
-        hsays_keep(String.is_empty(e), A.target(w) ++ " is " ++ h,
-          Git.import.line(A.target(w), Path.norm(e)), "ez.toml"))
-        : {P.put.one(P.Write{".gitignore", next}, "ez.toml", _) == P.Kept{} : P.Wrote}
-      {==}
+def hignore_keeps_ledger(b, next, gs, h, e, w):
+  +kept : {P.put.in(P.drops.of(gs, H.says(h, e, w)), "ez.toml") == P.Kept{} : P.Wrote} =
+    drops_keep_add(gs, H.says(h, e, w), "ez.toml", hsays_keep(String.is_empty(e), A.target(w) ++ " is " ++ h,
+      Git.import.line(A.target(w), Path.norm(e)), "ez.toml"))
+  hignore_keeps(b, next, P.drops.of(gs, H.says(h, e, w)), kept)
 
 def L1.add_named_edits_ledger(w, m, good, ok):
   %Equal.sym(P.Plan, H.plan(w), P.Plan{M1.heff(w), P.Success{}}, M1.hsucceeds(w, ok))
@@ -502,5 +514,5 @@ def L1.add_named_edits_ledger(w, m, good, ok):
     : {P.put.in(M1.heff(w), "ez.toml") == P.Put{Asks.show(Asks.written(A.ledger(w)), Rend.add.keep(_, H.added(w)))}
       : P.Wrote}
   write_then_keep(Asks.show(Asks.written(A.ledger(w)), Rend.add.keep(A.manifest.of(A.read(w)), H.added(w))),
-    H.ignore.put(M1.hsame(w), M1.hnext(w), H.says(H.hash(w), M.dep.entry(H.added(w)), w)),
-    hignore_keeps_ledger(M1.hsame(w), M1.hnext(w), H.hash(w), M.dep.entry(H.added(w)), w))
+    H.ignore.put(M1.hsame(w), M1.hnext(w), P.drops.of(M1.hgs(w), H.says(H.hash(w), M.dep.entry(H.added(w)), w))),
+    hignore_keeps_ledger(M1.hsame(w), M1.hnext(w), M1.hgs(w), H.hash(w), M.dep.entry(H.added(w)), w))

@@ -41,6 +41,7 @@
 import Base
 import ./world.bend as A
 import ./hub.bend as H
+import ./gone.bend as Gone
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
 import ../lock/up.bend as Up
@@ -500,48 +501,6 @@ def place.of(vend: Bool) -> P.Place:
     case False{}:
       P.Cache{}
 
-# the rest of a scan only when this step was not the hit
-def any.step(hit: Bool, rest: Unit -> Bool) -> Bool:
-  match hit:
-    case True{}:
-      True{}
-    case False{}:
-      rest(Unit{})
-
-# whether a dependency names this hash
-def holds(ds: List<&2, M.Dep>, +hash: String) -> Bool:
-  match ds:
-    case []:
-      False{}
-    case +h <> t:
-      any.step(String.eq(M.dep.hash(h), hash), _u => holds(t, hash))
-
-# whether a char may stand in a hash that names a directory under `.ez/lib`
-def char.ok(+ch: Char) -> Bool:
-  Bool.not(Bool.or(Char.is_eq(ch, '/'), Char.is_eq(ch, '\\')))
-
-def chars.ok(text: String) -> Bool:
-  match text:
-    case SNil{}:
-      True{}
-    case SCon{+h, t}:
-      +rest = chars.ok(t)
-      Bool.and(char.ok(h), rest)
-
-# a hash `rm -rf .ez/lib/<hash>` removes one tree for, as `ez remove` checks
-# it: a `0x` name with no path separator in it
-def safe(+hash: String) -> Bool:
-  Bool.and(String.starts_with(hash, "0x"), chars.ok(hash))
-
-# the committed tree a re-add moves off: the old hash of a vendored entry
-# when the hash moved, it is safe to remove, and nothing left names it
-def gone(+old: M.Dep, +hash: String, +left: List<&2, M.Dep>) -> List<&2, String>:
-  Bool.pick(List<&2, String>,
-    Bool.and(M.source.vendor(M.source.dep(old)),
-      Bool.and(Bool.not(String.eq(M.dep.hash(old), hash)),
-        Bool.and(safe(M.dep.hash(old)), Bool.not(holds(left, M.dep.hash(old)))))),
-    [M.dep.hash(old)], [])
-
 # `.gitignore` written ahead of the rest when the allowlist changes it
 def ignore.put(same: Bool, +next: String, rest: List<&2, P.Effect>) -> List<&2, P.Effect>:
   match same:
@@ -583,7 +542,7 @@ def effects.of(
     List.append(&2, W.Source, srcs(fs), [W.Source{"manifest", K.manifest_of(ss)}])} <>
     (P.Write{A.toml(), Asks.show(asks(world), Rend.add.keep(manifest, dep))} <>
       ignore.put(String.eq(next, A.ignore(world)), next,
-        P.drops.of(gone(old, hash, left), says(hash, at, world))))
+        P.drops.of(Gone.gone(old, hash, left), says(hash, at, world))))
 
 # the effects of an add whose walk made a package; none otherwise
 def effects.k(walk: K.Walked, +world: A.World) -> List<&2, P.Effect>:

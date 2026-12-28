@@ -16,7 +16,26 @@ import ../laws/AddMovesImports.bend as Laws
 import ./RewriteKeepsOtherLines.bend as M1
 import ./UpgradeRewritesImports.bend as M2
 
+# LAW: what moves was named
+law moved_full:
+  for +old: String
+  for +new: String
+  for hit: {Mvs.moved(old, new) == True{} : Bool}
+  {String.is_empty(old) == False{} : Bool}
+
+def moved_full(old, new, hit):
+  match old:
+    case SNil{}:
+      Eq.bit.absurd(&2, {String.is_empty("") == False{} : Bool}, hit)
+    case SCon{_c, _t}:
+      {==}
+
 def Laws.moves_hub(_name, _entry, _next, oh, nh, on, nn, hash, named, full):
+  %Equal.sym(Bool, String.is_empty(on), False{}, moved_full(on, nn, named))
+    : {Mvs.put(Mvs.moved(oh, Bool.pick(String, _, Bool.pick(String, String.is_empty(nn), nh, nn), nh)), oh,
+        Bool.pick(String, _, Bool.pick(String, String.is_empty(nn), nh, nn), nh),
+        Mvs.put(Mvs.moved(on, Bool.pick(String, String.is_empty(nn), nh, nn)), on,
+          Bool.pick(String, String.is_empty(nn), nh, nn), [])) == [U.Swap{oh, nh}, U.Swap{on, nn}] : List<&2, U.Swap>}
   %Equal.sym(Bool, String.is_empty(nn), False{}, full)
     : {Mvs.put(Mvs.moved(oh, nh), oh, nh, Mvs.put(Mvs.moved(on, Bool.pick(String, _, nh, nn)), on,
         Bool.pick(String, _, nh, nn), [])) == [U.Swap{oh, nh}, U.Swap{on, nn}] : List<&2, U.Swap>}
@@ -32,15 +51,63 @@ def Laws.moves_git(old, new, git, hash):
     case M.Dep{+n, +h, +e, s}:
       match s:
         case M.Hub{+nv}:
-          Eq.bit.absurd(&2, {Mvs.of(M.Dep{n, h, e, M.Hub{nv}}, new) == [U.Swap{h, M.dep.hash(new)}]
+          Eq.bit.absurd(&2, {Mvs.of(M.Dep{n, h, e, M.Hub{nv}}, new) == [U.Swap{h, Mvs.spelled(new)}]
             : List<&2, U.Swap>}, git)
         case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
-          %Equal.sym(Bool, Mvs.moved(h, M.dep.hash(new)), True{}, hash)
-            : {Mvs.put(_, h, M.dep.hash(new), []) == [U.Swap{h, M.dep.hash(new)}] : List<&2, U.Swap>}
+          %Equal.sym(Bool, Mvs.moved(h, Mvs.spelled(new)), True{}, hash)
+            : {Mvs.put(_, h, Mvs.spelled(new), []) == [U.Swap{h, Mvs.spelled(new)}] : List<&2, U.Swap>}
           {==}
         case M.Member{+path, +nv}:
-          Eq.bit.absurd(&2, {Mvs.of(M.Dep{n, h, e, M.Member{path, nv}}, new) == [U.Swap{h, M.dep.hash(new)}]
+          Eq.bit.absurd(&2, {Mvs.of(M.Dep{n, h, e, M.Member{path, nv}}, new) == [U.Swap{h, Mvs.spelled(new)}]
             : List<&2, U.Swap>}, git)
+
+# LAW: an import names a git package by its hash
+law spelled_git:
+  for +dep: M.Dep
+  for git: {M.source.is_git(M.source.dep(dep)) == True{} : Bool}
+  {Mvs.spelled(dep) == M.dep.hash(dep) : String}
+
+def spelled_git(dep, git):
+  match dep:
+    case M.Dep{+n, +h, +e, s}:
+      match s:
+        case M.Hub{+nv}:
+          Eq.bit.absurd(&2, {Mvs.spelled(M.Dep{n, h, e, M.Hub{nv}}) == h : String}, git)
+        case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
+          {==}
+        case M.Member{_path, _nv}:
+          {==}
+
+# LAW: a choice between two that are one is that one
+law pick_same:
+  for hit: Bool
+  for +text: String
+  {Bool.pick(String, hit, text, text) == text : String}
+
+def pick_same(hit, _text):
+  match hit:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.moves_hub_to_git(old, new, git, hash, named):
+  +oh = M.dep.hash(old)
+  +on = Mvs.named(M.source.dep(old))
+  +nh = M.dep.hash(new)
+  %Equal.sym(String, Mvs.spelled(new), nh, spelled_git(new, git))
+    : {Mvs.put(Mvs.moved(oh, Bool.pick(String, String.is_empty(on), _, nh)), oh,
+        Bool.pick(String, String.is_empty(on), _, nh), Mvs.put(Mvs.moved(on, _), on, _, []))
+      == [U.Swap{oh, nh}, U.Swap{on, nh}] : List<&2, U.Swap>}
+  %Equal.sym(String, Bool.pick(String, String.is_empty(on), nh, nh), nh, pick_same(String.is_empty(on), nh))
+    : {Mvs.put(Mvs.moved(oh, _), oh, _, Mvs.put(Mvs.moved(on, nh), on, nh, []))
+      == [U.Swap{oh, nh}, U.Swap{on, nh}] : List<&2, U.Swap>}
+  %Equal.sym(Bool, Mvs.moved(oh, nh), True{}, hash)
+    : {Mvs.put(_, oh, nh, Mvs.put(Mvs.moved(on, nh), on, nh, [])) == [U.Swap{oh, nh}, U.Swap{on, nh}]
+      : List<&2, U.Swap>}
+  %Equal.sym(Bool, Mvs.moved(on, nh), True{}, named)
+    : {U.Swap{oh, nh} <> Mvs.put(_, on, nh, []) == [U.Swap{oh, nh}, U.Swap{on, nh}] : List<&2, U.Swap>}
+  {==}
 
 # LAW: what is named as it was does not move
 law moved_self:
