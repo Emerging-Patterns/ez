@@ -5,11 +5,11 @@ entry = "main.bend"
 [deps.emerging-eztoml]
 hub = "emerging-eztoml@0.11.0.0"
 [deps.snap]
-hub = "snap@1.6.0.0"
+hub = "snap@1.7.0.0"
 [deps.shake]
 hub = "shake@0.10.0.0"
 [deps.ezhttp]
-hub = "ezhttp@0.30.0.0"
+hub = "ezhttp@0.33.0.0"
 [deps.bend-collections]
 hub = "bend-collections@1.0.0.0"
 [tools]

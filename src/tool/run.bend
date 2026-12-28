@@ -23,7 +23,7 @@
 # first, by the lock's own loop, or read from the cache where the last one was
 # written (tool/named.bend). The rest is the same loop, on that lock.
 import Base
-import snap@1.6.0.0/main.bend as R
+import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
 import ../hub/get.bend as Net
 import ../lock/run.bend as Run
