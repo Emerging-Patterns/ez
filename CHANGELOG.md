@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.0](https://github.com/Emerging-Patterns/ez/compare/v1.36.0...v1.37.0) (2026-12-28)
+
+
+### Bug Fixes
+
+* ez tool refuses a pin edited since the lock was made ([#225](https://github.com/Emerging-Patterns/ez/issues/225)) ([2823e40](https://github.com/Emerging-Patterns/ez/commit/2823e40f606245672f4b96b08a9db6aed58ada2c))
+
 ## [1.36.0](https://github.com/Emerging-Patterns/ez/compare/v1.35.0...v1.36.0) (2026-12-28)
 
 
