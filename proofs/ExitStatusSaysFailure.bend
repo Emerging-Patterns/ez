@@ -23,7 +23,7 @@ import ../src/init/plan.bend as IP
 import ../src/remove/plan.bend as RP
 import ../src/remove/relock.bend as RR
 import ../src/ws/relock.bend as Rel
-import shake@0.9.0.0/main.bend as Shake
+import shake@0.10.0.0/main.bend as Shake
 import ../src/ez/line.bend as LLine
 import ../src/ez/ends.bend as EEnds
 import ../src/ez/start.bend as S

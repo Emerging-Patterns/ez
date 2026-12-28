@@ -15,7 +15,7 @@
 # (`version_is_no_problem`). That the release and the commit are the ones the
 # build came from is trusted in src/ez/version.bend.
 import Base
-import shake@0.9.0.0/main.bend as Shake
+import shake@0.10.0.0/main.bend as Shake
 import ../src/ez/version.bend as V
 import ../src/ez/line.bend as L
 import ../src/lock/plan.bend as P

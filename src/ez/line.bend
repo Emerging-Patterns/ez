@@ -25,7 +25,7 @@
 # (shake's laws/VersionWordAsksForVersion.bend and
 # laws/VersionOfNamesRelease.bend).
 import Base
-import shake@0.9.0.0/main.bend as Shake
+import shake@0.10.0.0/main.bend as Shake
 import ./version.bend as Ver
 
 # a subcommand
