@@ -96,7 +96,7 @@ import shake@0.10.0.0/main.bend as Shake
 import ../src/ez/line.bend as LLine
 import ../src/ez/ends.bend as EEnds
 import ../src/ez/start.bend as S
-import snap@1.6.0.0/src/answer.bend as RAnswer
+import snap@1.7.0.0/src/answer.bend as RAnswer
 import ../src/tool/world.bend as TW
 import ../src/tool/plan.bend as TP
 
