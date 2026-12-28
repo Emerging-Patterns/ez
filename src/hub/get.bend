@@ -21,10 +21,10 @@
 # `src/client.bend`, `src/url.bend` and `src/pool.bend` for the types this
 # file names, which `main.bend` uses but does not define.
 import Base
-import ezhttp@0.29.0.0/main.bend as Http
-import ezhttp@0.29.0.0/src/client.bend as Client
-import ezhttp@0.29.0.0/src/url.bend as Url
-import ezhttp@0.29.0.0/src/pool.bend as Pool
+import ezhttp@0.30.0.0/main.bend as Http
+import ezhttp@0.30.0.0/src/client.bend as Client
+import ezhttp@0.30.0.0/src/url.bend as Url
+import ezhttp@0.30.0.0/src/pool.bend as Pool
 import snap@1.6.0.0/main.bend as R
 import ../io/file.bend as F
 import ./hub.bend as Hub
