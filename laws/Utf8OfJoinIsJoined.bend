@@ -1,4 +1,4 @@
-# The digest itself is noah-emp/bend-sha256's, proved there against FIPS
+# The digest itself is bend-collections', proved there against FIPS
 # 180-4 (trusted in src/share/sha.bend), so what is stated here is the
 # encoding `Sha.hex` puts in front of it: a text is hashed as its UTF-8
 # bytes, the way `bend --publish` and the hub hash it.
