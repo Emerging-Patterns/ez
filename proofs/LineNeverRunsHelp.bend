@@ -4,19 +4,34 @@ import shake@0.9.0.0/main.bend as Shake
 import ../src/ez/line.bend as L
 import ../laws/LineNeverRunsHelp.bend as Laws
 
-# LAW: a line Shake refused shows help or is misused, whatever help it named
+# LAW: a refused line that asks for no help shows the version or is misused
+law refused_runs_none:
+  for version: Maybe<&2, String>
+  for +app: Shake.Cli
+  for err: Shake.ParseErr
+  {Laws.runs.help(L.line.refused(version, app, err)) == False{} : Bool}
+
+def refused_runs_none(version, _app, _err):
+  match version:
+    case Some{_t}:
+      {==}
+    case None{}:
+      {==}
+
+# LAW: a line Shake refused shows help or the version, or is misused,
+# whatever help it named
 law err_runs_none:
   for help: Maybe<&2, List<&2, String>>
   for +app: Shake.Cli
-  for err: Shake.ParseErr
+  for +err: Shake.ParseErr
   {Laws.runs.help(L.line.err(help, app, err)) == False{} : Bool}
 
-def err_runs_none(help, _app, _err):
+def err_runs_none(help, app, err):
   match help:
     case Some{_p}:
       {==}
     case None{}:
-      {==}
+      refused_runs_none(Shake.version_of(app, err), app, err)
 
 # LAW: a group shows help or is misused, bare or not
 law group_runs_none:

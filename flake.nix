@@ -35,7 +35,7 @@
           # at run time, and no search path reaches a Nix store path) and a CA
           # bundle, which OpenSSL takes from SSL_CERT_FILE. git stays, because
           # `ez add` vendors a repo.
-          ezBin = ez.mkPackage {
+          ezPkg = ez.mkPackage {
             inherit bend;
             src = self;
             version = "1.33.0"; # x-release-please-version
@@ -51,6 +51,18 @@
               makeWrapper $out/bin/ez $out/bin/ezx --add-flags tool --add-flags run
             '';
           };
+          # the short commit id this tree is at, "" when it has none, written
+          # into src/ez/build_rev.bend before bend runs: `ez --version` names it
+          shortRev = builtins.substring 0 7 (self.shortRev or (self.dirtyShortRev or ""));
+          bakedRev =
+            if builtins.match "[0-9a-f]{7}" shortRev == null then "" else shortRev;
+          ezBin = if bakedRev == "" then ezPkg else ezPkg.overrideAttrs (old: {
+            buildPhase = ''
+              chmod u+w src/ez/build_rev.bend
+              substituteInPlace src/ez/build_rev.bend --replace-fail '  ""' '  "${bakedRev}"'
+              ${old.buildPhase}
+            '';
+          });
 
           # `ez prove`: every PROOF.bend, each passing only on a first line of
           # exactly `ALL PROOFS CHECK`. That is the gate CI runs. The end-to-end

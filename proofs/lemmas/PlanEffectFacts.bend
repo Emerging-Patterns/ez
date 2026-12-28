@@ -338,7 +338,7 @@ def bad_fails(why, cc, lib, lock, rs, cs):
   refuses_wrong(DP.notes.of(M.Bad{why}, DW.heard(rs, DW.Sources{}), cc, lib, lock, rs, cs),
     wrong_append_left(DP.head.notes(M.Bad{why}, cc, lib, lock, rs, cs),
       DP.imports.notes(M.Bad{why}, DW.heard(rs, DW.Sources{})),
-      wrong_append(DP.probes(DP.programs(cc), rs),
+      wrong_append(DP.toolchain(cc, rs),
         List.append(&2, DP.Note,
           [DP.ledger.note(M.Bad{why}), DP.lock.note(0n, DP.locked.of(lock)),
             DP.lib.note(DP.lib.at(lib), DP.locked.hashes(DP.locked.of(lock)), DP.lock.names(lock), rs)], cs),

@@ -213,9 +213,18 @@ def Laws.help_exits_zero(app, e, path, asks):
     : {LLine.status(LLine.line.err(_, app, e)) == LLine.Exits{0} : LLine.Status}
   {==}
 
-def Laws.usage_error_exits_one(app, e, no):
+def Laws.version_exits_zero(app, e, text, no, asks):
+  %Equal.sym(Maybe<&2, List<&2, String>>, Shake.help_path(e), None{}, no)
+    : {LLine.status(LLine.line.err(_, app, e)) == LLine.Exits{0} : LLine.Status}
+  %Equal.sym(Maybe<&2, String>, Shake.version_of(app, e), Some{text}, asks)
+    : {LLine.status(LLine.line.refused(_, app, e)) == LLine.Exits{0} : LLine.Status}
+  {==}
+
+def Laws.usage_error_exits_one(app, e, no, nov):
   %Equal.sym(Maybe<&2, List<&2, String>>, Shake.help_path(e), None{}, no)
     : {LLine.status(LLine.line.err(_, app, e)) == LLine.Exits{1} : LLine.Status}
+  %Equal.sym(Maybe<&2, String>, Shake.version_of(app, e), None{}, nov)
+    : {LLine.status(LLine.line.refused(_, app, e)) == LLine.Exits{1} : LLine.Status}
   {==}
 
 def Laws.bare_exits_zero(app, m, bare):

@@ -59,6 +59,7 @@ import ../lock/book.bend as Book
 import ../lock/lock.bend as L
 import ../ledger/manifest.bend as M
 import ../share/args.bend as Args
+import ../ez/version.bend as Ver
 
 # one thing doctor looked at: what to print, and whether it is a problem
 type Note is Data:
@@ -135,6 +136,15 @@ def probes(ns: List<&2, String>, +rs: List<&2, DW.Reply>) -> List<&2, Note>:
       []
     case +h <> t:
       probe.heard(DW.heard(rs, DW.Probe{h}), h) <> probes(t, rs)
+
+# ez's own line: which ez is reporting. The one on PATH is often not the one
+# a project's flake pins, so doctor opens with it.
+def self.note() -> Note:
+  Note{False{}, "ez: ez " ++ Ver.text()}
+
+# the toolchain's lines: ez itself, then the programs it runs
+def toolchain(+cc: String, +rs: List<&2, DW.Reply>) -> List<&2, Note>:
+  self.note() <> probes(programs(cc), rs)
 
 # ---------------------------------------------------------------------------
 # the ledger and the lock
@@ -816,7 +826,7 @@ def head.notes(
   cs: List<&2, Note>
 ) -> List<&2, Note>:
   +lk = locked.of(lock)
-  List.append(&2, Note, probes(programs(cc), rs),
+  List.append(&2, Note, toolchain(cc, rs),
     List.append(&2, Note,
       [ledger.note(ledger), lock.note(deps.count(ledger), lk),
         lib.note(lib.at(lib), locked.hashes(lk), lock.names(lock), rs)], cs))
