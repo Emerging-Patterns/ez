@@ -42,6 +42,7 @@ import ./proofs/DoctorReportsDrift.bend as PDoctorReportsDrift
 import ./proofs/DoctorWritesNothing.bend as PDoctorWritesNothing
 import ./proofs/DottedNameIsNoBareKey.bend as PDottedNameIsNoBareKey
 import ./proofs/EditResolvesOpenAsks.bend as PEditResolvesOpenAsks
+import ./proofs/EditedToolPinRefused.bend as PEditedToolPinRefused
 import ./proofs/EmptyLedgerClashesWithNone.bend as PEmptyLedgerClashesWithNone
 import ./proofs/EmptyLedgerTakesSourceName.bend as PEmptyLedgerTakesSourceName
 import ./proofs/EmptyLockWithDepsFails.bend as PEmptyLockWithDepsFails

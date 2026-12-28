@@ -207,6 +207,13 @@ def tool.fill(+dir: String, asked: M.Cli, rec: M.Cli) -> M.Cli:
   +rsrc = M.tool.source(rec)
   M.Cli{name, entry, bin, tool.pick(tool.reads(dir, asrc, rsrc), asrc, rsrc)}
 
+# whether a record is the pin of what a tool asks for now. It answers the
+# source, and it has the ask's entry and binary, which `ez lock` copies.
+def tool.held(+dir: String, asked: M.Cli, rec: M.Cli) -> Bool:
+  M.Cli{_an, ae, ab, asrc} = asked
+  M.Cli{_rn, re, rb, rsrc} = rec
+  Bool.and(String.eq(ae, re), Bool.and(String.eq(ab, rb), source.answers(dir, asrc, rsrc)))
+
 # every tool, so
 def tools.fill(+dir: String, ts: List<&2, M.Cli>, +recs: List<&2, M.Cli>) -> List<&2, M.Cli>:
   match ts:

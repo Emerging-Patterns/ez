@@ -446,7 +446,9 @@ tag or repo of such a section, the lock no longer answers it. `ez lock`
 resolves it again, and so do `ez add` and `ez remove` before they do their own
 work, so they run in a project that has no lock yet
 (`laws/EditResolvesOpenAsks.bend`). Every other command stops, names it and
-says to run `ez lock`.
+says to run `ez lock`. For a tool those are `ez tool run`, `install`,
+`upgrade` and `sync`, and its `entry` and `bin` count as well
+(`laws/EditedToolPinRefused.bend`).
 
 Every ez.toml that `ez add`, `ez remove` and `ez lock --upgrade` write leaves
 them out (`laws/WrittenLedgerIsAsks.bend`). An older ez wrote them all, and
@@ -622,7 +624,8 @@ installed, as `cargo install a b` does.
 A target resolves to a commit (EZ-TOOL-4) or to a hub package:
 
 - A name that matches a `[tools.*]` pin resolves to what `ez.lock.toml` has for
-  it. For a `git` pin that is the rev, which has to be a full commit. So `ez
+  it. If the section was edited since the lock was made, the command stops and
+  says to run `ez lock`. For a `git` pin that is the rev, which has to be a full commit. So `ez
   tool run bolt` uses the lock's rev, while `ez tool run owner/repo` is the
   repo's HEAD.
 - For a `hub` pin it is the package the lock gives the name. ez builds it from

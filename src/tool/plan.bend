@@ -123,37 +123,49 @@ def pin.src(source: M.Source, +ss: List<&2, T.Sect>, +name: String, +over: Strin
     case M.Member{_path, _nv}:
       Pin{name, "", "", over}
 
+# why a tool whose section was edited since the lock was made is refused
+def edited.why(+name: String) -> String:
+  "ez: tools." ++ name ++ " in ez.toml is not what ez.lock.toml pins; run ez lock"
+
+# the lock's pin when it is of what ez.toml asks for now, or a refusal
+def pin.held(held: Bool, +tool: M.Cli, +ss: List<&2, T.Sect>, +name: String) -> Src:
+  match held:
+    case True{}:
+      pin.src(M.tool.source(tool), ss, name, over.of(M.tool.bin(tool), M.tool.entry(tool)))
+    case False{}:
+      NoSrc{edited.why(name)}
+
 # a pin the lock has, or a refusal when it has none by that name
-def pin.go(empty: Bool, +tool: M.Cli, +ss: List<&2, T.Sect>, +name: String) -> Src:
+def pin.go(empty: Bool, held: Bool, +tool: M.Cli, +ss: List<&2, T.Sect>, +name: String) -> Src:
   match empty:
     case True{}:
       NoSrc{"ez: " ++ name ++ " is not pinned in ez.lock.toml"}
     case False{}:
-      pin.src(M.tool.source(tool), ss, name, over.of(M.tool.bin(tool), M.tool.entry(tool)))
+      pin.held(held, tool, ss, name)
 
-# the pin the lock has for a name, or a refusal
-def pin.of(+tool: M.Cli, +ss: List<&2, T.Sect>, +name: String) -> Src:
-  pin.go(String.is_empty(M.tool.name(tool)), tool, ss, name)
+# the pin the lock has for what the ledger asks for by a name, or a refusal
+def pin.of(asked: M.Cli, +tool: M.Cli, +ss: List<&2, T.Sect>, +name: String) -> Src:
+  pin.go(String.is_empty(M.tool.name(tool)), Book.tool.held("", asked, tool), tool, ss, name)
 
 # the pin the lock records under a name, one with empty fields for none
 def pin.in(+ss: List<&2, T.Sect>, +name: String) -> M.Cli:
   M.tool.find(M.tools(ss), name)
 
 # a name the ledger pins is built as the lock pins it
-def pinned(got: Maybe<&2, List<&2, T.Sect>>, +name: String) -> Src:
+def pinned(got: Maybe<&2, List<&2, T.Sect>>, asked: M.Cli, +name: String) -> Src:
   match got:
     case None{}:
       NoSrc{"ez: ez.lock.toml is not there"}
     case Some{+ss}:
-      pin.of(pin.in(ss, name), ss, name)
+      pin.of(asked, pin.in(ss, name), ss, name)
 
 # a name the ledger pins, or a free target
-def src.pick(free: Bool, +world: TW.World) -> Src:
+def src.pick(free: Bool, asked: M.Cli, +world: TW.World) -> Src:
   match free:
     case True{}:
       Free{Tgt.classify(TW.target(world))}
     case False{}:
-      pinned(TW.lock(world), TW.target(world))
+      pinned(TW.lock(world), asked, TW.target(world))
 
 # whether a ledger pins nothing under this name
 def unpinned(+manifest: M.Manifest, +name: String) -> Bool:
@@ -164,8 +176,8 @@ def src.read(led: M.Read, +world: TW.World) -> Src:
   match led:
     case M.Bad{why}:
       NoSrc{"ez: error: " ++ why}
-    case M.Good{m}:
-      src.pick(unpinned(m, TW.target(world)), world)
+    case M.Good{+m}:
+      src.pick(unpinned(m, TW.target(world)), M.tool.find(tools.of(m), TW.target(world)), world)
 
 # what the target names (laws/ToolTargetBuildsPin.bend)
 def src(+world: TW.World) -> Src:
@@ -1280,6 +1292,14 @@ def sync.step(bad: Bool, +name: String, rest: Unit -> String) -> String:
     case False{}:
       rest(Unit{})
 
+# a tool whose section was edited since the lock was made stops the scan too
+def sync.held(held: Bool, +name: String, rest: Unit -> String) -> String:
+  match held:
+    case True{}:
+      rest(Unit{})
+    case False{}:
+      edited.why(name)
+
 # whether the lock pins a tool's source: at a commit, or by a hub name it
 # resolves
 def sync.source(source: M.Source, +ss: List<&2, T.Sect>) -> Bool:
@@ -1295,15 +1315,15 @@ def sync.source(source: M.Source, +ss: List<&2, T.Sect>) -> Bool:
 def sync.pinned(+tool: M.Cli, +ss: List<&2, T.Sect>) -> Bool:
   Bool.and(Bool.not(String.is_empty(M.tool.name(tool))), sync.source(M.tool.source(tool), ss))
 
-# every tool the ledger names has to be pinned in the lock; why the first
-# that is not is refused, "" when every one is
+# every tool the ledger names has to be pinned in the lock, as the ledger
+# asks for it; why the first that is not is refused, "" when every one is
 def sync.check(ts: List<&2, M.Cli>, +ss: List<&2, T.Sect>) -> String:
   match ts:
     case []:
       ""
     case +h <> t:
-      sync.step(Bool.not(sync.pinned(pin.in(ss, M.tool.name(h)), ss)), M.tool.name(h),
-        _u => sync.check(t, ss))
+      sync.step(Bool.not(sync.pinned(pin.in(ss, M.tool.name(h)), ss)), M.tool.name(h), _u =>
+        sync.held(Book.tool.held("", h, pin.in(ss, M.tool.name(h))), M.tool.name(h), _v => sync.check(t, ss)))
 
 # the names of the tools a ledger pins
 def names.of(ts: List<&2, M.Cli>) -> List<&2, String>:

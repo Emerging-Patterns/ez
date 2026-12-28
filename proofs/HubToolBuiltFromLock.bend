@@ -6,21 +6,27 @@ import ../src/toml/toml.bend as T
 import ../src/ledger/manifest.bend as M
 import ../src/lock/lock.bend as L
 import ../src/lock/up.bend as Up
+import ../src/lock/book.bend as Book
 import ../src/lock/plan.bend as P
 import ../src/ez/target.bend as Tgt
 import ../src/tool/world.bend as TW
 import ../src/tool/plan.bend as TP
 import ../laws/HubToolBuiltFromLock.bend as Laws
+import ./lemmas/PlannerStages.bend as M2
 
-def Laws.hub_pin_src(w, m, ss, nv, led, named, lock, pinned, hub):
+def Laws.hub_pin_src(w, m, ss, nv, led, named, lock, pinned, held, hub):
   +pin = TP.pin.in(ss, TW.target(w))
+  +asked = M.tool.find(TP.tools.of(m), TW.target(w))
   +over = TP.over.of(M.tool.bin(pin), M.tool.entry(pin))
   +goal : TP.Src = TP.HubPin{TW.target(w), nv, TP.hub.hash(ss, nv), over, TP.hub.slug(L.lock.hub(ss), nv)}
   %Equal.sym(M.Read, TW.project(w), M.Good{m}, led) : {TP.src.read(_, w) == goal : TP.Src}
-  %Equal.sym(Bool, TP.unpinned(m, TW.target(w)), False{}, named) : {TP.src.pick(_, w) == goal : TP.Src}
-  %Equal.sym(Maybe<&2, List<&2, T.Sect>>, TW.lock(w), Some{ss}, lock) : {TP.pinned(_, TW.target(w)) == goal : TP.Src}
+  %Equal.sym(Bool, TP.unpinned(m, TW.target(w)), False{}, named) : {TP.src.pick(_, asked, w) == goal : TP.Src}
+  %Equal.sym(Maybe<&2, List<&2, T.Sect>>, TW.lock(w), Some{ss}, lock)
+    : {TP.pinned(_, asked, TW.target(w)) == goal : TP.Src}
   %Equal.sym(Bool, String.is_empty(M.tool.name(pin)), False{}, pinned)
-    : {TP.pin.go(_, pin, ss, TW.target(w)) == goal : TP.Src}
+    : {TP.pin.go(_, Book.tool.held("", asked, pin), pin, ss, TW.target(w)) == goal : TP.Src}
+  %Equal.sym(Bool, Book.tool.held("", asked, pin), True{}, held)
+    : {TP.pin.held(_, pin, ss, TW.target(w)) == goal : TP.Src}
   %Equal.sym(M.Source, M.tool.source(pin), M.Hub{nv}, hub)
     : {TP.pin.src(_, ss, TW.target(w), over) == goal : TP.Src}
   {==}
@@ -44,36 +50,8 @@ def Laws.hub_pin_present(w, n, nv, h, o, s, src):
 # ---------------------------------------------------------------------------
 # a name with no package
 
-# LAW: a World whose target refuses is refused past a cache root
-law gone_root:
-  for m: Maybe<&2, String>
-  for +w: TW.World
-  for h: {TP.refuses.plan(TP.plan.v(TP.decide.src(TP.src(w), w), w)) == True{} : Bool}
-  {TP.refuses.plan(TP.plan.v(TP.decide.root(m, w), w)) == True{} : Bool}
-
-def gone_root(m, _w, h):
-  match m:
-    case None{}:
-      {==}
-    case Some{_r}:
-      h
-
-# LAW: and past a link directory
-law gone_bin:
-  for none: Bool
-  for +w: TW.World
-  for h: {TP.refuses.plan(TP.plan.v(TP.decide.src(TP.src(w), w), w)) == True{} : Bool}
-  {TP.refuses.plan(TP.plan.v(TP.decide.bin(none, w), w)) == True{} : Bool}
-
-def gone_bin(none, w, h):
-  match none:
-    case True{}:
-      {==}
-    case False{}:
-      gone_root(TW.cache.of(w), w, h)
-
 def Laws.hub_pin_unresolved_refused(w, n, nv, h, o, s, src, gone):
-  gone_bin(Bool.and(TP.links.act(TW.act(w)), TP.none(TW.bin.of(TW.env(w)))), w,
+  M2.gone_bin(Bool.and(TP.links.act(TW.act(w)), TP.none(TW.bin.of(TW.env(w)))), w,
     (%Equal.sym(TP.Src, TP.src(w), TP.HubPin{n, nv, h, o, s}, src)
       : {TP.refuses.plan(TP.plan.v(TP.decide.src(_, w), w)) == True{} : Bool}
     %Equal.sym(Bool, TP.hub.whole(TP.lock.sects(w), nv, h), False{}, gone)
