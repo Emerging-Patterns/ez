@@ -273,11 +273,8 @@ def an.recs(led, listing, js):
       {==}
     case W.Listed{+fs}:
       L1.walk_pins_ledger_sources(
-        P.walk.fuel(List.append(&2, String, P.roots(fs), L.name.hashes(P.table(led, js), P.roots.named(fs))),
-          P.table(led, js), js),
-        L.ledger.read(led), P.table(led, js), js,
-        P.Walk{List.append(&2, String, P.roots(fs), L.name.hashes(P.table(led, js), P.roots.named(fs))),
-          [], [], ""}, {==})
+        P.walk.fuel(P.queue(led, fs, P.table(led, js)), P.table(led, js), js), L.ledger.read(led), P.table(led, js), js,
+        P.Walk{P.queue(led, fs, P.table(led, js)), [], [], ""}, {==})
 
 def Laws.lock_records_as_given(w):
   match w:

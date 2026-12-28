@@ -1386,6 +1386,19 @@ def short_name(short, rs, tool):
     case False{}:
       taim_name(U.aim(True{}, M.tool.source(tool)), rs, tool)
 
+# LAW: a tool pinned by a hub name keeps its name
+law held_name:
+  for none: Bool
+  for +tool: M.Cli
+  {pinned.name(Up.tool.held(none, tool), M.tool.name(tool)) == M.tool.name(tool) : String}
+
+def held_name(none, tool):
+  match none:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
 law git_name:
   for git: Bool
   for +rs: List<&2, Up.Reply>
@@ -1395,7 +1408,7 @@ law git_name:
 def git_name(git, rs, tool):
   match git:
     case False{}:
-      {==}
+      held_name(String.is_empty(M.source.nv(M.tool.source(tool))), tool)
     case True{}:
       short_name(Bool.or(String.is_empty(M.source.rev(M.tool.source(tool))),
         String.is_empty(M.source.nar(M.tool.source(tool)))), rs, tool)
@@ -3054,6 +3067,19 @@ def short_tback(short, rs, tool):
     case False{}:
       taim_tback(U.aim(True{}, M.tool.source(tool)), rs, tool)
 
+# LAW: a tool pinned by a hub name is left as it is
+law held_tback:
+  for none: Bool
+  for +tool: M.Cli
+  {tback(Up.tool.held(none, tool), tool) == tool : M.Cli}
+
+def held_tback(none, tool):
+  match none:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
 law git_tback:
   for git: Bool
   for +rs: List<&2, Up.Reply>
@@ -3063,7 +3089,7 @@ law git_tback:
 def git_tback(git, rs, tool):
   match git:
     case False{}:
-      {==}
+      held_tback(String.is_empty(M.source.nv(M.tool.source(tool))), tool)
     case True{}:
       short_tback(Bool.or(String.is_empty(M.source.rev(M.tool.source(tool))),
         String.is_empty(M.source.nar(M.tool.source(tool)))), rs, tool)
@@ -3995,6 +4021,37 @@ def t.short(sh, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec, esh):
       t.aim(U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec,
         or_false_l(String.is_empty(r0), String.is_empty(nr0), esh), {==})
 
+# LAW: a selected pin in no git repo is left again, or stops again
+law t.held:
+  for none: Bool
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +n: String
+  for +e: String
+  for +b: String
+  for +s: M.Source
+  for ec: {U.chosen(only, n) == True{} : Bool}
+  for eg: {M.source.is_git(s) == False{} : Bool}
+  for eh: {String.is_empty(M.source.nv(s)) == none : Bool}
+  {again_t(Up.tool.held(none, M.Cli{n, e, b, s}), g, rs, only)
+    == still_t(Up.tool.held(none, M.Cli{n, e, b, s}),
+      psays(again_t(Up.tool.held(none, M.Cli{n, e, b, s}), g, rs, only))) : Up.Pinned}
+
+def t.held(none, g, rs, only, n, e, b, s, ec, eg, eh):
+  match none:
+    case True{}:
+      {==}
+    case False{}:
+      +t : M.Cli = M.Cli{n, e, b, s}
+      %Equal.sym(Bool, U.chosen(only, n), True{}, ec)
+        : {Up.tool.sel(_, re(g, rs), t) == pkept(t, psays(Up.tool.sel(_, re(g, rs), t))) : Up.Pinned}
+      %Equal.sym(Bool, M.source.is_git(s), False{}, eg)
+        : {Up.tool.git(_, re(g, rs), t) == pkept(t, psays(Up.tool.git(_, re(g, rs), t))) : Up.Pinned}
+      %Equal.sym(Bool, String.is_empty(M.source.nv(s)), False{}, eh)
+        : {Up.tool.held(_, t) == pkept(t, psays(Up.tool.held(_, t))) : Up.Pinned}
+      {==}
+
 # LAW: whatever the upgrade makes of a tool pin, the next upgrade, against the
 # same remote, keeps the pin it left, or stops as it did
 law t.sel:
@@ -4020,13 +4077,13 @@ def t.sel(sel, g, rs, only, n, e, b, s, ec):
       {==}
     case True{}:
       match s:
-        case M.Hub{hv}:
-          {==}
+        case M.Hub{+hv}:
+          t.held(String.is_empty(hv), g, rs, only, n, e, b, M.Hub{hv}, ec, {==}, {==})
         case M.Git{+url, +r0, +tg, +rt0, +nr0, +vd}:
           t.short(Bool.or(String.is_empty(r0), String.is_empty(nr0)), g, rs, only, n, e, b, url, r0, tg,
             rt0, nr0, vd, ec, {==})
-        case M.Member{mp, mn}:
-          {==}
+        case M.Member{+mp, +mn}:
+          t.held(String.is_empty(mn), g, rs, only, n, e, b, M.Member{mp, mn}, ec, {==}, {==})
 
 law t.one:
   for +g: String
@@ -4265,6 +4322,19 @@ def short_pwok(short, rs, tool):
     case False{}:
       taim_pwok(U.aim(True{}, M.tool.source(tool)), rs, tool)
 
+# LAW: a tool pinned by a hub name waits on nothing
+law held_pwok:
+  for none: Bool
+  for +tool: M.Cli
+  {pwok(Up.tool.held(none, tool)) == True{} : Bool}
+
+def held_pwok(none, tool):
+  match none:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
 law git_pwok:
   for git: Bool
   for +rs: List<&2, Up.Reply>
@@ -4274,7 +4344,7 @@ law git_pwok:
 def git_pwok(git, rs, tool):
   match git:
     case False{}:
-      {==}
+      held_pwok(String.is_empty(M.source.nv(M.tool.source(tool))), tool)
     case True{}:
       short_pwok(Bool.or(String.is_empty(M.source.rev(M.tool.source(tool))),
         String.is_empty(M.source.nar(M.tool.source(tool)))), rs, tool)

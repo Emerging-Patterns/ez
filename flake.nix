@@ -88,7 +88,7 @@
           #                                   binaries read them (+RTS … -RTS
           #                                   from 2.0.38)
           #   mkPackage { bend, src, wrapFlags?, pname?, version?, entry?, lock?,
-          #               wrapEnv?, defaultWrapEnv?, extraPath?, extraInstall? }
+          #               bendLib?, wrapEnv?, defaultWrapEnv?, extraPath?, extraInstall? }
           #   mkProofs { ez, src, name?, lock?, bendLib? }
           #   mkLint { src, bolt?, bend?, name?, lock?, bendLib?, args? }
           #   lintArgs pin                    the words after `bolt` that
@@ -138,6 +138,12 @@
             # bend-lib.nix lays the lock's `[names]`, so a dependency that imports
             # another package by its hub name builds in the sandbox
             named = import ./nix/tests/named.nix {
+              inherit pkgs bend;
+              nativeBuildInputs = [ ez.cc ];
+            };
+            # a `[tools.<name>]` pinned by its hub name, built from the hub
+            # package and the closure the lock records for it
+            hub-tool = import ./nix/tests/hub-tool.nix {
               inherit pkgs bend;
               nativeBuildInputs = [ ez.cc ];
             };

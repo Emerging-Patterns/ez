@@ -1,0 +1,33 @@
+[lock]
+version = "2"
+hub = "http://127.0.0.1:1"
+[packages]
+[packages.0x56de0ec2b488994ac4105f58c5c6001e]
+[packages.0x56de0ec2b488994ac4105f58c5c6001e.source]
+kind = "hub"
+[packages.0x56de0ec2b488994ac4105f58c5c6001e.files]
+"main.bend" = "a36621853d33e5bab89c43b63517f3c15d08ee6984f6acc946b6bffc64d7023d"
+[packages.0x5c91a927dfd42412df799159c017e177]
+[packages.0x5c91a927dfd42412df799159c017e177.source]
+kind = "hub"
+[packages.0x5c91a927dfd42412df799159c017e177.files]
+"lib.bend" = "fa401f7e9393b7f18b26228e34b0857f4a59677a5c908d02ed83885cc7290903"
+[packages.0xe896cbafa7207099dea79314cd201a6e]
+[packages.0xe896cbafa7207099dea79314cd201a6e.source]
+kind = "hub"
+[packages.0xe896cbafa7207099dea79314cd201a6e.files]
+"lib.bend" = "e79e78ab9080e897a99fd68131c1383a33811041c729f1f7afe34fc1ae14f447"
+[names]
+"hub-tool@0.1.0.0" = "0x56de0ec2b488994ac4105f58c5c6001e"
+"named-library@0.1.0.0" = "0x5c91a927dfd42412df799159c017e177"
+"other-library@0.1.0.0" = "0xe896cbafa7207099dea79314cd201a6e"
+[closures]
+"hub-tool@0.1.0.0" = "0x56de0ec2b488994ac4105f58c5c6001e 0x5c91a927dfd42412df799159c017e177"
+[deps]
+[deps.other-library]
+hash = "0xe896cbafa7207099dea79314cd201a6e"
+hub = "other-library@0.1.0.0"
+entry = "lib.bend"
+[tools]
+[tools.hub-tool]
+hub = "hub-tool@0.1.0.0"

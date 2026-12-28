@@ -137,9 +137,9 @@ def blocks_sort_perm(ns, ps, dis):
 
 # The text is the sorted blocks under the `[lock]` table and before the
 # tools, so it follows.
-def Laws.lock_order_free(ns, nms, ps, pn, hub, dis):
+def Laws.lock_order_free(ns, nms, cs, ps, pn, hub, dis):
   Equal.cong(List<&2, K.Item>, String,
-    bs => L.text.of(hub, bs, T.render.all(D3.tail(nms, pn))),
+    bs => L.text.of(hub, bs, T.render.all(D3.tail(nms, cs, pn))),
     K.file.sort(L.pack.blocks(Laws.packs.perm(ns, ps))), K.file.sort(L.pack.blocks(ps)),
     blocks_sort_perm(ns, ps, dis))
 
@@ -163,11 +163,8 @@ def walk_of_distinct(led, listing, ns, js):
     case W.Unlisted{why}:
       {==}
     case W.Listed{+fs}:
-      L2.walk_keeps_hashes_distinct(
-        P.walk.fuel(List.append(&2, String, P.roots(fs), L.name.hashes(ns, P.roots.named(fs))), ns, js),
-        L.ledger.read(led), ns, js,
-        P.Walk{List.append(&2, String, P.roots(fs), L.name.hashes(ns, P.roots.named(fs))),
-          [], [], ""}, {==})
+      L2.walk_keeps_hashes_distinct(P.walk.fuel(P.queue(led, fs, ns), ns, js), L.ledger.read(led), ns, js,
+        P.Walk{P.queue(led, fs, ns), [], [], ""}, {==})
 
 # The walk is the same for a plain lock and an upgrade; only the ledger, the
 # listing and the verdicts it walks over differ.

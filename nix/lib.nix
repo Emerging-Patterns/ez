@@ -113,6 +113,29 @@ let
     in
     if bin != "" then bin else if entry != "" then entry else null;
 
+  # The version a hub name ends in: `1.90.0.0` of `bolt@1.90.0.0`.
+  hubVersion = nv: lib.last (lib.splitString "@" nv);
+
+  # What mkPackage takes for a tool pinned by a hub name: the package the lock
+  # gives the name, out of a tree of the packages `[closures]` lists for it,
+  # as `ez tool run` builds it (laws/HubToolBuiltFromLock.bend). Each package
+  # is fetched from the hub. A published package holds no ez.toml, so the pin
+  # says its version and its file. Reading either from the tree would build it
+  # during evaluation.
+  hubTool = src: lock: name: nv:
+    let
+      doc = lockDoc src lock;
+      missing = throw "ez.lock.toml names no package for tools.${name}: ${nv}; run ez lock";
+      hash = (doc.names or { }).${nv} or missing;
+      closure = (doc.closures or { }).${nv} or missing;
+      tree = pkgs.callPackage ./bend-lib.nix { only = lib.splitString " " closure; } (lockOf src lock);
+    in {
+      src = "${tree}/${hash}";
+      bendLib = tree;
+      version = hubVersion nv;
+      entry = "main.bend";
+    };
+
   # The checkout `fetchgit` rebuilds from the pin. `root` is the directory
   # inside it the tool's paths are written from. Submodules are not fetched,
   # since ez weighs the checkout without them.
@@ -157,7 +180,8 @@ rec {
   # PATH starts with bend. wrapFlags are appended. wrapEnv is `--set`;
   # defaultWrapEnv is `--set-default`. extraPath is appended to that PATH.
   # extraInstall runs after the wrap (a second binary, for one). `bend -o`
-  # compiles with `cc`, clang 19 for this system, as CC.
+  # compiles with `cc`, clang 19 for this system, as CC. `bendLib` is BEND_LIB
+  # as in mkProofs.
   mkPackage = {
     bend,
     src,
@@ -166,6 +190,7 @@ rec {
     version ? null,
     entry ? null,
     lock ? null,
+    bendLib ? null,
     wrapEnv ? { },
     defaultWrapEnv ? { },
     extraPath ? [ ],
@@ -177,7 +202,7 @@ rec {
       name = pkgName src pname;
       ver = pkgVersion src version;
       file = builtFile src entry;
-      tree = bendLibOf src lock;
+      tree = bendLibFor bendLib src lock;
     in
     pkgs.stdenv.mkDerivation (withBendLib tree {
       pname = name;
@@ -227,7 +252,8 @@ rec {
       })
       (copyTree src "ez prove");
 
-  # A locked `[tools.<name>]` built with mkPackage. `bend` defaults to the
+  # A locked `[tools.<name>]` built with mkPackage, from the pinned rev or from
+  # the hub package its `hub` names. `bend` defaults to the
   # one this lib was imported with. The derivation's name is the pin's name.
   toolPackage = {
     name,
@@ -247,18 +273,23 @@ rec {
     let
       pin = toolPin src lock name;
       file = if entry != null then entry else if pin == null then null else toolFile pin;
+      hub = if pin ? hub then hubTool src lock name pin.hub else null;
+      from =
+        if hub == null then { src = toolSrc pin; inherit version; entry = file; }
+        else hub // {
+          version = if version != null then version else hub.version;
+          entry = if file != null then file else hub.entry;
+        };
     in
     if pin == null then
       throw "ez.lock.toml has no [tools.${name}]"
     else if bend == null then
       throw "toolPackage needs bend to build ${name}"
-    else mkPackage {
-      inherit bend wrapFlags version extraPath nativeBuildInputs wrapEnv
+    else mkPackage ({
+      inherit bend wrapFlags extraPath nativeBuildInputs wrapEnv
         defaultWrapEnv meta extraInstall;
       pname = name;
-      src = toolSrc pin;
-      entry = file;
-    };
+    } // from);
 
   # Every locked tool, in the order the lock names them.
   devPackages = src:
@@ -268,12 +299,15 @@ rec {
   # The words after `bolt` that lint a tree, for a `[tools.bolt]` pin. bolt
   # 1.65.0 took ruff's shape: `bolt check` lints and bare `bolt` prints its
   # usage and exits 2. Before it, bare `bolt` linted and `bolt check` ran
-  # Bend's type checker on the files it was given. A pin whose `tag` names a
-  # version before 1.65.0 gets bare `bolt`; any other pin, one with no tag
-  # included, gets `bolt check`.
+  # Bend's type checker on the files it was given. A pin whose `tag` or `hub`
+  # names a version before 1.65.0 gets bare `bolt`; any other pin, one with
+  # neither included, gets `bolt check`.
   lintArgs = pin:
     let
-      tag = if pin == null then "" else toString (pin.tag or "");
+      tag =
+        if pin == null then ""
+        else if pin ? hub then hubVersion pin.hub
+        else toString (pin.tag or "");
       ver = lib.removePrefix "v" tag;
       known = builtins.match "[0-9]+(\\.[0-9]+)*" ver != null;
     in

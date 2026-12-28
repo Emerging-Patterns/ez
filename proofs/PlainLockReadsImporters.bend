@@ -185,12 +185,14 @@ def walk_same(led, listing, ns, js):
     case W.Listed{+fs}:
       %sift_roots(fs)
         : {P.walk.of(led, W.Listed{P.sift(fs)}, ns, js)
-          == (+queue = List.append(&2, String, _, L.name.hashes(ns, P.roots.named(fs)))
+          == (+queue = List.append(&2, String, _,
+              L.name.hashes(ns, List.append(&2, String, P.roots.named(fs), L.ledger.tools(led))))
             P.walk(P.walk.fuel(queue, ns, js), L.ledger.read(led), ns, js, P.Walk{queue, [], [], ""}))
           : P.Walk}
       %sift_named(fs)
         : {P.walk.of(led, W.Listed{P.sift(fs)}, ns, js)
-          == (+queue = List.append(&2, String, P.roots(P.sift(fs)), L.name.hashes(ns, _))
+          == (+queue = List.append(&2, String, P.roots(P.sift(fs)),
+              L.name.hashes(ns, List.append(&2, String, _, L.ledger.tools(led))))
             P.walk(P.walk.fuel(queue, ns, js), L.ledger.read(led), ns, js, P.Walk{queue, [], [], ""}))
           : P.Walk}
       {==}
@@ -246,7 +248,7 @@ def names_bad_same(clean, led, listing, ns, js, packs):
   match clean:
     case True{}:
       Equal.cong(List<&2, String>, List<&2, W.Ask>,
-        rs => P.names.ask(M.hub_of(led), js, P.names.open(ns, js, rs, P.packs.named(js, packs))),
+        rs => P.names.ask(M.hub_of(led), js, P.names.open(ns, js, rs, P.named.far(led, js, packs))),
         P.roots.named(P.listing.files(P.listing.sift(listing))),
         P.roots.named(P.listing.files(listing)), named_same(listing))
     case False{}:
@@ -321,9 +323,11 @@ def doc_bad_same(clean, bad, asks, led, listing, ns, js, packs):
     case True{}:
       Equal.cong(List<&2, String>, P.Doc,
         rs => (
-          +need = List.append(&2, String, rs, P.packs.named(js, packs))
-          +why = P.names.why(L.ledger.names(led), ns, js, rs, need)
-          P.doc.named(String.is_empty(why), why, asks, ns, need, M.hub_of(led), packs, L.pins(led))),
+          +need = List.append(&2, String, rs, P.named.far(led, js, packs))
+          +tools = P.reaches(ns, js, L.ledger.tools(led))
+          +why = P.why.then(P.names.why(L.ledger.names(led), ns, js, rs, need), _u => P.reaches.why(tools))
+          P.doc.named(String.is_empty(why), why, asks, L.name.pairs(ns, need), P.closures(tools), M.hub_of(led), packs,
+            L.pins(led))),
         P.roots.named(P.listing.files(P.listing.sift(listing))),
         P.roots.named(P.listing.files(listing)), named_same(listing))
     case False{}:

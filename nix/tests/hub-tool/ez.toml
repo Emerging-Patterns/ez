@@ -1,0 +1,9 @@
+[package]
+name = "hub-tool-app"
+hub = "http://127.0.0.1:1"
+[deps]
+[deps.other-library]
+hub = "other-library@0.1.0.0"
+[tools]
+[tools.hub-tool]
+hub = "hub-tool@0.1.0.0"

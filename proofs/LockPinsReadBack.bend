@@ -17,18 +17,26 @@ import ./OldLedgerReadsAlone.bend as POldLedgerReadsAlone
 import ./lemmas/LockPinRows.bend as M1
 import ./lemmas/RenderedLedgerRows.bend as M2
 
-def Laws.names_hold_no_dep(ns, _pn):
-  match ns:
-    case []:
+def Laws.names_hold_no_dep(ns, cs, _pn):
+  match ns cs:
+    case Nil{} Nil{}:
       {==}
-    case _hd <> _tl:
+    case Nil{} Con{_hc, _tc}:
+      {==}
+    case Con{_hd, _tl} Nil{}:
+      {==}
+    case Con{_hd, _tl} Con{_hc, _tc}:
       {==}
 
-def Laws.names_hold_no_tool(ns, _pn):
-  match ns:
-    case []:
+def Laws.names_hold_no_tool(ns, cs, _pn):
+  match ns cs:
+    case Nil{} Nil{}:
       {==}
-    case _hd <> _tl:
+    case Nil{} Con{_hc, _tc}:
+      {==}
+    case Con{_hd, _tl} Nil{}:
+      {==}
+    case Con{_hd, _tl} Con{_hc, _tc}:
       {==}
 
 # ---------------------------------------------------------------------------
@@ -494,8 +502,8 @@ def deps_refilled(dir, ds, recs, ys, none, once, pinned):
 # a tool's source as a lock's table gives it back
 def tool.src.back(src: M.Source) -> M.Source:
   match src:
-    case M.Hub{_nv}:
-      M.Hub{""}
+    case M.Hub{nv}:
+      M.Hub{nv}
     case M.Git{+url, rev, tag, +root, nar, _vend}:
       M1.git.back(url, rev, tag, root, nar)
     case M.Member{_path, _nv}:
@@ -509,18 +517,20 @@ def tools.back(ts: List<&2, M.Cli>) -> List<&2, M.Cli>:
     case M.Cli{name, entry, bin, src} <> tl:
       M.Cli{name, entry, bin, tool.src.back(src)} <> tools.back(tl)
 
-# LAW: a tool that names no repo reads back as one that names none
-law tool_plain_back:
+# LAW: a tool that names no repo reads back by the hub name it was written
+# with, or as one with neither
+law tool_hub_back:
   for +n: String
   for +en: String
   for +b: String
-  {M.tool_of("tools." ++ n, L.tool.pairs(en, b, M.Hub{""})) == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+  for +nv: String
+  {M.tool_of("tools." ++ n, L.tool.pairs(en, b, M.Hub{nv})) == M.Cli{n, en, b, M.Hub{nv}} : M.Cli}
 
-def tool_plain_back(n, en, b):
-  %Equal.sym(List<&2, T.Kv>, L.tool.pairs(en, b, M.Hub{""}), M2.rows.kvs(M2.keep(M2.tool.rows(en, b, M.Hub{""}))),
-    M1.lock_rows([M2.Q{"entry", en}, M2.Q{"bin", b}], {==}))
-    : {M.tool_of("tools." ++ n, _) == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
-  M2.tool_hub_row(n, en, b)
+def tool_hub_back(n, en, b, nv):
+  %Equal.sym(List<&2, T.Kv>, L.tool.pairs(en, b, M.Hub{nv}), M2.rows.kvs(M2.keep(M2.tool.rows(en, b, M.Hub{nv}))),
+    M1.lock_rows([M2.Q{"hub", nv}, M2.Q{"entry", en}, M2.Q{"bin", b}], {==}))
+    : {M.tool_of("tools." ++ n, _) == M.Cli{n, en, b, M.Hub{nv}} : M.Cli}
+  M2.tool_hub_row(n, en, b, nv)
 
 # LAW: the tools' tables read back as the tools
 law tool_sects_read:
@@ -536,18 +546,18 @@ def tool_sects_read(ts):
         case M.Hub{+nv}:
           %Equal.sym(Bool, String.starts_with(n, ""), True{}, Eq.starts_nil(n))
             : {M.tools.put(_, T.Sect{"tools." ++ n, L.tool.pairs(en, b, M.Hub{nv})}, M.tools(L.tool.sects(tl)))
-              == M.Cli{n, en, b, M.Hub{""}} <> tools.back(tl) : List<&2, M.Cli>}
-          %Equal.sym(M.Cli, M.tool_of("tools." ++ n, L.tool.pairs(en, b, M.Hub{""})), M.Cli{n, en, b, M.Hub{""}},
-            tool_plain_back(n, en, b))
-            : {_ <> M.tools(L.tool.sects(tl)) == M.Cli{n, en, b, M.Hub{""}} <> tools.back(tl) : List<&2, M.Cli>}
-          Equal.cong(List<&2, M.Cli>, List<&2, M.Cli>, xs => M.Cli{n, en, b, M.Hub{""}} <> xs,
+              == M.Cli{n, en, b, M.Hub{nv}} <> tools.back(tl) : List<&2, M.Cli>}
+          %Equal.sym(M.Cli, M.tool_of("tools." ++ n, L.tool.pairs(en, b, M.Hub{nv})), M.Cli{n, en, b, M.Hub{nv}},
+            tool_hub_back(n, en, b, nv))
+            : {_ <> M.tools(L.tool.sects(tl)) == M.Cli{n, en, b, M.Hub{nv}} <> tools.back(tl) : List<&2, M.Cli>}
+          Equal.cong(List<&2, M.Cli>, List<&2, M.Cli>, xs => M.Cli{n, en, b, M.Hub{nv}} <> xs,
             M.tools(L.tool.sects(tl)), tools.back(tl), tool_sects_read(tl))
         case M.Member{+path, +nv}:
           %Equal.sym(Bool, String.starts_with(n, ""), True{}, Eq.starts_nil(n))
             : {M.tools.put(_, T.Sect{"tools." ++ n, L.tool.pairs(en, b, M.Member{path, nv})},
                 M.tools(L.tool.sects(tl))) == M.Cli{n, en, b, M.Hub{""}} <> tools.back(tl) : List<&2, M.Cli>}
           %Equal.sym(M.Cli, M.tool_of("tools." ++ n, L.tool.pairs(en, b, M.Hub{""})), M.Cli{n, en, b, M.Hub{""}},
-            tool_plain_back(n, en, b))
+            tool_hub_back(n, en, b, ""))
             : {_ <> M.tools(L.tool.sects(tl)) == M.Cli{n, en, b, M.Hub{""}} <> tools.back(tl) : List<&2, M.Cli>}
           Equal.cong(List<&2, M.Cli>, List<&2, M.Cli>, xs => M.Cli{n, en, b, M.Hub{""}} <> xs,
             M.tools(L.tool.sects(tl)), tools.back(tl), tool_sects_read(tl))

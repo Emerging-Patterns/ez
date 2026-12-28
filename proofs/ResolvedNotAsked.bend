@@ -191,8 +191,8 @@ def nm.bad_none(clean, led, listing, ns, js, packs, nv, f):
   match clean:
     case True{}:
       nm.ask_none(M.hub_of(led), js,
-        P.names.open(ns, js, P.roots.named(P.listing.files(listing)), P.packs.named(js, packs)), nv,
-        nm.open_none(ns, js, P.roots.named(P.listing.files(listing)), P.packs.named(js, packs), nv, f))
+        P.names.open(ns, js, P.roots.named(P.listing.files(listing)), P.named.far(led, js, packs)), nv,
+        nm.open_none(ns, js, P.roots.named(P.listing.files(listing)), P.named.far(led, js, packs), nv, f))
     case False{}:
       {==}
 

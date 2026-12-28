@@ -1,5 +1,6 @@
 # A target naming a `[tools.*]` pin in ez.toml builds the lock's rev, url,
-# entry and bin. An `owner/repo` or URL target builds the commit `git
+# entry and bin; one the lock pins by a hub name builds the package that name
+# names (laws/HubToolBuiltFromLock.bend). An `owner/repo` or URL target builds the commit `git
 # ls-remote <url> HEAD` names. A path builds its clean `HEAD`. A checkout with
 # no ez.toml is a plain Bend repository: it is built with no lock fetched and
 # with BEND_LIB at a library of its own under the cache, where bend fetches
@@ -18,8 +19,8 @@ import ../src/tool/plan.bend as TP
 # ---------------------------------------------------------------------------
 # laws/ToolTargetBuildsPin.bend: what a target builds
 
-# LAW: a name the project's ledger pins is the pin the lock records under it,
-# `ss` being the lock's tables
+# LAW: a name the project's ledger pins, that the lock pins in a git repo, is
+# the pin the lock records under it, `ss` being the lock's tables
 law tool_pin_src:
   for +w: TW.World
   for +m: M.Manifest
@@ -28,6 +29,7 @@ law tool_pin_src:
   for named: {TP.unpinned(m, TW.target(w)) == False{} : Bool}
   for lock: {TW.lock(w) == Some{ss} : Maybe<&2, List<&2, T.Sect>>}
   for pinned: {String.is_empty(M.tool.name(TP.pin.in(ss, TW.target(w)))) == False{} : Bool}
+  for git: {M.source.is_git(M.tool.source(TP.pin.in(ss, TW.target(w)))) == True{} : Bool}
   {TP.src(w) == TP.Pin{TW.target(w),
     M.source.url(M.tool.source(TP.pin.in(ss, TW.target(w)))),
     M.source.rev(M.tool.source(TP.pin.in(ss, TW.target(w)))),

@@ -1,7 +1,8 @@
 # A cached binary is reused only when the recorded commit, built file and bend
 # version all equal the resolved ones, and never when the resolved commit is
 # empty. A cached checkout is reused only when its recorded commit equals the
-# resolved one.
+# resolved one. For a tool a hub name pins, the package's hash is what is
+# recorded in place of a commit (laws/HubToolBuiltFromLock.bend).
 import Base
 import ../src/ez/key.bend as KKey
 import ../src/tool/world.bend as TW

@@ -44,11 +44,12 @@ def packs.perm(ns: List<&2, Nat>, ps: List<&2, L.Pack>) -> List<&2, L.Pack>:
 law lock_order_free:
   for +ns: List<&2, Nat>
   for +nms: List<&2, L.Name>
+  for +cs: List<&2, L.Closure>
   for +ps: List<&2, L.Pack>
   for +pn: L.Pins
   for +hub: String
   for dis: {D1.packs.distinct(ps) == True{} : Bool}
-  {L.render.names(nms, pn, hub, packs.perm(ns, ps)) == L.render.names(nms, pn, hub, ps) : String}
+  {L.render.names(nms, cs, pn, hub, packs.perm(ns, ps)) == L.render.names(nms, cs, pn, hub, ps) : String}
 
 # LAW: and a package's block, the text the lock holds for it, does not depend
 # on the order its files were found in. Files are written in path order, so

@@ -410,11 +410,21 @@ def hub.why(named: Bool, +hash: String, +hub: String, +why: String) -> String:
         "If you changed its tag or rev in ez.toml, change it back and `ez add` the new one, which " ++
         "moves the import lines too."
 
+# why the hub gave no answer: for a package asked for by its hash, as above,
+# and for a name, that the name is what it did not resolve
+def miss.hub(hashed: Bool, named: Bool, +asked: String, +hub: String, +why: String) -> String:
+  match hashed:
+    case True{}:
+      hub.why(named, asked, hub, why)
+    case False{}:
+      "ez: the hub at " ++ hub ++ " did not resolve " ++ asked ++ " (" ++ why ++ "). " ++
+        "Check the name and version in ez.toml, or in the import that names it."
+
 # why IO could not answer, said for where the package comes from
 def miss.src(src: L.Src, named: Bool, +hash: String, +hub: String, +why: String) -> String:
   match src:
     case L.Hub{}:
-      hub.why(named, hash, hub, why)
+      miss.hub(L.hash.ok(hash), named, hash, hub, why)
     case L.Git{_url, _rev, _entry, _root, _nar, _tag}:
       why
     case L.Member{_path, _entry}:

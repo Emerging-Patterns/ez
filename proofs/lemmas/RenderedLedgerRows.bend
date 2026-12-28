@@ -594,8 +594,8 @@ law tool_git_row:
   for +nar: String
   for +vend: Bool
   {M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Git{url, rev, tag, root, nar, vend}))))
-    == M.Cli{n, en, b, M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
-      M.flag(Rend.vendor.word(vend)))} : M.Cli}
+    == M.Cli{n, en, b, M.source.named("", M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
+      M.flag(Rend.vendor.word(vend))))} : M.Cli}
 
 def tool_git_row(n, en, b, url, rev, tag, root, nar, vend):
   +rs = tool.rows(en, b, M.Git{url, rev, tag, root, nar, vend})
@@ -603,39 +603,55 @@ def tool_git_row(n, en, b, url, rev, tag, root, nar, vend):
     M.flag(Rend.vendor.word(vend)))
   %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
     value_keep(rs, "entry", {==}))
-    : {M.Cli{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "bin"), M.source_of(rows.kvs(keep(rs)))}
-      == M.Cli{n, en, b, src} : M.Cli}
+    : {M.Cli{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "bin"),
+      M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
+      == M.Cli{n, en, b, M.source.named("", src)} : M.Cli}
   %Equal.sym(String, M.value(rows.kvs(keep(rs)), "bin"), M.value(rows.kvs(rs), "bin"),
     value_keep(rs, "bin", {==}))
-    : {M.Cli{String.drop(n, 0n), en, _, M.source_of(rows.kvs(keep(rs)))} == M.Cli{n, en, b, src} : M.Cli}
+    : {M.Cli{String.drop(n, 0n), en, _,
+      M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
+      == M.Cli{n, en, b, M.source.named("", src)} : M.Cli}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hub"), M.value(rows.kvs(rs), "hub"),
+    value_keep(rs, "hub", {==}))
+    : {M.Cli{String.drop(n, 0n), en, b, M.source.named(_, M.source_of(rows.kvs(keep(rs))))}
+      == M.Cli{n, en, b, M.source.named("", src)} : M.Cli}
   %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), src,
     src_keep(rs, src, {==}, {==}, {==}, {==}, {==}, {==}, {==}))
-    : {M.Cli{String.drop(n, 0n), en, b, _} == M.Cli{n, en, b, src} : M.Cli}
+    : {M.Cli{String.drop(n, 0n), en, b, M.source.named("", _)} == M.Cli{n, en, b, M.source.named("", src)} : M.Cli}
   %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
-    : {M.Cli{_, en, b, src} == M.Cli{n, en, b, src} : M.Cli}
+    : {M.Cli{_, en, b, M.source.named("", src)} == M.Cli{n, en, b, M.source.named("", src)} : M.Cli}
   {==}
 
-# LAW: the table of a tool with no source written reads back as the tool
+# LAW: the table of a tool in no git repo reads back as the tool, by the hub
+# name it was written with
 law tool_hub_row:
   for +n: String
   for +en: String
   for +b: String
-  {M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Hub{""})))) == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+  for +named: String
+  {M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Hub{named})))) == M.Cli{n, en, b, M.Hub{named}} : M.Cli}
 
-def tool_hub_row(n, en, b):
-  +rs = tool.rows(en, b, M.Hub{""})
+def tool_hub_row(n, en, b, named):
+  +rs = tool.rows(en, b, M.Hub{named})
   %Equal.sym(String, M.value(rows.kvs(keep(rs)), "entry"), M.value(rows.kvs(rs), "entry"),
     value_keep(rs, "entry", {==}))
-    : {M.Cli{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "bin"), M.source_of(rows.kvs(keep(rs)))}
-      == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+    : {M.Cli{String.drop(n, 0n), _, M.value(rows.kvs(keep(rs)), "bin"),
+      M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
+      == M.Cli{n, en, b, M.Hub{named}} : M.Cli}
   %Equal.sym(String, M.value(rows.kvs(keep(rs)), "bin"), M.value(rows.kvs(rs), "bin"),
     value_keep(rs, "bin", {==}))
-    : {M.Cli{String.drop(n, 0n), en, _, M.source_of(rows.kvs(keep(rs)))} == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+    : {M.Cli{String.drop(n, 0n), en, _,
+      M.source.named(M.value(rows.kvs(keep(rs)), "hub"), M.source_of(rows.kvs(keep(rs))))}
+      == M.Cli{n, en, b, M.Hub{named}} : M.Cli}
+  %Equal.sym(String, M.value(rows.kvs(keep(rs)), "hub"), M.value(rows.kvs(rs), "hub"),
+    value_keep(rs, "hub", {==}))
+    : {M.Cli{String.drop(n, 0n), en, b, M.source.named(_, M.source_of(rows.kvs(keep(rs))))}
+      == M.Cli{n, en, b, M.Hub{named}} : M.Cli}
   %Equal.sym(M.Source, M.source_of(rows.kvs(keep(rs))), M.Hub{""},
     src_keep(rs, M.Hub{""}, {==}, {==}, {==}, {==}, {==}, {==}, {==}))
-    : {M.Cli{String.drop(n, 0n), en, b, _} == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+    : {M.Cli{String.drop(n, 0n), en, b, M.source.named(named, _)} == M.Cli{n, en, b, M.Hub{named}} : M.Cli}
   %Equal.sym(String, String.drop(n, 0n), n, M1.drop_zero_ledger(n))
-    : {M.Cli{_, en, b, M.Hub{""}} == M.Cli{n, en, b, M.Hub{""}} : M.Cli}
+    : {M.Cli{_, en, b, M.Hub{named}} == M.Cli{n, en, b, M.Hub{named}} : M.Cli}
   {==}
 
 # LAW: a pinned CLI's table, as it reads back, is read as the pin
@@ -650,13 +666,7 @@ law tool_read:
 def tool_read(n, en, b, s, ok):
   match s:
     case M.Hub{+named}:
-      %Equal.sym(String, named, "", empty_is(named,
-        Eq.and.right(Bool.and(Rend.clean(en), Rend.clean(b)), String.is_empty(named),
-          Eq.and.right(Rend.clean(n), Bool.and(Bool.and(Rend.clean(en), Rend.clean(b)),
-            String.is_empty(named)), ok))))
-        : {M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Hub{_}))))
-          == M.Cli{n, en, b, M.Hub{_}} : M.Cli}
-      tool_hub_row(n, en, b)
+      tool_hub_row(n, en, b, named)
     case M.Git{+url, +rev, +tag, +root, +nar, +vend}:
       +es = Eq.and.right(Bool.and(Rend.clean(en), Rend.clean(b)),
         Rend.source.ok(M.Git{url, rev, tag, root, nar, vend}),
@@ -667,11 +677,11 @@ def tool_read(n, en, b, s, ok):
           Bool.and(Rend.clean(tag), Bool.and(Rend.clean(root), Rend.clean(nar)))), es)
       Equal.trans(M.Cli,
         M.tool_of("tools." ++ n, rows.kvs(keep(tool.rows(en, b, M.Git{url, rev, tag, root, nar, vend})))),
-        M.Cli{n, en, b, M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
-          M.flag(Rend.vendor.word(vend)))},
+        M.Cli{n, en, b, M.source.named("", M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar,
+          M.flag(Rend.vendor.word(vend))))},
         M.Cli{n, en, b, M.Git{url, rev, tag, root, nar, vend}},
         tool_git_row(n, en, b, url, rev, tag, root, nar, vend),
-        Equal.cong(M.Source, M.Cli, x => M.Cli{n, en, b, x},
+        Equal.cong(M.Source, M.Cli, x => M.Cli{n, en, b, M.source.named("", x)},
           M.source.go(String.is_empty(url), url, rev, tag, M.root.or(root), nar, M.flag(Rend.vendor.word(vend))),
           M.Git{url, rev, tag, root, nar, vend},
           git_source(url, rev, tag, root, nar, vend,

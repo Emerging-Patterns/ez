@@ -631,6 +631,18 @@ def st.tshort(short, rs, t):
     case False{}:
       st.taim(U.aim(True{}, M.tool.source(t)), rs, t)
 
+law st.theld:
+  for none: Bool
+  for +t: M.Cli
+  st.pin(Up.tool.held(none, t), t)
+
+def st.theld(none, _t):
+  match none:
+    case True{}:
+      Unit{}
+    case False{}:
+      {==}
+
 law st.tgit:
   for g: Bool
   for +rs: List<&2, Up.Reply>
@@ -640,7 +652,7 @@ law st.tgit:
 def st.tgit(g, rs, t):
   match g:
     case False{}:
-      Unit{}
+      st.theld(String.is_empty(M.source.nv(M.tool.source(t))), t)
     case True{}:
       st.tshort(Bool.or(String.is_empty(M.source.rev(M.tool.source(t))),
         String.is_empty(M.source.nar(M.tool.source(t)))), rs, t)

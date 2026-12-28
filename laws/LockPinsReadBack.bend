@@ -30,14 +30,17 @@ law relocked_reads:
   for once: {D1.once(M.parse(text)) == True{} : Bool}
   {Book.read(Book.Book{text, "", D2.pins.back(M.Good{mm})}) == M.Good{mm} : M.Read}
 
-# LAW: the names a lock lists ahead of its pins are read as no dependency
+# LAW: the names and the closures a lock lists ahead of its pins are read as
+# no dependency
 law names_hold_no_dep:
   for ns: List<&2, L.Name>
+  for cs: List<&2, L.Closure>
   for +pn: L.Pins
-  {M.deps(D2.tail(ns, pn)) == M.deps(L.pin.sects(pn)) : List<&2, M.Dep>}
+  {M.deps(D2.tail(ns, cs, pn)) == M.deps(L.pin.sects(pn)) : List<&2, M.Dep>}
 
 # LAW: and as no tool
 law names_hold_no_tool:
   for ns: List<&2, L.Name>
+  for cs: List<&2, L.Closure>
   for +pn: L.Pins
-  {M.tools(D2.tail(ns, pn)) == M.tools(L.pin.sects(pn)) : List<&2, M.Cli>}
+  {M.tools(D2.tail(ns, cs, pn)) == M.tools(L.pin.sects(pn)) : List<&2, M.Cli>}

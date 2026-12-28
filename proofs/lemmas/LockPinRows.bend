@@ -126,6 +126,25 @@ def dep_hub_back(n, h, en, nv):
     : {M.dep_of("deps." ++ n, _) == M.Dep{n, h, en, M.Hub{nv}} : M.Dep}
   M1.dep_hub_row(n, h, en, nv)
 
+# LAW: a source its git keys give is under no hub name
+law bare_source:
+  for bare: Bool
+  for url: String
+  for rev: String
+  for tag: String
+  for root: String
+  for nar: String
+  for vend: Bool
+  {M.source.named("", M.source.go(bare, url, rev, tag, root, nar, vend)) == M.source.go(bare, url, rev, tag, root, nar,
+    vend) : M.Source}
+
+def bare_source(bare, _url, _rev, _tag, _root, _nar, _vend):
+  match bare:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
 # LAW: a git tool's reads back as the tool, with the source its keys give
 law tool_git_back:
   for +n: String
@@ -146,4 +165,7 @@ def tool_git_back(n, en, b, url, rev, tag, root, nar, _vend):
     lock_rows([M1.Q{"git", url}, M1.Q{"rev", rev}, M1.Q{"tag", tag}, M1.Q{"root", root}, M1.Q{"narHash", nar},
       M1.Q{"entry", en}, M1.Q{"bin", b}], {==}))
     : {M.tool_of("tools." ++ n, _) == M.Cli{n, en, b, git.back(url, rev, tag, root, nar)} : M.Cli}
+  %bare_source(String.is_empty(url), url, rev, tag, M.root.or(root), nar, False{})
+    : {M.tool_of("tools." ++ n, M1.rows.kvs(M1.keep(M1.tool.rows(en, b, M.Git{url, rev, tag, root, nar, False{}}))))
+      == M.Cli{n, en, b, _} : M.Cli}
   M1.tool_git_row(n, en, b, url, rev, tag, root, nar, False{})

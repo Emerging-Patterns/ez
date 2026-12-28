@@ -59,37 +59,39 @@ law asks_text:
   for +text: String
   for asks: List<&2, String>
   for +ns: List<&2, L.Name>
+  for +cs: List<&2, L.Closure>
   for +hub: String
   for +ps: List<&2, L.Pack>
   for +pn: L.Pins
-  for +e: {P.Doc{text} == P.doc.asks(asks, ns, hub, ps, pn) : P.Doc}
-  {text == L.render.names(ns, pn, hub, ps) : String}
+  for +e: {P.Doc{text} == P.doc.asks(asks, ns, cs, hub, ps, pn) : P.Doc}
+  {text == L.render.names(ns, cs, pn, hub, ps) : String}
 
 # LAW: and one that can be written is written so
 law lockable_text:
   for +text: String
   for ok: Bool
   for +ns: List<&2, L.Name>
+  for +cs: List<&2, L.Closure>
   for +hub: String
   for +ps: List<&2, L.Pack>
   for +pn: L.Pins
-  for +e: {P.Doc{text} == P.doc.lockable(ok, ns, hub, ps, pn) : P.Doc}
-  {text == L.render.names(ns, pn, hub, ps) : String}
+  for +e: {P.Doc{text} == P.doc.lockable(ok, ns, cs, hub, ps, pn) : P.Doc}
+  {text == L.render.names(ns, cs, pn, hub, ps) : String}
 
-def lockable_text(text, ok, ns, hub, ps, pn, e):
+def lockable_text(text, ok, ns, cs, hub, ps, pn, e):
   match ok:
     case True{}:
-      Equal.cong(P.Doc, String, d => text.of(d), P.Doc{text}, P.Doc{L.render.names(ns, pn, hub, ps)}, e)
+      Equal.cong(P.Doc, String, d => text.of(d), P.Doc{text}, P.Doc{L.render.names(ns, cs, pn, hub, ps)}, e)
     case False{}:
-      stop_unmade(text, P.lockable.why.named(ns, ps), L.render.names(ns, pn, hub, ps), e)
+      stop_unmade(text, P.lockable.why.named(ns, ps), L.render.names(ns, cs, pn, hub, ps), e)
 
-def asks_text(text, asks, ns, hub, ps, pn, e):
+def asks_text(text, asks, ns, cs, hub, ps, pn, e):
   match asks:
     case []:
-      lockable_text(text, P.lockable.named(ns, ps, pn, hub), ns, hub, ps, pn, e)
+      lockable_text(text, P.lockable.named(ns, cs, ps, pn, hub), ns, cs, hub, ps, pn, e)
     case ask <> _tl:
       stop_unmade(text, "ez: " ++ ask ++ " was never read, so there is nothing to lock it from",
-        L.render.names(ns, pn, hub, ps), e)
+        L.render.names(ns, cs, pn, hub, ps), e)
 
 # LAW: a lock whose names are settled is the render of them
 law named_text:
@@ -99,22 +101,23 @@ law named_text:
   for +asks: List<&2, String>
   for +ns: List<&2, L.Name>
   for +need: List<&2, String>
+  for +cs: List<&2, L.Closure>
   for +hub: String
   for +ps: List<&2, L.Pack>
   for +pn: L.Pins
-  for +e: {P.Doc{text} == P.doc.named(clean, why, asks, ns, need, hub, ps, pn) : P.Doc}
-  {text == L.render.names(L.name.pairs(ns, need), pn, hub, ps) : String}
+  for +e: {P.Doc{text} == P.doc.named(clean, why, asks, L.name.pairs(ns, need), cs, hub, ps, pn) : P.Doc}
+  {text == L.render.names(L.name.pairs(ns, need), cs, pn, hub, ps) : String}
 
-def named_text(text, clean, why, asks, ns, need, hub, ps, pn, e):
+def named_text(text, clean, why, asks, ns, need, cs, hub, ps, pn, e):
   match clean:
     case True{}:
-      asks_text(text, asks, L.name.pairs(ns, need), hub, ps, pn, e)
+      asks_text(text, asks, L.name.pairs(ns, need), cs, hub, ps, pn, e)
     case False{}:
-      stop_unmade(text, why, L.render.names(L.name.pairs(ns, need), pn, hub, ps), e)
+      stop_unmade(text, why, L.render.names(L.name.pairs(ns, need), cs, pn, hub, ps), e)
 
 # the render a lock over a walk's packages is. Proof vocabulary.
 def render.of(+led: M.Read, listing: W.Listing, +js: List<&2, W.Judged>, +ps: List<&2, L.Pack>) -> String:
-  L.render.names(Laws.names.of(led, listing, js, ps), L.pins(led), M.hub_of(led), ps)
+  L.render.names(Laws.names.of(led, listing, js, ps), Laws.closures.of(led, js), L.pins(led), M.hub_of(led), ps)
 
 # LAW: a lock of a walk that found nothing wrong is the render of its packages
 law bad_text:
@@ -133,9 +136,12 @@ def bad_text(text, clean, bad, asks, led, listing, js, ps, e):
   match clean:
     case True{}:
       +fs = P.listing.files(listing)
-      +need = List.append(&2, String, P.roots.named(fs), P.packs.named(js, ps))
-      +why = P.names.why(L.ledger.names(led), P.table(led, js), js, P.roots.named(fs), need)
-      named_text(text, String.is_empty(why), why, asks, P.table(led, js), need, M.hub_of(led), ps, L.pins(led), e)
+      +need = List.append(&2, String, P.roots.named(fs), P.named.far(led, js, ps))
+      +rs = P.reaches(P.table(led, js), js, L.ledger.tools(led))
+      +why = P.why.then(P.names.why(L.ledger.names(led), P.table(led, js), js, P.roots.named(fs), need),
+        _u => P.reaches.why(rs))
+      named_text(text, String.is_empty(why), why, asks, P.table(led, js), need, P.closures(rs), M.hub_of(led), ps,
+        L.pins(led), e)
     case False{}:
       stop_unmade(text, bad, render.of(led, listing, js, ps), e)
 

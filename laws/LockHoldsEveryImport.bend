@@ -1,0 +1,50 @@
+# The lock `ez lock` writes holds every package its project needs: each one a
+# committed source imports, by hash or by a name the lock resolves, the
+# package of each hub tool ez.toml pins, and each one a package of the lock
+# imports in its turn. So a build that has the lock's packages and no others
+# finds every import, and `ez fetch` of a lock that was made leaves nothing
+# for bend to look for.
+#
+# What a package imports is read from the texts its answer holds, which are
+# checked against its hash when they are judged (laws/LockedHubTreeRead.bend).
+import Base
+import ../src/ledger/manifest.bend as M
+import ../src/lock/lock.bend as L
+import ../src/lock/world.bend as W
+import ../src/lock/plan.bend as P
+
+# the packages a lock over these sources records. Law vocabulary.
+def held(+led: M.Read, fs: List<&2, W.Source>, +js: List<&2, W.Judged>) -> List<&2, L.Pack>:
+  P.walk.packs(P.walk.of(led, W.Listed{fs}, P.table(led, js), js))
+
+# the packages one package imports, by hash and by the names a table
+# resolves. Law vocabulary.
+def imported(+ns: List<&2, L.Name>, +js: List<&2, W.Judged>, +hash: String) -> List<&2, String>:
+  L.kids.in(ns, P.pack.srcs(P.look(js, hash)))
+
+# LAW: a lock that is made holds every package the project needs itself: the
+# ones its sources import and its hub tools
+law lock_holds_roots:
+  for +text: String
+  for +led: M.Read
+  for +stop: String
+  for +fs: List<&2, W.Source>
+  for +js: List<&2, W.Judged>
+  for made: {P.Doc{text} == P.decide(W.Inputs{led, stop, W.Listed{fs}, js}) : P.Doc}
+  for +hash: String
+  for root: {L.seen.holds(P.queue(led, fs, P.table(led, js)), hash) == True{} : Bool}
+  {L.has(held(led, fs, js), hash) == True{} : Bool}
+
+# LAW: and every package a package it holds imports
+law lock_holds_imports:
+  for +text: String
+  for +led: M.Read
+  for +stop: String
+  for +fs: List<&2, W.Source>
+  for +js: List<&2, W.Judged>
+  for made: {P.Doc{text} == P.decide(W.Inputs{led, stop, W.Listed{fs}, js}) : P.Doc}
+  for +pack: String
+  for in_lock: {L.has(held(led, fs, js), pack) == True{} : Bool}
+  for +hash: String
+  for imports: {L.seen.holds(imported(P.table(led, js), js, pack), hash) == True{} : Bool}
+  {L.has(held(led, fs, js), hash) == True{} : Bool}

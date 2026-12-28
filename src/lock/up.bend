@@ -1083,11 +1083,20 @@ def tool.short(short: Bool, +rs: List<&2, Reply>, +tool: M.Cli) -> Pinned:
     case False{}:
       tool.aim(U.aim(True{}, M.tool.source(tool)), rs, tool)
 
-# a selected tool names a repo, or it cannot be pinned
+# a selected tool in no git repo: one a hub name pins is left where it is, as
+# a hub dependency is, and one with neither cannot be pinned
+def tool.held(none: Bool, +tool: M.Cli) -> Pinned:
+  match none:
+    case False{}:
+      Pinned{tool, False{}, []}
+    case True{}:
+      PinHalt{"ez: tools." ++ M.tool.name(tool) ++ " names no hub and no git"}
+
+# a selected tool names a repo, and is asked whether it moved, or it does not
 def tool.git(git: Bool, +rs: List<&2, Reply>, +tool: M.Cli) -> Pinned:
   match git:
     case False{}:
-      PinHalt{"ez: tools." ++ M.tool.name(tool) ++ " has no git"}
+      tool.held(String.is_empty(M.source.nv(M.tool.source(tool))), tool)
     case True{}:
       +src = M.tool.source(tool)
       tool.short(Bool.or(String.is_empty(M.source.rev(src)),
