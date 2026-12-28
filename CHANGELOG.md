@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.45.0](https://github.com/Emerging-Patterns/ez/compare/v1.44.0...v1.45.0) (2026-12-28)
+
+
+### Features
+
+* ez add --rename NAME replaces NAME whatever its source ([#244](https://github.com/Emerging-Patterns/ez/issues/244)) ([0bd9551](https://github.com/Emerging-Patterns/ez/commit/0bd9551b2e9a00982e8f69315781c111e3ab0dd6))
+
 ## [1.44.0](https://github.com/Emerging-Patterns/ez/compare/v1.43.0...v1.44.0) (2026-12-28)
 
 
