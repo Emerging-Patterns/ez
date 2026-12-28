@@ -628,7 +628,7 @@ def ok_known(ok, only, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots):
     case False{}:
       (Unit{}, Unit{})
     case True{}:
-      ok_pins(Up.deps.walk(rs, only, M.hub.or(hb), ods), Up.tools.walk(rs, only, ots), rs,
+      ok_pins(Up.deps.walk(rs, only, M.hub.or(hb), ods), Up.tools.walk(rs, only, M.hub.or(hb), ots), rs,
         pn, pe, pb, hb, hbpa, hbpv, ods, ots)
 
 # LAW: every decision `ez lock --upgrade` makes writes only `.gitignore`, as

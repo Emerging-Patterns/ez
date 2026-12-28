@@ -833,7 +833,8 @@ def g.known(k, rs, only, name, entry, bin, hub, hubpa, hubpv, ds, ts, se):
           ts})),
           D3.ig.read(rs))) == True{} : Bool}, M2.mv.halt_clash("ez: no dependency or tool named " ++ only, se))
     case True{}:
-      g.pins(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), rs, name, entry, bin, hub, hubpa,
+      g.pins(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, M.hub.or(hub), ts), rs, name, entry,
+        bin, hub, hubpa,
         hubpv,
         ds, ts, M2.dq.all(rs, only, M.hub.or(hub), ds), se)
 

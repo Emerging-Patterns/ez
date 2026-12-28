@@ -280,6 +280,7 @@ import ./laws/UnreadLedgerUsesBendsHub.bend as UnreadLedgerUsesBendsHub
 import ./laws/UnreadRecordReusesNothing.bend as UnreadRecordReusesNothing
 import ./laws/UpdateNagAnchoredAtFront.bend as UpdateNagAnchoredAtFront
 import ./laws/UpgradeMovesHub.bend as UpgradeMovesHub
+import ./laws/UpgradeMovesHubTool.bend as UpgradeMovesHubTool
 import ./laws/UpgradeNamedWithoutLicense.bend as UpgradeNamedWithoutLicense
 import ./laws/UpgradeNamedWithoutReadme.bend as UpgradeNamedWithoutReadme
 import ./laws/UpgradeOnlyNamedPackage.bend as UpgradeOnlyNamedPackage

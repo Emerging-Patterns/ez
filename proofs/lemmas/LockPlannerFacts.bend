@@ -1390,29 +1390,51 @@ def short_name(short, rs, tool):
     case False{}:
       taim_name(U.aim(True{}, M.tool.source(tool)), rs, tool)
 
+# LAW: a tool keeps its name whatever its source comes to
+law as_name:
+  for f: Up.Fate
+  for +tool: M.Cli
+  {pinned.name(Up.tool.as(f, tool), M.tool.name(tool)) == M.tool.name(tool) : String}
+
+def as_name(f, tool):
+  match f:
+    case Up.Became{_d, _o, _n, _p, _m, _s, _t}:
+      match tool:
+        case M.Cli{_name, _entry, _bin, _src}:
+          {==}
+    case Up.Waits{_a}:
+      {==}
+    case Up.Halts{_w}:
+      {==}
+
 # LAW: a tool pinned by a hub name keeps its name
 law held_name:
   for none: Bool
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tool: M.Cli
-  {pinned.name(Up.tool.held(none, tool), M.tool.name(tool)) == M.tool.name(tool) : String}
+  {pinned.name(Up.tool.held(none, rs, only, hub, tool), M.tool.name(tool)) == M.tool.name(tool) : String}
 
-def held_name(none, tool):
+def held_name(none, rs, only, hub, tool):
   match none:
     case True{}:
       {==}
     case False{}:
-      {==}
+      as_name(Up.dep.hold(True{}, rs, only, hub, M.Dep{M.tool.name(tool), "", "", M.tool.source(tool)}), tool)
 
 law git_name:
   for git: Bool
   for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tool: M.Cli
-  {pinned.name(Up.tool.git(git, rs, tool), M.tool.name(tool)) == M.tool.name(tool) : String}
+  {pinned.name(Up.tool.git(git, rs, only, hub, tool), M.tool.name(tool)) == M.tool.name(tool) : String}
 
-def git_name(git, rs, tool):
+def git_name(git, rs, only, hub, tool):
   match git:
     case False{}:
-      held_name(String.is_empty(M.source.nv(M.tool.source(tool))), tool)
+      held_name(String.is_empty(M.source.nv(M.tool.source(tool))), rs, only, hub, tool)
     case True{}:
       short_name(Bool.or(String.is_empty(M.source.rev(M.tool.source(tool))),
         String.is_empty(M.source.nar(M.tool.source(tool)))), rs, tool)
@@ -1422,15 +1444,17 @@ def git_name(git, rs, tool):
 law sel_name:
   for sel: Bool
   for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tool: M.Cli
-  {pinned.name(Up.tool.sel(sel, rs, tool), M.tool.name(tool)) == M.tool.name(tool) : String}
+  {pinned.name(Up.tool.sel(sel, rs, only, hub, tool), M.tool.name(tool)) == M.tool.name(tool) : String}
 
-def sel_name(sel, rs, tool):
+def sel_name(sel, rs, only, hub, tool):
   match sel:
     case False{}:
       {==}
     case True{}:
-      git_name(M.source.is_git(M.tool.source(tool)), rs, tool)
+      git_name(M.source.is_git(M.tool.source(tool)), rs, only, hub, tool)
 
 # what every fate keeps: the name of the dependency it leaves, and at least
 # one question when it waits
@@ -3689,29 +3713,62 @@ def short_tback(short, rs, tool):
     case False{}:
       taim_tback(U.aim(True{}, M.tool.source(tool)), rs, tool)
 
+# LAW: a tool whose source did not move is the one it was
+law as_tback:
+  for f: Up.Fate
+  for tool: M.Cli
+  for +d: M.Dep
+  for ed: {M.source.dep(d) == M.tool.source(tool) : M.Source}
+  for eb: {M1.back(f, d) == d : M.Dep}
+  {tback(Up.tool.as(f, tool), tool) == tool : M.Cli}
+
+def as_tback(f, tool, d, ed, eb):
+  match f:
+    case Up.Became{d2, _o, _n, _p, True{}, _s, _t}:
+      match tool:
+        case M.Cli{_name, _entry, _bin, _src}:
+          {==}
+    case Up.Became{d2, _o, _n, _p, False{}, _s, _t}:
+      match tool:
+        case M.Cli{+name, +entry, +bin, +src}:
+          Equal.cong(M.Source, M.Cli, x => M.Cli{name, entry, bin, x}, M.source.dep(d2), src,
+            Equal.trans(M.Source, M.source.dep(d2), M.source.dep(d), src,
+              Equal.cong(M.Dep, M.Source, x => M.source.dep(x), d2, d, eb), ed))
+    case Up.Waits{_a}:
+      {==}
+    case Up.Halts{_w}:
+      {==}
+
 # LAW: a tool pinned by a hub name is left as it is
 law held_tback:
   for none: Bool
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tool: M.Cli
-  {tback(Up.tool.held(none, tool), tool) == tool : M.Cli}
+  {tback(Up.tool.held(none, rs, only, hub, tool), tool) == tool : M.Cli}
 
-def held_tback(none, tool):
+def held_tback(none, rs, only, hub, tool):
   match none:
     case True{}:
       {==}
     case False{}:
-      {==}
+      as_tback(Up.dep.hold(True{}, rs, only, hub, M.Dep{M.tool.name(tool), "", "", M.tool.source(tool)}), tool,
+        M.Dep{M.tool.name(tool), "", "", M.tool.source(tool)}, {==},
+        hold_back(True{}, rs, only, hub, M.Dep{M.tool.name(tool), "", "", M.tool.source(tool)}))
 
 law git_tback:
   for git: Bool
   for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tool: M.Cli
-  {tback(Up.tool.git(git, rs, tool), tool) == tool : M.Cli}
+  {tback(Up.tool.git(git, rs, only, hub, tool), tool) == tool : M.Cli}
 
-def git_tback(git, rs, tool):
+def git_tback(git, rs, only, hub, tool):
   match git:
     case False{}:
-      held_tback(String.is_empty(M.source.nv(M.tool.source(tool))), tool)
+      held_tback(String.is_empty(M.source.nv(M.tool.source(tool))), rs, only, hub, tool)
     case True{}:
       short_tback(Bool.or(String.is_empty(M.source.rev(M.tool.source(tool))),
         String.is_empty(M.source.nar(M.tool.source(tool)))), rs, tool)
@@ -3721,15 +3778,17 @@ def git_tback(git, rs, tool):
 law sel_tback:
   for sel: Bool
   for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tool: M.Cli
-  {tback(Up.tool.sel(sel, rs, tool), tool) == tool : M.Cli}
+  {tback(Up.tool.sel(sel, rs, only, hub, tool), tool) == tool : M.Cli}
 
-def sel_tback(sel, rs, tool):
+def sel_tback(sel, rs, only, hub, tool):
   match sel:
     case False{}:
       {==}
     case True{}:
-      git_tback(M.source.is_git(M.tool.source(tool)), rs, tool)
+      git_tback(M.source.is_git(M.tool.source(tool)), rs, only, hub, tool)
 
 # ---------------------------------------------------------------------------
 # one tool, upgraded again
@@ -3749,13 +3808,13 @@ def psays(p: Up.Pinned) -> List<&2, String>:
       []
 
 # what the next upgrade makes of a tool pin this one left
-def again_t.t(+t: M.Cli, +g: String, +rs: List<&2, Up.Reply>, +only: String) -> Up.Pinned:
-  Up.tool.sel(U.chosen(only, M.tool.name(t)), re(g, rs), t)
+def again_t.t(+t: M.Cli, +g: String, +rs: List<&2, Up.Reply>, +only: String, +hub: String) -> Up.Pinned:
+  Up.tool.sel(U.chosen(only, M.tool.name(t)), re(g, rs), only, hub, t)
 
-def again_t(p: Up.Pinned, +g: String, +rs: List<&2, Up.Reply>, +only: String) -> Up.Pinned:
+def again_t(p: Up.Pinned, +g: String, +rs: List<&2, Up.Reply>, +only: String, +hub: String) -> Up.Pinned:
   match p:
     case Up.Pinned{+t, _m, _s}:
-      again_t.t(t, g, rs, only)
+      again_t.t(t, g, rs, only, hub)
     case Up.PinWait{a}:
       Up.PinWait{a}
     case Up.PinHalt{w}:
@@ -3938,6 +3997,7 @@ law tk.again:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -3959,15 +4019,15 @@ law tk.again:
   for es: {String.eq(r, tip) == True{} : Bool}
   for ewd: {Up.weighed(rs, Up.Weigh{url, r}) == Up.Wd{nw} : Up.Wd}
   for eqn: {String.eq(nr, nw) == True{} : Bool}
-  {again_t.t(M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}}, g, rs, only)
+  {again_t.t(M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}}, g, rs, only, hub)
     == pkept(M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}},
-      psays(again_t.t(M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}}, g, rs, only))) : Up.Pinned}
+      psays(again_t.t(M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}}, g, rs, only, hub))) : Up.Pinned}
 
-def tk.again(am, g, rs, only, n, e, b, url, r, tg, rt, nr, vd, tip, tag, br, nw, ec, hr, hn, ea, et, es, ewd, eqn):
+def tk.again(am, g, rs, only, hub, n, e, b, url, r, tg, rt, nr, vd, tip, tag, br, nw, ec, hr, hn, ea, et, es, ewd, eqn):
   nec = Equal.sym(Bool, U.chosen(only, n), True{}, ec)
-  %nec : {Up.tool.sel(_, re(g, rs), M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}})
+  %nec : {Up.tool.sel(_, re(g, rs), only, hub, M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}})
     == pkept(M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}},
-      psays(Up.tool.sel(_, re(g, rs), M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}}))) : Up.Pinned}
+      psays(Up.tool.sel(_, re(g, rs), only, hub, M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}}))) : Up.Pinned}
   sa = Equal.sym(Up.Pinned,
     Up.tool.short(Bool.or(String.is_empty(r), String.is_empty(nr)), re(g, rs),
       M.Cli{n, e, b, M.Git{url, r, tg, rt, nr, vd}}),
@@ -3988,6 +4048,7 @@ law t.pin:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4010,16 +4071,17 @@ law t.pin:
   for et: {up.tip(am, rs, url) == Up.At{tip, tag, br} : Up.Tip}
   for ewd: {Up.weighed(rs, Up.Weigh{url, tip}) == Up.Wd{nw} : Up.Wd}
   for +egd: {Bool.or(String.is_empty(tip), String.is_empty(nw)) == gd : Bool}
-  {again_t(Up.tool.pin(gd, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tagarg, nw, says), g, rs, only)
+  {again_t(Up.tool.pin(gd, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tagarg, nw, says), g, rs, only, hub)
     == still_t(Up.tool.pin(gd, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tagarg, nw, says),
       psays(again_t(Up.tool.pin(gd, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tagarg, nw, says), g, rs,
-        only))) : Up.Pinned}
+        only, hub))) : Up.Pinned}
 
 def t.pin(
   gd,
   g,
   rs,
   only,
+  hub,
   n,
   e,
   b,
@@ -4046,7 +4108,7 @@ def t.pin(
     case True{}:
       {==}
     case False{}:
-      tk.again(am, g, rs, only, n, e, b, url, tip, Bool.pick(String, String.is_empty(tagarg), tg, tagarg),
+      tk.again(am, g, rs, only, hub, n, e, b, url, tip, Bool.pick(String, String.is_empty(tagarg), tg, tagarg),
         M.root.or(rt0), nw, False{}, tip, tag, br, nw, ec,
         or_false_l(String.is_empty(tip), String.is_empty(nw), egd),
         or_false_r(String.is_empty(tip), String.is_empty(nw), egd),
@@ -4058,6 +4120,7 @@ law t.weighed:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4078,15 +4141,40 @@ law t.weighed:
       vd}) == am : U.Aim}
   for et: {up.tip(am, rs, url) == Up.At{tip, tag, br} : Up.Tip}
   for ewd: {Up.weighed(rs, Up.Weigh{url, tip}) == wd : Up.Wd}
-  {again_t(Up.tool.weighed(wd, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tagarg, says), g, rs, only)
+  {again_t(Up.tool.weighed(wd, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tagarg, says), g, rs, only, hub)
     == still_t(Up.tool.weighed(wd, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tagarg, says),
       psays(again_t(Up.tool.weighed(wd, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tagarg, says), g, rs,
-        only))) : Up.Pinned}
+        only, hub))) : Up.Pinned}
 
-def t.weighed(wd, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, tagarg, says, am, tip, tag, br, ec, ea, et, ewd):
+def t.weighed(
+  wd,
+  g,
+  rs,
+  only,
+  hub,
+  n,
+  e,
+  b,
+  url,
+  r0,
+  tg,
+  rt0,
+  nr0,
+  vd,
+  tagarg,
+  says,
+  am,
+  tip,
+  tag,
+  br,
+  ec,
+  ea,
+  et,
+  ewd
+):
   match wd:
     case Up.Wd{+nw}:
-      t.pin(Bool.or(String.is_empty(tip), String.is_empty(nw)), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd,
+      t.pin(Bool.or(String.is_empty(tip), String.is_empty(nw)), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd,
         tagarg, says, am, tip, tag, br, nw,
         ec, ea, et, ewd, {==})
     case Up.WdWait{_ask}:
@@ -4100,6 +4188,7 @@ law t.tagree:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4123,17 +4212,18 @@ law t.tagree:
   for ewd: {Up.weighed(rs, Up.Weigh{url, r0}) == Up.Wd{nw} : Up.Wd}
   for eag: {String.eq(nr0, nw) == ag : Bool}
   {again_t(Up.tool.verdict(U.judge(True{}, True{}, ag, tip, tag), rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0,
-    vd}}, tip, ""), g, rs, only)
+    vd}}, tip, ""), g, rs, only, hub)
     == still_t(Up.tool.verdict(U.judge(True{}, True{}, ag, tip, tag), rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0,
       vd}}, tip, ""),
       psays(again_t(Up.tool.verdict(U.judge(True{}, True{}, ag, tip, tag), rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0,
-        nr0, vd}}, tip, ""), g, rs, only))) : Up.Pinned}
+        nr0, vd}}, tip, ""), g, rs, only, hub))) : Up.Pinned}
 
 def t.tagree(
   ag,
   g,
   rs,
   only,
+  hub,
   n,
   e,
   b,
@@ -4159,7 +4249,7 @@ def t.tagree(
 ):
   match ag:
     case True{}:
-      tk.again(am, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, tip, tag, br, nw, ec, hr0, hn0, ea,
+      tk.again(am, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, tip, tag, br, nw, ec, hr0, hn0, ea,
         et, es, ewd, eag)
     case False{}:
       {==}
@@ -4171,6 +4261,7 @@ law t.knar:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4192,12 +4283,12 @@ law t.knar:
   for +es: {String.eq(r0, tip) == True{} : Bool}
   for ewd: {Up.weighed(rs, Up.Weigh{url, r0}) == Up.Wd{nw} : Up.Wd}
   for ef: {String.is_empty(nr0) == f : Bool}
-  {again_t(Up.tool.kept.nar(f, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, nw), g, rs, only)
+  {again_t(Up.tool.kept.nar(f, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, nw), g, rs, only, hub)
     == still_t(Up.tool.kept.nar(f, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, nw),
       psays(again_t(Up.tool.kept.nar(f, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, nw), g, rs,
-        only))) : Up.Pinned}
+        only, hub))) : Up.Pinned}
 
-def t.knar(f, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, nw, am, tip, tag, br, ec, hr0, ea, et, es, ewd, ef):
+def t.knar(f, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, nw, am, tip, tag, br, ec, hr0, ea, et, es, ewd, ef):
   match f:
     case True{}:
       rt = Str.string_eq_true(r0, tip, es)
@@ -4206,11 +4297,13 @@ def t.knar(f, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, nw, am, tip, tag,
         Equal.cong(String, Up.Wd, x => Up.weighed(rs, Up.Weigh{url, x}), tip, r0,
           Equal.sym(String, r0, tip, rt)),
         ewd)
-      t.pin(Bool.or(String.is_empty(tip), String.is_empty(nw)), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, "",
+      t.pin(Bool.or(String.is_empty(tip), String.is_empty(nw)), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd,
+        "",
         [], am, tip, tag, br, nw, ec,
         ea, et, ewd2, {==})
     case False{}:
-      t.tagree(String.eq(nr0, nw), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, nw, ec, hr0, ef,
+      t.tagree(String.eq(nr0, nw), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, nw, ec, hr0,
+        ef,
         ea, et, es, ewd, {==})
 
 # LAW: the pin's own commit, once it is weighed
@@ -4219,6 +4312,7 @@ law t.kept:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4238,15 +4332,16 @@ law t.kept:
   for et: {up.tip(am, rs, url) == Up.At{tip, tag, br} : Up.Tip}
   for +es: {String.eq(r0, tip) == True{} : Bool}
   for ewd: {Up.weighed(rs, Up.Weigh{url, r0}) == wd : Up.Wd}
-  {again_t(Up.tool.kept(wd, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag), g, rs, only)
+  {again_t(Up.tool.kept(wd, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag), g, rs, only, hub)
     == still_t(Up.tool.kept(wd, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag),
       psays(again_t(Up.tool.kept(wd, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag), g, rs,
-        only))) : Up.Pinned}
+        only, hub))) : Up.Pinned}
 
-def t.kept(wd, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, ec, hr0, ea, et, es, ewd):
+def t.kept(wd, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, ec, hr0, ea, et, es, ewd):
   match wd:
     case Up.Wd{+nw}:
-      t.knar(String.is_empty(nr0), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, nw, am, tip, tag, br, ec, hr0, ea,
+      t.knar(String.is_empty(nr0), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, nw, am, tip, tag, br, ec, hr0,
+        ea,
         et, es, ewd, {==})
     case Up.WdWait{_ask}:
       {==}
@@ -4259,6 +4354,7 @@ law t.onward:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4275,17 +4371,17 @@ law t.onward:
   for ec: {U.chosen(only, n) == True{} : Bool}
   for ea: {U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}) == am : U.Aim}
   for et: {up.tip(am, rs, url) == Up.At{tip, tag, br} : Up.Tip}
-  {again_t(Up.tool.onward(asc, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, br), g, rs, only)
+  {again_t(Up.tool.onward(asc, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, br), g, rs, only, hub)
     == still_t(Up.tool.onward(asc, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, br),
       psays(again_t(Up.tool.onward(asc, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, br), g, rs,
-        only))) : Up.Pinned}
+        only, hub))) : Up.Pinned}
 
-def t.onward(asc, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, ec, ea, et):
+def t.onward(asc, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, ec, ea, et):
   match asc:
     case Up.Asc{yes}:
       match yes:
         case True{}:
-          t.weighed(Up.weighed(rs, Up.Weigh{url, tip}), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, "",
+          t.weighed(Up.weighed(rs, Up.Weigh{url, tip}), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, "",
             [Up.say.move(n, r0, tip, br)], am, tip,
             tag, br, ec, ea, et, {==})
         case False{}:
@@ -4301,6 +4397,7 @@ law t.same:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4319,18 +4416,20 @@ law t.same:
   for ea: {U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}) == am : U.Aim}
   for et: {up.tip(am, rs, url) == Up.At{tip, tag, br} : Up.Tip}
   for es: {String.eq(r0, tip) == s : Bool}
-  {again_t(Up.tool.same(s, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, br), g, rs, only)
+  {again_t(Up.tool.same(s, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, br), g, rs, only, hub)
     == still_t(Up.tool.same(s, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, br),
       psays(again_t(Up.tool.same(s, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, tip, tag, br), g, rs,
-        only))) : Up.Pinned}
+        only, hub))) : Up.Pinned}
 
-def t.same(s, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, ec, hr0, ea, et, es):
+def t.same(s, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, ec, hr0, ea, et, es):
   match s:
     case True{}:
-      t.kept(Up.weighed(rs, Up.Weigh{url, r0}), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, ec,
+      t.kept(Up.weighed(rs, Up.Weigh{url, r0}), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br,
+        ec,
         hr0, ea, et, es, {==})
     case False{}:
-      t.onward(Up.onward(rs, Up.Above{url, r0, tip}), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag,
+      t.onward(Up.onward(rs, Up.Above{url, r0, tip}), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip,
+        tag,
         br, ec, ea, et)
 
 # LAW: whatever tip the remote named
@@ -4339,6 +4438,7 @@ law t.tip:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4353,14 +4453,16 @@ law t.tip:
   for hr0: {String.is_empty(r0) == False{} : Bool}
   for ea: {U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}) == am : U.Aim}
   for et: {up.tip(am, rs, url) == t : Up.Tip}
-  {again_t(Up.tool.tip(t, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only)
+  {again_t(Up.tool.tip(t, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only, hub)
     == still_t(Up.tool.tip(t, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}),
-      psays(again_t(Up.tool.tip(t, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only))) : Up.Pinned}
+      psays(again_t(Up.tool.tip(t, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only,
+        hub))) : Up.Pinned}
 
-def t.tip(t, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, am, ec, hr0, ea, et):
+def t.tip(t, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, am, ec, hr0, ea, et):
   match t:
     case Up.At{+tip, +tag, +br}:
-      t.same(String.eq(r0, tip), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, ec, hr0, ea, et,
+      t.same(String.eq(r0, tip), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, am, tip, tag, br, ec, hr0, ea,
+        et,
         {==})
     case Up.TipWait{_ask}:
       {==}
@@ -4373,6 +4475,7 @@ law t.aim:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4385,16 +4488,18 @@ law t.aim:
   for ec: {U.chosen(only, n) == True{} : Bool}
   for hr0: {String.is_empty(r0) == False{} : Bool}
   for ea: {U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}) == am : U.Aim}
-  {again_t(Up.tool.aim(am, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only)
+  {again_t(Up.tool.aim(am, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only, hub)
     == still_t(Up.tool.aim(am, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}),
-      psays(again_t(Up.tool.aim(am, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only))) : Up.Pinned}
+      psays(again_t(Up.tool.aim(am, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only,
+        hub))) : Up.Pinned}
 
-def t.aim(am, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec, hr0, ea):
+def t.aim(am, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ec, hr0, ea):
   match am:
     case U.Hold{}:
       nec = Equal.sym(Bool, U.chosen(only, n), True{}, ec)
-      %nec : {Up.tool.sel(_, re(g, rs), M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}})
-        == pkept(M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, psays(Up.tool.sel(_, re(g, rs), M.Cli{n, e, b,
+      %nec : {Up.tool.sel(_, re(g, rs), only, hub, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}})
+        == pkept(M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, psays(Up.tool.sel(_, re(g, rs), only, hub,
+          M.Cli{n, e, b,
           M.Git{url, r0, tg, rt0, nr0, vd}}))) : Up.Pinned}
       sa = Equal.sym(Up.Pinned,
         Up.tool.short(Bool.or(String.is_empty(r0), String.is_empty(nr0)), re(g, rs), M.Cli{n, e, b, M.Git{url, r0,
@@ -4410,9 +4515,10 @@ def t.aim(am, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec, hr0, ea):
           M.Git{url, r0, tg, rt0, nr0, vd}}))) : Up.Pinned}
       {==}
     case U.Follow{+ref}:
-      t.tip(Up.follow(rs, url, ref), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, U.Follow{ref}, ec, hr0, ea, {==})
+      t.tip(Up.follow(rs, url, ref), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, U.Follow{ref}, ec, hr0, ea,
+        {==})
     case U.Forward{}:
-      t.tip(Up.forward(rs, url), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, U.Forward{}, ec, hr0, ea, {==})
+      t.tip(Up.forward(rs, url), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, U.Forward{}, ec, hr0, ea, {==})
 
 # whether the ref a pin is pinned from names something
 def named.ok(nm: Up.Named) -> Bool:
@@ -4522,6 +4628,7 @@ law t.resolved:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4535,15 +4642,15 @@ law t.resolved:
   for ec: {U.chosen(only, n) == True{} : Bool}
   for +ne: {String.is_empty(ref) == False{} : Bool}
   for et: {Up.follow(rs, url, ref) == tp : Up.Tip}
-  {again_t(Up.tool.resolved(tp, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, ref), g, rs, only)
+  {again_t(Up.tool.resolved(tp, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, ref), g, rs, only, hub)
     == still_t(Up.tool.resolved(tp, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, ref),
       psays(again_t(Up.tool.resolved(tp, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, ref), g, rs,
-        only))) : Up.Pinned}
+        only, hub))) : Up.Pinned}
 
-def t.resolved(tp, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ref, ec, ne, et):
+def t.resolved(tp, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ref, ec, ne, et):
   match tp:
     case Up.At{+tip, +tag, +br}:
-      t.weighed(Up.weighed(rs, Up.Weigh{url, tip}), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ref, [],
+      t.weighed(Up.weighed(rs, Up.Weigh{url, tip}), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ref, [],
         U.Follow{ref}, tip, tag, br, ec,
         ea_ref(url, r0, tg, rt0, nr0, vd, ref, ne), et, {==})
     case Up.TipWait{_ask}:
@@ -4557,6 +4664,7 @@ law t.named:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4568,15 +4676,15 @@ law t.named:
   for +vd: Bool
   for ec: {U.chosen(only, n) == True{} : Bool}
   for eok: {named.ok(nm) == True{} : Bool}
-  {again_t(Up.tool.named(nm, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, url), g, rs, only)
+  {again_t(Up.tool.named(nm, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, url), g, rs, only, hub)
     == still_t(Up.tool.named(nm, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, url),
       psays(again_t(Up.tool.named(nm, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}, url), g, rs,
-        only))) : Up.Pinned}
+        only, hub))) : Up.Pinned}
 
-def t.named(nm, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec, eok):
+def t.named(nm, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ec, eok):
   match nm:
     case Up.Named{+ref}:
-      t.resolved(Up.follow(rs, url, ref), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ref, ec,
+      t.resolved(Up.follow(rs, url, ref), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ref, ec,
         Eq.not.true(String.is_empty(ref), eok), {==})
     case Up.NamedWait{_ask}:
       {==}
@@ -4589,6 +4697,7 @@ law t.fill:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4600,17 +4709,19 @@ law t.fill:
   for +vd: Bool
   for ec: {U.chosen(only, n) == True{} : Bool}
   for enf: {String.is_empty(r0) == nf : Bool}
-  {again_t(Up.tool.fill(nf, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only)
+  {again_t(Up.tool.fill(nf, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only, hub)
     == still_t(Up.tool.fill(nf, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}),
-      psays(again_t(Up.tool.fill(nf, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only))) : Up.Pinned}
+      psays(again_t(Up.tool.fill(nf, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only,
+        hub))) : Up.Pinned}
 
-def t.fill(nf, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec, enf):
+def t.fill(nf, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ec, enf):
   match nf:
     case True{}:
-      t.named(Up.tool.ref(String.is_empty(tg), rs, url, tg), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec,
+      t.named(Up.tool.ref(String.is_empty(tg), rs, url, tg), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ec,
         ref_ok(tg, rs, url))
     case False{}:
-      t.aim(U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec, enf,
+      t.aim(U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ec,
+        enf,
         {==})
 
 # LAW: a selected pin from a repository, short or full
@@ -4619,6 +4730,7 @@ law t.short:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4630,18 +4742,168 @@ law t.short:
   for +vd: Bool
   for ec: {U.chosen(only, n) == True{} : Bool}
   for esh: {Bool.or(String.is_empty(r0), String.is_empty(nr0)) == sh : Bool}
-  {again_t(Up.tool.short(sh, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only)
+  {again_t(Up.tool.short(sh, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs, only, hub)
     == still_t(Up.tool.short(sh, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}),
       psays(again_t(Up.tool.short(sh, rs, M.Cli{n, e, b, M.Git{url, r0, tg, rt0, nr0, vd}}), g, rs,
-        only))) : Up.Pinned}
+        only, hub))) : Up.Pinned}
 
-def t.short(sh, g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec, esh):
+def t.short(sh, g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ec, esh):
   match sh:
     case True{}:
-      t.fill(String.is_empty(r0), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec, {==})
+      t.fill(String.is_empty(r0), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ec, {==})
     case False{}:
-      t.aim(U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}), g, rs, only, n, e, b, url, r0, tg, rt0, nr0, vd, ec,
+      t.aim(U.aim(True{}, M.Git{url, r0, tg, rt0, nr0, vd}), g, rs, only, hub, n, e, b, url, r0, tg, rt0, nr0, vd, ec,
         or_false_l(String.is_empty(r0), String.is_empty(nr0), esh), {==})
+
+# LAW: a pin that is kept says what its fate says
+law pk.kept:
+  for +x: Up.Pinned
+  for +t: M.Cli
+  for +says: List<&2, String>
+  for e: {x == pkept(t, says) : Up.Pinned}
+  {x == pkept(t, psays(x)) : Up.Pinned}
+
+def pk.kept(x, t, says, e):
+  %Equal.sym(Up.Pinned, x, pkept(t, says), e) : {_ == pkept(t, psays(_)) : Up.Pinned}
+  {==}
+
+# LAW: an upgrade makes of a hub tool what it makes of a dependency on the same
+# package
+law t.as:
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +n: String
+  for +e: String
+  for +b: String
+  for +nv: String
+  for +ec: {U.chosen(only, n) == True{} : Bool}
+  for ne: {String.is_empty(nv) == False{} : Bool}
+  {Up.tool.sel(U.chosen(only, n), rs, only, hub, M.Cli{n, e, b, M.Hub{nv}})
+    == Up.tool.as(Up.dep.one(U.aim(U.chosen(only, n), M.Hub{nv}), rs, only, hub, M.Dep{n, "", "", M.Hub{nv}}),
+      M.Cli{n, e, b, M.Hub{nv}}) : Up.Pinned}
+
+def t.as(rs, only, hub, n, e, b, nv, ec, ne):
+  +c : M.Cli = M.Cli{n, e, b, M.Hub{nv}}
+  +d : M.Dep = M.Dep{n, "", "", M.Hub{nv}}
+  %Equal.sym(Bool, U.chosen(only, n), True{}, ec)
+    : {Up.tool.sel(_, rs, only, hub, c)
+      == Up.tool.as(Up.dep.one(U.aim(_, M.Hub{nv}), rs, only, hub, d), c) : Up.Pinned}
+  %Equal.sym(Bool, U.chosen(only, n), True{}, ec)
+    : {Up.tool.sel(True{}, rs, only, hub, c)
+      == Up.tool.as(Up.dep.hold(_, rs, only, hub, d), c) : Up.Pinned}
+  %Equal.sym(Bool, String.is_empty(nv), False{}, ne)
+    : {Up.tool.held(_, rs, only, hub, c)
+      == Up.tool.as(Up.dep.hold(True{}, rs, only, hub, d), c) : Up.Pinned}
+  {==}
+
+# LAW: so it keeps the tool where it keeps the dependency
+law t.stays:
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +n: String
+  for +e: String
+  for +b: String
+  for +nv: String
+  for +says: List<&2, String>
+  for +ec: {U.chosen(only, n) == True{} : Bool}
+  for ne: {String.is_empty(nv) == False{} : Bool}
+  for ed: {again.d(M.Dep{n, "", "", M.Hub{nv}}, g, rs, only, hub) == M1.kept(M.Dep{n, "", "", M.Hub{nv}}, says)
+    : Up.Fate}
+  {again_t.t(M.Cli{n, e, b, M.Hub{nv}}, g, rs, only, hub)
+    == pkept(M.Cli{n, e, b, M.Hub{nv}}, psays(again_t.t(M.Cli{n, e, b, M.Hub{nv}}, g, rs, only, hub))) : Up.Pinned}
+
+def t.stays(g, rs, only, hub, n, e, b, nv, says, ec, ne, ed):
+  pk.kept(again_t.t(M.Cli{n, e, b, M.Hub{nv}}, g, rs, only, hub), M.Cli{n, e, b, M.Hub{nv}}, says,
+    Equal.trans(Up.Pinned, again_t.t(M.Cli{n, e, b, M.Hub{nv}}, g, rs, only, hub),
+      Up.tool.as(again.d(M.Dep{n, "", "", M.Hub{nv}}, g, rs, only, hub), M.Cli{n, e, b, M.Hub{nv}}), pkept(M.Cli{n, e,
+        b, M.Hub{nv}}, says),
+      t.as(re(g, rs), only, hub, n, e, b, nv, ec, ne),
+      Equal.cong(Up.Fate, Up.Pinned, x => Up.tool.as(x, M.Cli{n, e, b, M.Hub{nv}}),
+        again.d(M.Dep{n, "", "", M.Hub{nv}}, g, rs, only, hub),
+        M1.kept(M.Dep{n, "", "", M.Hub{nv}}, says), ed)))
+
+# LAW: a hub tool that is followed is at the newest version for the next
+# upgrade, there already or moved to it, or stops as it did
+law t.newer:
+  for got: Up.Newer
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +n: String
+  for +e: String
+  for +b: String
+  for +hv: String
+  for +ec: {U.chosen(only, n) == True{} : Bool}
+  for fo: {Bool.or(Bool.not(String.is_empty(only)), String.eq(n, Named.hub.part(hv))) == True{} : Bool}
+  for ne: {String.is_empty(hv) == False{} : Bool}
+  for nx: nw.next(got, g, rs, hub, hv)
+  {again_t(Up.tool.as(Up.dep.newer(got, M.Dep{n, "", "", M.Hub{hv}}, hv), M.Cli{n, e, b, M.Hub{hv}}), g, rs, only, hub)
+    == still_t(Up.tool.as(Up.dep.newer(got, M.Dep{n, "", "", M.Hub{hv}}, hv), M.Cli{n, e, b, M.Hub{hv}}),
+      psays(again_t(Up.tool.as(Up.dep.newer(got, M.Dep{n, "", "", M.Hub{hv}}, hv), M.Cli{n, e, b, M.Hub{hv}}), g, rs,
+        only, hub))) : Up.Pinned}
+
+def t.newer(got, g, rs, only, hub, n, e, b, hv, ec, fo, ne, nx):
+  match got:
+    case Up.Newest{}:
+      +en : {String.is_empty(hv) == False{} : Bool} = ne
+      t.stays(g, rs, only, hub, n, e, b, hv, [n ++ ": unchanged " ++ hv], ec, en,
+        a.newest(g, rs, only, hub, n, "", "", hv, ec, fo, en, nx))
+    case Up.Newer{+nv, _hash, _entry}:
+      (ep, rest) = nx
+      (+full, newest) = rest
+      t.stays(g, rs, only, hub, n, e, b, nv, [n ++ ": unchanged " ++ nv], ec, full,
+        a.newest(g, rs, only, hub, n, "", "", nv, ec,
+          Equal.trans(Bool, Bool.or(Bool.not(String.is_empty(only)), String.eq(n, Named.hub.part(nv))),
+            Bool.or(Bool.not(String.is_empty(only)), String.eq(n, Named.hub.part(hv))), True{},
+            Equal.cong(String, Bool, x => Bool.or(Bool.not(String.is_empty(only)), String.eq(n, x)),
+              Named.hub.part(nv), Named.hub.part(hv), ep), fo), full, newest))
+    case Up.NewAsk{_ask}:
+      {==}
+    case Up.NewNo{_why}:
+      {==}
+
+# LAW: one that is asked about, followed or kept under a name of its own
+law t.follows:
+  for f: Bool
+  for +g: String
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
+  for +n: String
+  for +e: String
+  for +b: String
+  for +hv: String
+  for +ec: {U.chosen(only, n) == True{} : Bool}
+  for +fo: {Bool.or(Bool.not(String.is_empty(only)), String.eq(n, Named.hub.part(hv))) == f : Bool}
+  for +ne: {String.is_empty(hv) == False{} : Bool}
+  {again_t(Up.tool.as(Up.dep.asked(String.is_empty(Bool.pick(String, f, hv, "")), Bool.pick(String, f, hv, ""), rs,
+    hub, M.Dep{n, "", "", M.Hub{hv}}), M.Cli{n, e, b, M.Hub{hv}}), g, rs, only, hub)
+    == still_t(Up.tool.as(Up.dep.asked(String.is_empty(Bool.pick(String, f, hv, "")), Bool.pick(String, f, hv, ""), rs,
+      hub, M.Dep{n, "", "", M.Hub{hv}}), M.Cli{n, e, b, M.Hub{hv}}),
+      psays(again_t(Up.tool.as(Up.dep.asked(String.is_empty(Bool.pick(String, f, hv, "")),
+        Bool.pick(String, f, hv, ""), rs, hub, M.Dep{n, "", "",
+        M.Hub{hv}}), M.Cli{n, e, b, M.Hub{hv}}), g, rs, only, hub))) : Up.Pinned}
+
+def t.follows(f, g, rs, only, hub, n, e, b, hv, ec, fo, ne):
+  match f:
+    case True{}:
+      +c : M.Cli = M.Cli{n, e, b, M.Hub{hv}}
+      +d : M.Dep = M.Dep{n, "", "", M.Hub{hv}}
+      %Equal.sym(Bool, String.is_empty(hv), False{}, ne)
+        : {again_t(Up.tool.as(Up.dep.asked(_, hv, rs, hub, d), c), g, rs, only, hub)
+          == still_t(Up.tool.as(Up.dep.asked(_, hv, rs, hub, d), c),
+            psays(again_t(Up.tool.as(Up.dep.asked(_, hv, rs, hub, d), c), g, rs, only, hub))) : Up.Pinned}
+      t.newer(Up.newer(rs, hub, hv), g, rs, only, hub, n, e, b, hv, ec, fo, ne,
+        nw.said(Up.text.said(rs, Up.HubName{hub, Named.hub.part(hv)}), g, rs, hub, hv, {==}))
+    case False{}:
+      t.stays(g, rs, only, hub, n, e, b, hv, [n ++ Up.held.why(M.Hub{hv}, n)], ec, ne,
+        a.quiet(g, rs, only, hub, n, "", "", hv, ec,
+          Equal.cong(Bool, Bool, x => String.is_empty(Bool.pick(String, x, hv, "")),
+            Bool.or(Bool.not(String.is_empty(only)), String.eq(n, Named.hub.part(hv))), False{}, fo)))
 
 # LAW: a selected pin in no git repo is left again, or stops again
 law t.held:
@@ -4649,6 +4911,7 @@ law t.held:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
@@ -4656,23 +4919,33 @@ law t.held:
   for ec: {U.chosen(only, n) == True{} : Bool}
   for eg: {M.source.is_git(s) == False{} : Bool}
   for eh: {String.is_empty(M.source.nv(s)) == none : Bool}
-  {again_t(Up.tool.held(none, M.Cli{n, e, b, s}), g, rs, only)
-    == still_t(Up.tool.held(none, M.Cli{n, e, b, s}),
-      psays(again_t(Up.tool.held(none, M.Cli{n, e, b, s}), g, rs, only))) : Up.Pinned}
+  {again_t(Up.tool.held(none, rs, only, hub, M.Cli{n, e, b, s}), g, rs, only, hub)
+    == still_t(Up.tool.held(none, rs, only, hub, M.Cli{n, e, b, s}),
+      psays(again_t(Up.tool.held(none, rs, only, hub, M.Cli{n, e, b, s}), g, rs, only, hub))) : Up.Pinned}
 
-def t.held(none, g, rs, only, n, e, b, s, ec, eg, eh):
+def t.held(none, g, rs, only, hub, n, e, b, s, ec, eg, eh):
   match none:
     case True{}:
       {==}
     case False{}:
-      +t : M.Cli = M.Cli{n, e, b, s}
-      %Equal.sym(Bool, U.chosen(only, n), True{}, ec)
-        : {Up.tool.sel(_, re(g, rs), t) == pkept(t, psays(Up.tool.sel(_, re(g, rs), t))) : Up.Pinned}
-      %Equal.sym(Bool, M.source.is_git(s), False{}, eg)
-        : {Up.tool.git(_, re(g, rs), t) == pkept(t, psays(Up.tool.git(_, re(g, rs), t))) : Up.Pinned}
-      %Equal.sym(Bool, String.is_empty(M.source.nv(s)), False{}, eh)
-        : {Up.tool.held(_, t) == pkept(t, psays(Up.tool.held(_, t))) : Up.Pinned}
-      {==}
+      match s:
+        case M.Hub{+hv}:
+          t.follows(Bool.or(Bool.not(String.is_empty(only)), String.eq(n, Named.hub.part(hv))), g, rs, only, hub, n, e,
+            b, hv, ec, {==}, eh)
+        case M.Git{+url, +rev, +tag, +root, +nar, +vend}:
+          +t : M.Cli = M.Cli{n, e, b, M.Git{url, rev, tag, root, nar, vend}}
+          Eq.bit.absurd2(&2, {again_t(Up.tool.held(False{}, rs, only, hub, t), g, rs, only, hub)
+            == still_t(Up.tool.held(False{}, rs, only, hub, t),
+              psays(again_t(Up.tool.held(False{}, rs, only, hub, t), g, rs, only, hub))) : Up.Pinned}, eg)
+        case M.Member{+mp, +mn}:
+          +t : M.Cli = M.Cli{n, e, b, M.Member{mp, mn}}
+          %Equal.sym(Bool, U.chosen(only, n), True{}, ec)
+            : {Up.tool.sel(_, re(g, rs), only, hub, t) == pkept(t, psays(Up.tool.sel(_, re(g, rs), only, hub, t)))
+              : Up.Pinned}
+          %Equal.sym(Bool, String.is_empty(mn), False{}, eh)
+            : {Up.tool.held(_, re(g, rs), only, hub, t)
+              == pkept(t, psays(Up.tool.held(_, re(g, rs), only, hub, t))) : Up.Pinned}
+          {==}
 
 # LAW: whatever the upgrade makes of a tool pin, the next upgrade, against the
 # same remote, keeps the pin it left, or stops as it did
@@ -4681,45 +4954,47 @@ law t.sel:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +n: String
   for +e: String
   for +b: String
   for s: M.Source
   for ec: {U.chosen(only, n) == sel : Bool}
-  {again_t(Up.tool.sel(sel, rs, M.Cli{n, e, b, s}), g, rs, only)
-    == still_t(Up.tool.sel(sel, rs, M.Cli{n, e, b, s}),
-      psays(again_t(Up.tool.sel(sel, rs, M.Cli{n, e, b, s}), g, rs, only))) : Up.Pinned}
+  {again_t(Up.tool.sel(sel, rs, only, hub, M.Cli{n, e, b, s}), g, rs, only, hub)
+    == still_t(Up.tool.sel(sel, rs, only, hub, M.Cli{n, e, b, s}),
+      psays(again_t(Up.tool.sel(sel, rs, only, hub, M.Cli{n, e, b, s}), g, rs, only, hub))) : Up.Pinned}
 
-def t.sel(sel, g, rs, only, n, e, b, s, ec):
+def t.sel(sel, g, rs, only, hub, n, e, b, s, ec):
   match sel:
     case False{}:
       nec = Equal.sym(Bool, U.chosen(only, n), False{}, ec)
-      %nec : {Up.tool.sel(_, re(g, rs), M.Cli{n, e, b, s})
-        == pkept(M.Cli{n, e, b, s}, psays(Up.tool.sel(_, re(g, rs), M.Cli{n, e, b, s}))) : Up.Pinned}
+      %nec : {Up.tool.sel(_, re(g, rs), only, hub, M.Cli{n, e, b, s})
+        == pkept(M.Cli{n, e, b, s}, psays(Up.tool.sel(_, re(g, rs), only, hub, M.Cli{n, e, b, s}))) : Up.Pinned}
       {==}
     case True{}:
       match s:
         case M.Hub{+hv}:
-          t.held(String.is_empty(hv), g, rs, only, n, e, b, M.Hub{hv}, ec, {==}, {==})
+          t.held(String.is_empty(hv), g, rs, only, hub, n, e, b, M.Hub{hv}, ec, {==}, {==})
         case M.Git{+url, +r0, +tg, +rt0, +nr0, +vd}:
-          t.short(Bool.or(String.is_empty(r0), String.is_empty(nr0)), g, rs, only, n, e, b, url, r0, tg,
+          t.short(Bool.or(String.is_empty(r0), String.is_empty(nr0)), g, rs, only, hub, n, e, b, url, r0, tg,
             rt0, nr0, vd, ec, {==})
         case M.Member{+mp, +mn}:
-          t.held(String.is_empty(mn), g, rs, only, n, e, b, M.Member{mp, mn}, ec, {==}, {==})
+          t.held(String.is_empty(mn), g, rs, only, hub, n, e, b, M.Member{mp, mn}, ec, {==}, {==})
 
 law t.one:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +t: M.Cli
-  {again_t(Up.tool.sel(U.chosen(only, M.tool.name(t)), rs, t), g, rs, only)
-    == still_t(Up.tool.sel(U.chosen(only, M.tool.name(t)), rs, t),
-      psays(again_t(Up.tool.sel(U.chosen(only, M.tool.name(t)), rs, t), g, rs, only))) : Up.Pinned}
+  {again_t(Up.tool.sel(U.chosen(only, M.tool.name(t)), rs, only, hub, t), g, rs, only, hub)
+    == still_t(Up.tool.sel(U.chosen(only, M.tool.name(t)), rs, only, hub, t),
+      psays(again_t(Up.tool.sel(U.chosen(only, M.tool.name(t)), rs, only, hub, t), g, rs, only, hub))) : Up.Pinned}
 
-def t.one(g, rs, only, t):
+def t.one(g, rs, only, hub, t):
   match t:
     case M.Cli{+n, +e, +b, s}:
-      t.sel(U.chosen(only, n), g, rs, only, n, e, b, s, {==})
+      t.sel(U.chosen(only, n), g, rs, only, hub, n, e, b, s, {==})
 
 # whether a tool's fate that waits waits on a question
 def pwok(p: Up.Pinned) -> Bool:
@@ -4944,29 +5219,56 @@ def short_pwok(short, rs, tool):
     case False{}:
       taim_pwok(U.aim(True{}, M.tool.source(tool)), rs, tool)
 
-# LAW: a tool pinned by a hub name waits on nothing
+# LAW: a tool whose source waits, waits on a question
+law as_pwok:
+  for f: Up.Fate
+  for tool: M.Cli
+  for +name: String
+  for fine: {mv.fine(f, name) == (name, True{}) : String & Bool}
+  {pwok(Up.tool.as(f, tool)) == True{} : Bool}
+
+def as_pwok(f, tool, name, fine):
+  match f:
+    case Up.Became{_d, _o, _n, _p, _m, _s, _t}:
+      match tool:
+        case M.Cli{_name, _entry, _bin, _src}:
+          {==}
+    case Up.Waits{+a}:
+      Equal.cong(String & Bool, Bool, x => mv.snd(x), (name, Bool.not(List.is_empty(&2, Up.Ask, a))), (name, True{}),
+        fine)
+    case Up.Halts{_w}:
+      {==}
+
+# LAW: a tool pinned by a hub name that waits, waits on a question
 law held_pwok:
   for none: Bool
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tool: M.Cli
-  {pwok(Up.tool.held(none, tool)) == True{} : Bool}
+  {pwok(Up.tool.held(none, rs, only, hub, tool)) == True{} : Bool}
 
-def held_pwok(none, tool):
+def held_pwok(none, rs, only, hub, tool):
   match none:
     case True{}:
       {==}
     case False{}:
-      {==}
+      as_pwok(Up.dep.hold(True{}, rs, only, hub, M.Dep{M.tool.name(tool), "", "", M.tool.source(tool)}), tool,
+        M.tool.name(tool),
+        mv.fine_hold(True{}, rs, only, hub, M.Dep{M.tool.name(tool), "", "", M.tool.source(tool)}))
 
 law git_pwok:
   for git: Bool
   for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tool: M.Cli
-  {pwok(Up.tool.git(git, rs, tool)) == True{} : Bool}
+  {pwok(Up.tool.git(git, rs, only, hub, tool)) == True{} : Bool}
 
-def git_pwok(git, rs, tool):
+def git_pwok(git, rs, only, hub, tool):
   match git:
     case False{}:
-      held_pwok(String.is_empty(M.source.nv(M.tool.source(tool))), tool)
+      held_pwok(String.is_empty(M.source.nv(M.tool.source(tool))), rs, only, hub, tool)
     case True{}:
       short_pwok(Bool.or(String.is_empty(M.source.rev(M.tool.source(tool))),
         String.is_empty(M.source.nar(M.tool.source(tool)))), rs, tool)
@@ -4976,15 +5278,17 @@ def git_pwok(git, rs, tool):
 law sel_pwok:
   for sel: Bool
   for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tool: M.Cli
-  {pwok(Up.tool.sel(sel, rs, tool)) == True{} : Bool}
+  {pwok(Up.tool.sel(sel, rs, only, hub, tool)) == True{} : Bool}
 
-def sel_pwok(sel, rs, tool):
+def sel_pwok(sel, rs, only, hub, tool):
   match sel:
     case False{}:
       {==}
     case True{}:
-      git_pwok(M.source.is_git(M.tool.source(tool)), rs, tool)
+      git_pwok(M.source.is_git(M.tool.source(tool)), rs, only, hub, tool)
 
 # ---------------------------------------------------------------------------
 # the walks, upgraded again
@@ -5369,27 +5673,28 @@ law tw.step:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
-  for ha: {again_t(p, g, rs, only) == still_t(p, psays(again_t(p, g, rs, only))) : Up.Pinned}
-  for ih: {Up.tools.walk(re(g, rs), only, tt.ts(r))
-    == tsettle(tt.ts(r), tt.says(Up.tools.walk(re(g, rs), only, tt.ts(r)))) : Up.Tools}
-  {Up.tools.walk(re(g, rs), only, tt.ts(Up.tools.join(p, r)))
-    == tsettle(tt.ts(Up.tools.join(p, r)), tt.says(Up.tools.walk(re(g, rs), only,
+  for +hub: String
+  for ha: {again_t(p, g, rs, only, hub) == still_t(p, psays(again_t(p, g, rs, only, hub))) : Up.Pinned}
+  for ih: {Up.tools.walk(re(g, rs), only, hub, tt.ts(r))
+    == tsettle(tt.ts(r), tt.says(Up.tools.walk(re(g, rs), only, hub, tt.ts(r)))) : Up.Tools}
+  {Up.tools.walk(re(g, rs), only, hub, tt.ts(Up.tools.join(p, r)))
+    == tsettle(tt.ts(Up.tools.join(p, r)), tt.says(Up.tools.walk(re(g, rs), only, hub,
       tt.ts(Up.tools.join(p, r))))) : Up.Tools}
 
-def tw.step(p, r, g, rs, only, ha, ih):
+def tw.step(p, r, g, rs, only, hub, ha, ih):
   match p:
     case Up.Pinned{+t, m, s}:
       match r:
         case Up.Tools{+ts, any, sy, asks, bad}:
-          nha = Equal.sym(Up.Pinned, again_t.t(t, g, rs, only),
-            pkept(t, psays(again_t.t(t, g, rs, only))), ha)
-          %nha : {Up.tools.join(_, Up.tools.walk(re(g, rs), only, ts))
-            == tsettle(t <> ts, tt.says(Up.tools.join(_, Up.tools.walk(re(g, rs), only, ts))))
+          nha = Equal.sym(Up.Pinned, again_t.t(t, g, rs, only, hub),
+            pkept(t, psays(again_t.t(t, g, rs, only, hub))), ha)
+          %nha : {Up.tools.join(_, Up.tools.walk(re(g, rs), only, hub, ts))
+            == tsettle(t <> ts, tt.says(Up.tools.join(_, Up.tools.walk(re(g, rs), only, hub, ts))))
             : Up.Tools}
-          nih = Equal.sym(Up.Tools, Up.tools.walk(re(g, rs), only, ts),
-            tsettle(ts, tt.says(Up.tools.walk(re(g, rs), only, ts))), ih)
-          %nih : {Up.tools.join(pkept(t, psays(again_t.t(t, g, rs, only))), _)
-            == tsettle(t <> ts, tt.says(Up.tools.join(pkept(t, psays(again_t.t(t, g, rs, only))), _)))
+          nih = Equal.sym(Up.Tools, Up.tools.walk(re(g, rs), only, hub, ts),
+            tsettle(ts, tt.says(Up.tools.walk(re(g, rs), only, hub, ts))), ih)
+          %nih : {Up.tools.join(pkept(t, psays(again_t.t(t, g, rs, only, hub))), _)
+            == tsettle(t <> ts, tt.says(Up.tools.join(pkept(t, psays(again_t.t(t, g, rs, only, hub))), _)))
             : Up.Tools}
           {==}
     case Up.PinWait{+a}:
@@ -5407,18 +5712,20 @@ law tw.all:
   for +g: String
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +ts: List<&2, M.Cli>
-  {Up.tools.walk(re(g, rs), only, tt.ts(Up.tools.walk(rs, only, ts)))
-    == tsettle(tt.ts(Up.tools.walk(rs, only, ts)), tt.says(Up.tools.walk(re(g, rs), only,
-      tt.ts(Up.tools.walk(rs, only, ts))))) : Up.Tools}
+  {Up.tools.walk(re(g, rs), only, hub, tt.ts(Up.tools.walk(rs, only, hub, ts)))
+    == tsettle(tt.ts(Up.tools.walk(rs, only, hub, ts)), tt.says(Up.tools.walk(re(g, rs), only, hub,
+      tt.ts(Up.tools.walk(rs, only, hub, ts))))) : Up.Tools}
 
-def tw.all(g, rs, only, ts):
+def tw.all(g, rs, only, hub, ts):
   match ts:
     case []:
       {==}
     case +h <> +t:
-      tw.step(Up.tool.sel(U.chosen(only, M.tool.name(h)), rs, h), Up.tools.walk(rs, only, t), g, rs, only,
-        t.one(g, rs, only, h), tw.all(g, rs, only, t))
+      tw.step(Up.tool.sel(U.chosen(only, M.tool.name(h)), rs, only, hub, h), Up.tools.walk(rs, only, hub, t), g, rs,
+        only, hub,
+        t.one(g, rs, only, hub, h), tw.all(g, rs, only, hub, t))
 
 # LAW: a scan of tool names whose rest answers the same answers the same
 law tool.step_cong:
@@ -5481,44 +5788,48 @@ def tkd.step(p, r, h, t, x, nm, ok, ih):
 law tkd.all:
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +ts: List<&2, M.Cli>
   for +x: String
-  {Bool.or(tunc(Up.tools.walk(rs, only, ts)), M.tool.has(tt.ts(Up.tools.walk(rs, only, ts)), x))
-    == Bool.or(tunc(Up.tools.walk(rs, only, ts)), M.tool.has(ts, x)) : Bool}
+  {Bool.or(tunc(Up.tools.walk(rs, only, hub, ts)), M.tool.has(tt.ts(Up.tools.walk(rs, only, hub, ts)), x))
+    == Bool.or(tunc(Up.tools.walk(rs, only, hub, ts)), M.tool.has(ts, x)) : Bool}
 
-def tkd.all(rs, only, ts, x):
+def tkd.all(rs, only, hub, ts, x):
   match ts:
     case []:
       {==}
     case +h <> +t:
-      tkd.step(Up.tool.sel(U.chosen(only, M.tool.name(h)), rs, h), Up.tools.walk(rs, only, t), h, t, x,
-        sel_name(U.chosen(only, M.tool.name(h)), rs, h), sel_pwok(U.chosen(only, M.tool.name(h)), rs, h),
-        tkd.all(rs, only, t, x))
+      tkd.step(Up.tool.sel(U.chosen(only, M.tool.name(h)), rs, only, hub, h), Up.tools.walk(rs, only, hub, t), h, t, x,
+        sel_name(U.chosen(only, M.tool.name(h)), rs, only, hub, h), sel_pwok(U.chosen(only, M.tool.name(h)), rs, only,
+          hub, h),
+        tkd.all(rs, only, hub, t, x))
 
 law tkd.known.go:
   for b: Bool
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +ts: List<&2, M.Cli>
-  {Bool.or(tunc(Up.tools.walk(rs, only, ts)), M.tool.known.go(b, tt.ts(Up.tools.walk(rs, only, ts)), only))
-    == Bool.or(tunc(Up.tools.walk(rs, only, ts)), M.tool.known.go(b, ts, only)) : Bool}
+  {Bool.or(tunc(Up.tools.walk(rs, only, hub, ts)), M.tool.known.go(b, tt.ts(Up.tools.walk(rs, only, hub, ts)), only))
+    == Bool.or(tunc(Up.tools.walk(rs, only, hub, ts)), M.tool.known.go(b, ts, only)) : Bool}
 
-def tkd.known.go(b, rs, only, ts):
+def tkd.known.go(b, rs, only, hub, ts):
   match b:
     case True{}:
       {==}
     case False{}:
-      tkd.all(rs, only, ts, only)
+      tkd.all(rs, only, hub, ts, only)
 
 law tkd.known:
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +ts: List<&2, M.Cli>
-  {Bool.or(tunc(Up.tools.walk(rs, only, ts)), M.tool.known(only, tt.ts(Up.tools.walk(rs, only, ts))))
-    == Bool.or(tunc(Up.tools.walk(rs, only, ts)), M.tool.known(only, ts)) : Bool}
+  {Bool.or(tunc(Up.tools.walk(rs, only, hub, ts)), M.tool.known(only, tt.ts(Up.tools.walk(rs, only, hub, ts))))
+    == Bool.or(tunc(Up.tools.walk(rs, only, hub, ts)), M.tool.known(only, ts)) : Bool}
 
-def tkd.known(rs, only, ts):
-  tkd.known.go(String.is_empty(only), rs, only, ts)
+def tkd.known(rs, only, hub, ts):
+  tkd.known.go(String.is_empty(only), rs, only, hub, ts)
 
 # LAW: a list of tool pins kept in front of a list kept
 law tpick_cons:
@@ -5616,17 +5927,19 @@ def tq.step(p, r, h, t, hb, ok, ih):
 law tq.all:
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +ts: List<&2, M.Cli>
-  {tstay(Up.tools.walk(rs, only, ts), ts) == ts : List<&2, M.Cli>}
+  {tstay(Up.tools.walk(rs, only, hub, ts), ts) == ts : List<&2, M.Cli>}
 
-def tq.all(rs, only, ts):
+def tq.all(rs, only, hub, ts):
   match ts:
     case []:
       {==}
     case +h <> +t:
-      tq.step(Up.tool.sel(U.chosen(only, M.tool.name(h)), rs, h), Up.tools.walk(rs, only, t), h, t,
-        sel_tback(U.chosen(only, M.tool.name(h)), rs, h), sel_pwok(U.chosen(only, M.tool.name(h)), rs, h),
-        tq.all(rs, only, t))
+      tq.step(Up.tool.sel(U.chosen(only, M.tool.name(h)), rs, only, hub, h), Up.tools.walk(rs, only, hub, t), h, t,
+        sel_tback(U.chosen(only, M.tool.name(h)), rs, only, hub, h), sel_pwok(U.chosen(only, M.tool.name(h)), rs, only,
+          hub, h),
+        tq.all(rs, only, hub, t))
 
 # ---------------------------------------------------------------------------
 # the upgrade, upgraded again
@@ -5657,7 +5970,8 @@ law c.second:
   for +tts: List<&2, M.Cli>
   for hw: {Up.deps.walk(re(g, rs), only, M.hub.or(hub), dds) == dsettle(dds, dd.says(Up.deps.walk(re(g, rs), only,
       M.hub.or(hub), dds))) : Up.Deps}
-  for tw: {Up.tools.walk(re(g, rs), only, tts) == tsettle(tts, tt.says(Up.tools.walk(re(g, rs), only, tts))) : Up.Tools}
+  for tw: {Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts) == tsettle(tts,
+    tt.says(Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts))) : Up.Tools}
   for kn: {Bool.or(U.known(only, dds), M.tool.known(only, tts)) == True{} : Bool}
   {view(Up.next(only, M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, re(g,
     rs))) == M1.target(M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, g) : Up.Next}
@@ -5668,10 +5982,12 @@ def c.second(g, rs, only, name, entry, bin, hub, hubpa, hubpv, dds, tts, hw, tw,
     tts})) == M1.target(M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, g) : Up.Next}
   nhw = Equal.sym(Up.Deps, Up.deps.walk(re(g, rs), only, M.hub.or(hub), dds), dsettle(dds, dd.says(Up.deps.walk(re(g,
     rs), only, M.hub.or(hub), dds))), hw)
-  %nhw : {view(Up.pins(_, Up.tools.walk(re(g, rs), only, tts), re(g, rs), M.Manifest{name, entry, bin, hub, hubpa,
+  %nhw : {view(Up.pins(_, Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts), re(g, rs),
+    M.Manifest{name, entry, bin, hub, hubpa,
     hubpv, dds,
     tts})) == M1.target(M.Good{M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}}, g) : Up.Next}
-  ntw = Equal.sym(Up.Tools, Up.tools.walk(re(g, rs), only, tts), tsettle(tts, tt.says(Up.tools.walk(re(g, rs), only,
+  ntw = Equal.sym(Up.Tools, Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts),
+    tsettle(tts, tt.says(Up.tools.walk(re(g, rs), only, M.hub.or(hub),
     tts))), tw)
   %ntw : {view(Up.pins(dsettle(dds, dd.says(Up.deps.walk(re(g, rs), only, M.hub.or(hub), dds))), _, re(g, rs),
     M.Manifest{name, entry, bin, hub, hubpa, hubpv, dds, tts}))
@@ -5695,7 +6011,8 @@ law c.same:
   for +tts: List<&2, M.Cli>
   for hw: {Up.deps.walk(re(g, rs), only, M.hub.or(hub), dds) == dsettle(dds, dd.says(Up.deps.walk(re(g, rs), only,
       M.hub.or(hub), dds))) : Up.Deps}
-  for tw: {Up.tools.walk(re(g, rs), only, tts) == tsettle(tts, tt.says(Up.tools.walk(re(g, rs), only, tts))) : Up.Tools}
+  for tw: {Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts) == tsettle(tts,
+    tt.says(Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts))) : Up.Tools}
   for kn: {Bool.or(U.known(only, dds), M.tool.known(only, tts)) == True{} : Bool}
   for hq: {dds == ds : List<&2, M.Dep>}
   for tq: {tts == ts : List<&2, M.Cli>}
@@ -5762,7 +6079,8 @@ law c.done:
       M.hub.or(hub), dds))) : Up.Deps}
   for hk: {U.known(only, dds) == U.known(only, ds) : Bool}
   for hq: {Bool.pick(List<&2, M.Dep>, dm, ds, dds) == ds : List<&2, M.Dep>}
-  for tw: {Up.tools.walk(re(g, rs), only, tts) == tsettle(tts, tt.says(Up.tools.walk(re(g, rs), only, tts))) : Up.Tools}
+  for tw: {Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts) == tsettle(tts,
+    tt.says(Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts))) : Up.Tools}
   for tk: {M.tool.known(only, tts) == M.tool.known(only, ts) : Bool}
   for tq: {Bool.pick(List<&2, M.Cli>, tm, ts, tts) == ts : List<&2, M.Cli>}
   core.same(Up.done(M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts}, Up.Deps{dds, ss, es, dm, dsy, dtr, [], ""},
@@ -5841,7 +6159,8 @@ law c.srcs:
       M.hub.or(hub), dds))) : Up.Deps}
   for hk: {U.known(only, dds) == U.known(only, ds) : Bool}
   for hq: {Bool.pick(List<&2, M.Dep>, dm, ds, dds) == ds : List<&2, M.Dep>}
-  for tw: {Up.tools.walk(re(g, rs), only, tts) == tsettle(tts, tt.says(Up.tools.walk(re(g, rs), only, tts))) : Up.Tools}
+  for tw: {Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts) == tsettle(tts,
+    tt.says(Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts))) : Up.Tools}
   for tk: {M.tool.known(only, tts) == M.tool.known(only, ts) : Bool}
   for tq: {Bool.pick(List<&2, M.Cli>, tm, ts, tts) == ts : List<&2, M.Cli>}
   for se: {String.is_empty(Up.next.stop(Up.got.srcs(srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds, ts},
@@ -5925,7 +6244,8 @@ law c.ignore:
       M.hub.or(hub), dds))) : Up.Deps}
   for hk: {U.known(only, dds) == U.known(only, ds) : Bool}
   for hq: {Bool.pick(List<&2, M.Dep>, dm, ds, dds) == ds : List<&2, M.Dep>}
-  for tw: {Up.tools.walk(re(g, rs), only, tts) == tsettle(tts, tt.says(Up.tools.walk(re(g, rs), only, tts))) : Up.Tools}
+  for tw: {Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts) == tsettle(tts,
+    tt.says(Up.tools.walk(re(g, rs), only, M.hub.or(hub), tts))) : Up.Tools}
   for tk: {M.tool.known(only, tts) == M.tool.known(only, ts) : Bool}
   for tq: {Bool.pick(List<&2, M.Cli>, tm, ts, tts) == ts : List<&2, M.Cli>}
   for se: {String.is_empty(Up.next.stop(Up.got.ignore(said, srcs, M.Manifest{name, entry, bin, hub, hubpa, hubpv, ds,
@@ -6002,7 +6322,8 @@ law c.pins:
       rs), only, M.hub.or(hub), dd.ds(dd)))) : Up.Deps}
   for hk: {Bool.or(dunc(dd), U.known(only, dd.ds(dd))) == Bool.or(dunc(dd), U.known(only, ds)) : Bool}
   for hq: {dstay(dd, ds) == ds : List<&2, M.Dep>}
-  for tw: {Up.tools.walk(re(g, rs), only, tt.ts(tt)) == tsettle(tt.ts(tt), tt.says(Up.tools.walk(re(g, rs), only,
+  for tw: {Up.tools.walk(re(g, rs), only, M.hub.or(hub), tt.ts(tt)) == tsettle(tt.ts(tt),
+    tt.says(Up.tools.walk(re(g, rs), only, M.hub.or(hub),
       tt.ts(tt)))) : Up.Tools}
   for tk: {Bool.or(tunc(tt), M.tool.known(only, tt.ts(tt))) == Bool.or(tunc(tt), M.tool.known(only, ts)) : Bool}
   for tq: {tstay(tt, ts) == ts : List<&2, M.Cli>}
@@ -6083,11 +6404,12 @@ def c.known(k, g, rs, only, name, entry, bin, hub, hubpa, hubpv, ds, ts, ek, se)
         only, g, rs),
         mv.halt_clash("ez: no dependency or tool named " ++ only, se))
     case True{}:
-      c.pins(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), g, rs, only,
+      c.pins(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, M.hub.or(hub), ts), g, rs, only,
         name, entry, bin, hub, hubpa, hubpv, ds, ts, ek,
         w.all(g, rs, only, M.hub.or(hub), ds), kd.known(rs, only, M.hub.or(hub), ds),
         dq.all(rs, only, M.hub.or(hub), ds),
-        tw.all(g, rs, only, ts), tkd.known(rs, only, ts), tq.all(rs, only, ts), se)
+        tw.all(g, rs, only, M.hub.or(hub), ts), tkd.known(rs, only, M.hub.or(hub), ts), tq.all(rs, only, M.hub.or(hub),
+          ts), se)
 
 # LAW: an upgrade that does not stop is decided again, on the ledger it
 # left, against the same remote, as its target

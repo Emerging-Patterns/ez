@@ -199,6 +199,8 @@ def tjoin_skip(p, r, x, m, nf, ne):
 law left_find:
   for sel: Bool
   for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +tn: String
   for +te: String
   for +tb: String
@@ -207,14 +209,14 @@ law left_find:
   for +m: String
   for e: {String.eq(tn, m) == True{} : Bool}
   for h: {sel == False{} : Bool}
-  {M.tool.find(M2.tools.of(Up.tools.join(Up.tool.sel(sel, rs, M.Cli{tn, te, tb, tsrc}), r)), m)
+  {M.tool.find(M2.tools.of(Up.tools.join(Up.tool.sel(sel, rs, only, hub, M.Cli{tn, te, tb, tsrc}), r)), m)
     == M.Cli{tn, te, tb, tsrc} : M.Cli}
 
-def left_find(sel, rs, tn, te, tb, tsrc, r, m, e, h):
+def left_find(sel, rs, only, hub, tn, te, tb, tsrc, r, m, e, h):
   match r:
     case Up.Tools{+ts, +any, +sy, +asks, +bad}:
       hsym = Equal.sym(Bool, sel, False{}, h)
-      %hsym : {M.tool.find(M2.tools.of(Up.tools.join(Up.tool.sel(_, rs, M.Cli{tn, te, tb, tsrc}),
+      %hsym : {M.tool.find(M2.tools.of(Up.tools.join(Up.tool.sel(_, rs, only, hub, M.Cli{tn, te, tb, tsrc}),
         Up.Tools{ts, any, sy, asks, bad})), m) == M.Cli{tn, te, tb, tsrc} : M.Cli}
       es2 = Equal.sym(Bool, String.eq(tn, m), True{}, e)
       %es2 : {M.tool.find.pick(_, M.Cli{tn, te, tb, tsrc}, M.tool.find(ts, m))
@@ -225,6 +227,7 @@ law tfind_walk.hit:
   for hit: Bool
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for +tn: String
   for +te: String
   for +tb: String
@@ -233,27 +236,27 @@ law tfind_walk.hit:
   for +m: String
   for +e: {String.eq(tn, m) == hit : Bool}
   for pre: {U.chosen(only, m) == False{} : Bool}
-  for ih: {M.tool.find(M2.tools.of(Up.tools.walk(rs, only, t)), m) == M.tool.find(t, m) : M.Cli}
-  {M.tool.find(M2.tools.of(Up.tools.join(Up.tool.sel(U.chosen(only, tn), rs, M.Cli{tn, te, tb, tsrc}),
-    Up.tools.walk(rs, only, t))), m)
+  for ih: {M.tool.find(M2.tools.of(Up.tools.walk(rs, only, hub, t)), m) == M.tool.find(t, m) : M.Cli}
+  {M.tool.find(M2.tools.of(Up.tools.join(Up.tool.sel(U.chosen(only, tn), rs, only, hub, M.Cli{tn, te, tb, tsrc}),
+    Up.tools.walk(rs, only, hub, t))), m)
     == M.tool.find.pick(hit, M.Cli{tn, te, tb, tsrc}, M.tool.find(t, m)) : M.Cli}
 
-def tfind_walk.hit(hit, rs, only, tn, te, tb, tsrc, t, m, e, pre, ih):
+def tfind_walk.hit(hit, rs, only, hub, tn, te, tb, tsrc, t, m, e, pre, ih):
   match hit:
     case True{}:
-      left_find(U.chosen(only, tn), rs, tn, te, tb, tsrc, Up.tools.walk(rs, only, t), m, e,
+      left_find(U.chosen(only, tn), rs, only, hub, tn, te, tb, tsrc, Up.tools.walk(rs, only, hub, t), m, e,
         Equal.trans(Bool, U.chosen(only, tn), U.chosen(only, m), False{},
           Equal.cong(String, Bool, x => U.chosen(only, x), tn, m, Str.string_eq_true(tn, m, e)),
           pre))
     case False{}:
       Equal.trans(M.Cli,
-        M.tool.find(M2.tools.of(Up.tools.join(Up.tool.sel(U.chosen(only, tn), rs,
-          M.Cli{tn, te, tb, tsrc}), Up.tools.walk(rs, only, t))), m),
-        M.tool.find(M2.tools.of(Up.tools.walk(rs, only, t)), m),
+        M.tool.find(M2.tools.of(Up.tools.join(Up.tool.sel(U.chosen(only, tn), rs, only, hub,
+          M.Cli{tn, te, tb, tsrc}), Up.tools.walk(rs, only, hub, t))), m),
+        M.tool.find(M2.tools.of(Up.tools.walk(rs, only, hub, t)), m),
         M.tool.find(t, m),
-        tjoin_skip(Up.tool.sel(U.chosen(only, tn), rs, M.Cli{tn, te, tb, tsrc}),
-          Up.tools.walk(rs, only, t), tn, m,
-          M1.sel_name(U.chosen(only, tn), rs, M.Cli{tn, te, tb, tsrc}), e),
+        tjoin_skip(Up.tool.sel(U.chosen(only, tn), rs, only, hub, M.Cli{tn, te, tb, tsrc}),
+          Up.tools.walk(rs, only, hub, t), tn, m,
+          M1.sel_name(U.chosen(only, tn), rs, only, hub, M.Cli{tn, te, tb, tsrc}), e),
         ih)
 
 # LAW: the walk leaves every tool of a name `--package` does not choose as it
@@ -261,20 +264,21 @@ def tfind_walk.hit(hit, rs, only, tn, te, tb, tsrc, t, m, e, pre, ih):
 law tfind_walk:
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for ts: List<&2, M.Cli>
   for +m: String
   for +pre: {U.chosen(only, m) == False{} : Bool}
-  {M.tool.find(M2.tools.of(Up.tools.walk(rs, only, ts)), m) == M.tool.find(ts, m) : M.Cli}
+  {M.tool.find(M2.tools.of(Up.tools.walk(rs, only, hub, ts)), m) == M.tool.find(ts, m) : M.Cli}
 
-def tfind_walk(rs, only, ts, m, pre):
+def tfind_walk(rs, only, hub, ts, m, pre):
   match ts:
     case []:
       {==}
     case h <> +t:
       match h:
         case M.Cli{+tn, +te, +tb, +tsrc}:
-          tfind_walk.hit(String.eq(tn, m), rs, only, tn, te, tb, tsrc, t, m, {==}, pre,
-            tfind_walk(rs, only, t, m, pre))
+          tfind_walk.hit(String.eq(tn, m), rs, only, hub, tn, te, tb, tsrc, t, m, {==}, pre,
+            tfind_walk(rs, only, hub, t, m, pre))
 
 law tframe_read:
   for +n: String
@@ -293,7 +297,7 @@ def tframe_read(n, m, r, rs, ne, d):
       match mm:
         case M.Manifest{+pn, +pe, +pb, +hb, +hbpa, +hbpv, +ods, +ots}:
           M2.next_kept(M.Cli, x => Laws.tool.at(x, m), n, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots,
-            tfind_walk(rs, n, ots, m, unchosen(n, m, ne, d)))
+            tfind_walk(rs, n, M.hub.or(hb), ots, m, unchosen(n, m, ne, d)))
 
 def Laws.upgrade_one_frames_tools(w, up, n, m, e, ne, d):
   match w:
@@ -476,11 +480,13 @@ def tjoin_cong(p, r1, r2, ih):
 
 law tdrop:
   for +rs: List<&2, Up.Reply>
+  for +n: String
+  for +hub: String
   for +h: M.Cli
   for r: Up.Tools
-  {tkey(Up.tools.join(Up.tool.sel(False{}, rs, h), r)) == tkey(r) : Up.Tools}
+  {tkey(Up.tools.join(Up.tool.sel(False{}, rs, n, hub, h), r)) == tkey(r) : Up.Tools}
 
-def tdrop(_rs, _h, r):
+def tdrop(_rs, _n, _hub, _h, r):
   match r:
     case Up.Tools{ts, any, sy, asks, bad}:
       {==}
@@ -489,46 +495,48 @@ law talone_walk.hit:
   for b: Bool
   for +rs: List<&2, Up.Reply>
   for +n: String
+  for +hub: String
   for +h: M.Cli
   for +t: List<&2, M.Cli>
   for e: {b == U.chosen(n, M.tool.name(h)) : Bool}
-  for ih: {tkey(Up.tools.walk(rs, n, t)) == tkey(Up.tools.walk(rs, n, D1.tools.named(t, n)))
+  for ih: {tkey(Up.tools.walk(rs, n, hub, t)) == tkey(Up.tools.walk(rs, n, hub, D1.tools.named(t, n)))
     : Up.Tools}
-  {tkey(Up.tools.walk(rs, n, h <> t))
-    == tkey(Up.tools.walk(rs, n, D1.tools.put(b, h, D1.tools.named(t, n)))) : Up.Tools}
+  {tkey(Up.tools.walk(rs, n, hub, h <> t))
+    == tkey(Up.tools.walk(rs, n, hub, D1.tools.put(b, h, D1.tools.named(t, n)))) : Up.Tools}
 
-def talone_walk.hit(b, rs, n, h, t, e, ih):
+def talone_walk.hit(b, rs, n, hub, h, t, e, ih):
   match b:
     case True{}:
-      tjoin_cong(Up.tool.sel(U.chosen(n, M.tool.name(h)), rs, h),
-        Up.tools.walk(rs, n, t), Up.tools.walk(rs, n, D1.tools.named(t, n)), ih)
+      tjoin_cong(Up.tool.sel(U.chosen(n, M.tool.name(h)), rs, n, hub, h),
+        Up.tools.walk(rs, n, hub, t), Up.tools.walk(rs, n, hub, D1.tools.named(t, n)), ih)
     case False{}:
-      %e : {tkey(Up.tools.join(Up.tool.sel(_, rs, h), Up.tools.walk(rs, n, t)))
-        == tkey(Up.tools.walk(rs, n, D1.tools.named(t, n))) : Up.Tools}
+      %e : {tkey(Up.tools.join(Up.tool.sel(_, rs, n, hub, h), Up.tools.walk(rs, n, hub, t)))
+        == tkey(Up.tools.walk(rs, n, hub, D1.tools.named(t, n))) : Up.Tools}
       Equal.trans(Up.Tools,
-        tkey(Up.tools.join(Up.tool.sel(False{}, rs, h), Up.tools.walk(rs, n, t))),
-        tkey(Up.tools.walk(rs, n, t)),
-        tkey(Up.tools.walk(rs, n, D1.tools.named(t, n))),
-        tdrop(rs, h, Up.tools.walk(rs, n, t)),
+        tkey(Up.tools.join(Up.tool.sel(False{}, rs, n, hub, h), Up.tools.walk(rs, n, hub, t))),
+        tkey(Up.tools.walk(rs, n, hub, t)),
+        tkey(Up.tools.walk(rs, n, hub, D1.tools.named(t, n))),
+        tdrop(rs, n, hub, h, Up.tools.walk(rs, n, hub, t)),
         ih)
 
 law talone_walk:
   for +rs: List<&2, Up.Reply>
   for +n: String
+  for +hub: String
   for ts: List<&2, M.Cli>
   for +ne: {String.is_empty(n) == False{} : Bool}
-  {tkey(Up.tools.walk(rs, n, ts)) == tkey(Up.tools.walk(rs, n, D1.tools.named(ts, n)))
+  {tkey(Up.tools.walk(rs, n, hub, ts)) == tkey(Up.tools.walk(rs, n, hub, D1.tools.named(ts, n)))
     : Up.Tools}
 
-def talone_walk(rs, n, ts, ne):
+def talone_walk(rs, n, hub, ts, ne):
   match ts:
     case []:
       {==}
     case +h <> +t:
-      talone_walk.hit(String.eq(M.tool.name(h), n), rs, n, h, t,
+      talone_walk.hit(String.eq(M.tool.name(h), n), rs, n, hub, h, t,
         Equal.sym(Bool, U.chosen(n, M.tool.name(h)), String.eq(M.tool.name(h), n),
           chosen_named(n, M.tool.name(h), ne)),
-        talone_walk(rs, n, t, ne))
+        talone_walk(rs, n, hub, t, ne))
 
 # `--package n` is checked against the ledger before anything is asked. The
 # entries named `n` are all of them that can answer that check.
@@ -845,12 +853,12 @@ def asks_known(ok, n, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, ne):
     case False{}:
       {==}
     case True{}:
-      asks_pins(Up.deps.walk(rs, n, M.hub.or(hb), ods), Up.tools.walk(rs, n, ots),
+      asks_pins(Up.deps.walk(rs, n, M.hub.or(hb), ods), Up.tools.walk(rs, n, M.hub.or(hb), ots),
         Up.deps.walk(rs, n, M.hub.or(hb), D1.deps.named(ods, n)),
-        Up.tools.walk(rs, n, D1.tools.named(ots, n)), rs,
+        Up.tools.walk(rs, n, M.hub.or(hb), D1.tools.named(ots, n)), rs,
         M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots},
         M.Manifest{pn, pe, pb, hb, hbpa, hbpv, D1.deps.named(ods, n), D1.tools.named(ots, n)},
-        dalone_walk(rs, n, M.hub.or(hb), ods, ne), talone_walk(rs, n, ots, ne))
+        dalone_walk(rs, n, M.hub.or(hb), ods, ne), talone_walk(rs, n, M.hub.or(hb), ots, ne))
 
 # LAW: an upgrade of a ledger asks what an upgrade of its entries named `n`
 # alone asks

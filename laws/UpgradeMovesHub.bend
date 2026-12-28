@@ -3,7 +3,7 @@
 # moves no other hub dependency.
 #
 # Which ones it moves: every one recorded under its package's own name, or
-# the one `--package` names, whatever it is recorded under (`followed`). One
+# the one `--package` names, whatever it is recorded under (`D3.followed`). One
 # recorded under a name of its own is how a project keeps an older version of
 # a package (laws/DependencyNameChosen.bend), so a plain upgrade leaves it;
 # one with no `<name>@<version>` is pinned by its hash and stays; and so does
@@ -21,7 +21,7 @@
 # and laws/UpgradeRewritesImports.bend says what a line names after them.
 # Trusted: the hub's `latest` is the newest version (src/hub/newest.bend).
 #
-# A tool a hub name pins is left where it is.
+# A tool a hub name pins moves by laws/UpgradeMovesHubTool.bend.
 #
 # also rests on: laws/RefusalWritesNothing.bend,
 # laws/UpgradeRewritesImports.bend, laws/WrittenLedgerReadsBack.bend
@@ -36,17 +36,8 @@ import ../src/lock/up.bend as Up
 import ../src/lock/world.bend as W
 import ../src/pkg/pkg.bend as K
 import ./defs/LockInputs.bend as D1
+import ./defs/HubFollowed.bend as D3
 import ./defs/WorldAfterLock.bend as D2
-
-# whether an upgrade given `--package only`, "" for a plain one, looks for a
-# newer version of the entry named `name`, whose source is `src`
-def followed(+only: String, +name: String, +src: M.Source) -> Bool:
-  Bool.and(Bool.and(U.chosen(only, name), Bool.not(String.is_empty(D1.hub.version(src)))),
-    Bool.or(Bool.not(String.is_empty(only)), String.eq(name, Named.hub.part(D1.hub.version(src)))))
-
-# what the hub answered about the versions of the package `<name>@<version>`
-def answered(+w: W.World, +nv: String) -> Up.Said:
-  Up.text.said(D1.ups(w), Up.HubName{M.hub_of(W.parsed(W.ledger.of(w))), Named.hub.part(nv)})
 
 # whether the import lines that name `old` name `new` after these moves
 def moves(ss: List<&2, U.Swap>, +old: String, +new: String) -> Bool:
@@ -66,8 +57,8 @@ law upgrade_hub_newest:
   for +nv: String
   for +hash: String
   for up: {W.args.upgrade(w) == True{} : Bool}
-  for +fo: {followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
-  for +said: {answered(w, D1.hub.version(D1.pin(w, n))) == Up.Said{text} : Up.Said}
+  for +fo: {D3.followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
+  for +said: {D3.answered(w, D1.hub.version(D1.pin(w, n))) == Up.Said{text} : Up.Said}
   for +newest: {New.latest(text) == New.Latest{nv, hash} : New.Latest}
   for ok: {P.refuses(w) == False{} : Bool}
   {D1.hub.version(M.source.dep(M.dep(P.ledger.next(w), n))) == nv : String}
@@ -80,8 +71,8 @@ law upgrade_hub_hash:
   for +nv: String
   for +hash: String
   for up: {W.args.upgrade(w) == True{} : Bool}
-  for +fo: {followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
-  for +said: {answered(w, D1.hub.version(D1.pin(w, n))) == Up.Said{text} : Up.Said}
+  for +fo: {D3.followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
+  for +said: {D3.answered(w, D1.hub.version(D1.pin(w, n))) == Up.Said{text} : Up.Said}
   for +newest: {New.latest(text) == New.Latest{nv, hash} : New.Latest}
   for +other: {String.eq(nv, D1.hub.version(D1.pin(w, n))) == False{} : Bool}
   for ok: {P.refuses(w) == False{} : Bool}
@@ -95,8 +86,8 @@ law upgrade_hub_moves_version:
   for +nv: String
   for +hash: String
   for up: {W.args.upgrade(w) == True{} : Bool}
-  for +fo: {followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
-  for +said: {answered(w, D1.hub.version(D1.pin(w, n))) == Up.Said{text} : Up.Said}
+  for +fo: {D3.followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
+  for +said: {D3.answered(w, D1.hub.version(D1.pin(w, n))) == Up.Said{text} : Up.Said}
   for +newest: {New.latest(text) == New.Latest{nv, hash} : New.Latest}
   for +other: {String.eq(nv, D1.hub.version(D1.pin(w, n))) == False{} : Bool}
   for ok: {P.refuses(w) == False{} : Bool}
@@ -110,8 +101,8 @@ law upgrade_hub_moves_hash:
   for +nv: String
   for +hash: String
   for up: {W.args.upgrade(w) == True{} : Bool}
-  for +fo: {followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
-  for +said: {answered(w, D1.hub.version(D1.pin(w, n))) == Up.Said{text} : Up.Said}
+  for +fo: {D3.followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
+  for +said: {D3.answered(w, D1.hub.version(D1.pin(w, n))) == Up.Said{text} : Up.Said}
   for +newest: {New.latest(text) == New.Latest{nv, hash} : New.Latest}
   for +other: {String.eq(nv, D1.hub.version(D1.pin(w, n))) == False{} : Bool}
   for +pinned: {String.is_empty(M.dep.hash(W.dep(w, n))) == False{} : Bool}
@@ -125,7 +116,7 @@ law upgrade_hub_refuses:
   for +n: String
   for +why: String
   for up: {W.args.upgrade(w) == True{} : Bool}
-  for +fo: {followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
+  for +fo: {D3.followed(W.args.only(w), n, D1.pin(w, n)) == True{} : Bool}
   for +no: {Up.newer(D1.ups(w), M.hub_of(W.parsed(W.ledger.of(w))), D1.hub.version(D1.pin(w, n))) == Up.NewNo{why}
     : Up.Newer}
   {P.refuses(w) == True{} : Bool}
@@ -155,7 +146,7 @@ law upgrade_hub_stays:
   for +n: String
   for up: {W.args.upgrade(w) == True{} : Bool}
   for +hub: {M.source.is_git(D1.pin(w, n)) == False{} : Bool}
-  for +no: {followed(W.args.only(w), n, D1.pin(w, n)) == False{} : Bool}
+  for +no: {D3.followed(W.args.only(w), n, D1.pin(w, n)) == False{} : Bool}
   {M.dep(P.ledger.next(w), n) == W.dep(w, n) : M.Dep}
 
 # LAW: an upgrade that moves something, and does not refuse, leaves no
@@ -168,15 +159,3 @@ law upgrade_leaves_none_behind:
   for ok: {P.refuses(w) == False{} : Bool}
   for +named: {String.is_empty(D1.hub.version(M.source.dep(M.dep(P.ledger.next(w), n)))) == False{} : Bool}
   {D2.olds.miss(D2.swaps(w), D1.hub.version(M.source.dep(M.dep(P.ledger.next(w), n)))) == True{} : Bool}
-
-# LAW: a tool never moves so. One ez.toml pins by a hub name is, in the ledger the
-# upgrade leaves, the tool ez.toml has, whatever `--package` named and
-# whatever the remote said.
-law upgrade_holds_hub_tool:
-  for +w: W.World
-  for up: {W.args.upgrade(w) == True{} : Bool}
-  for +n: String
-  for +nv: String
-  for hub: {M.tool.source(M.tool.find(M.tools_of(W.parsed(W.ledger.of(w))), n)) == M.Hub{nv} : M.Source}
-  for named: {String.is_empty(nv) == False{} : Bool}
-  {M.tool.find(M.tools_of(P.ledger.next(w)), n) == M.tool.find(M.tools_of(W.parsed(W.ledger.of(w))), n) : M.Cli}
