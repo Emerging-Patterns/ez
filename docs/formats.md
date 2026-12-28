@@ -64,7 +64,7 @@ name = "myapp"
 entry = "src/main.bend"
 
 [deps.sha256]
-git = "https://github.com/noah-emp/bend-sha256"
+git = "https://github.com/you/bend-sha256"
 rev = "f6c04a400b83cb927ea76b939d9351ef426e370d"
 entry = "package.bend"
 
@@ -168,7 +168,7 @@ hub = "https://hub.bend-lang.com"
 
 [packages."0x3bdc0c9f5265bb49f7fc76b61f529f24".source]
 kind = "git"
-url = "https://github.com/noah-emp/bend-sha256"
+url = "https://github.com/you/bend-sha256"
 rev = "f6c04a400b83cb927ea76b939d9351ef426e370d"
 entry = "package.bend"
 root = "."
@@ -183,7 +183,7 @@ narHash = "sha256-Tu8uurWltf6TQd0mNO10BTQq5WYPKrLhOAa+GZRp/zY="
 
 [deps.sha256]
 hash = "0x3bdc0c9f5265bb49f7fc76b61f529f24"
-git = "https://github.com/noah-emp/bend-sha256"
+git = "https://github.com/you/bend-sha256"
 rev = "f6c04a400b83cb927ea76b939d9351ef426e370d"
 root = "."
 narHash = "sha256-Tu8uurWltf6TQd0mNO10BTQq5WYPKrLhOAa+GZRp/zY="

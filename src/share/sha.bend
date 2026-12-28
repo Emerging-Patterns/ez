@@ -1,17 +1,19 @@
 # share/sha: the sha256 a package hash is built from. The digest itself comes from
-# noah-emp/bend-sha256, which proves its output equal to an executable FIPS
-# 180-4 specification; this file is only the string-in, hex-out shape ez uses.
+# bend-collections, which proves its output equal to an executable FIPS 180-4
+# specification; this file is only the string-in, hex-out shape ez uses.
 # The dependency hashes packed big-endian words and returns eight of them, or
 # nothing when the declared length does not fit the array.
 #
 # Trusted, not proved: `Sha.raw` computes the SHA-256 digest of its bytes,
 # and `Sha.hex` the SHA-256 of the UTF-8 bytes of its text. For a file's
 # text that is the SHA-256 of the file's bytes, which is what `bend
-# --publish` and the hub compute. Proved in noah-emp/bend-sha256 against an
-# executable FIPS 180-4 specification, at the hash ez vendors; ez's gate
-# does not re-check it. Collision resistance is also assumed.
+# --publish` and the hub compute. Proved in bend-collections@1.0.0.0
+# (proofs/crypto/sha/packed) against an executable FIPS 180-4 specification;
+# ez's gate does not re-check it. That proof checks on Bend 2.0.40. On 2.0.41
+# its lemma `mod_quotient` has to name Base's new `Nat.mod.go`, and then it
+# checks there too, the code unchanged. Collision resistance is also assumed.
 import Base
-import 0x3bdc0c9f5265bb49f7fc76b61f529f24/sha256.bend as S
+import bend-collections@1.0.0.0/src/crypto/sha/packed/sha256.bend as S
 
 # four big-endian bytes in one word, each kept to eight bits
 def pack(first: U32, second: U32, third: U32, fourth: U32) -> U32:
