@@ -424,8 +424,9 @@ Checks:
   written.
 - A hub package is read from its tree under `BEND_LIB` when the lock being
   rewritten already records it from the same hub and the tree passes the
-  checks above. Otherwise it is fetched from the hub, so relocking a project
-  whose packages are all in place needs no network for them.
+  checks above. Otherwise it is fetched from the hub, and left there once the
+  lock is written. So relocking a project whose packages are all in place needs
+  no network for them, and neither does the build after a lock.
 - A tree with no `manifest` file beside it, which is how bend leaves a package
   it fetched itself, is read by the files the lock records for it. `ez fetch`
   and `ez doctor` read one the same way.

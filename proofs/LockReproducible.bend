@@ -34,7 +34,7 @@ def reclone.how_judged(src, how, hash, manifest, ss):
         M2.lib_as_clone.src(src, hash, manifest, ss))
     case W.Clone{got}:
       {==}
-    case W.Served{}:
+    case W.Served{_held}:
       {==}
 
 # LAW: one answer, as a fresh clone would have it, is judged as it was

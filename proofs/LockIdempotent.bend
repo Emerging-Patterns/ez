@@ -18,6 +18,7 @@ import ../laws/LockPinsReadBack.bend as L4
 import ../laws/LockReproducible.bend as L2
 import ../laws/MatchingNarHashPasses.bend as L3
 import ../laws/WrittenLedgerReadsBack.bend as L5
+import ../laws/defs/FetchedTrees.bend as D5
 import ../laws/defs/LedgerReadsBackPremise.bend as D1
 import ../laws/defs/LockInputs.bend as D2
 import ../laws/defs/SectionsGivenOnce.bend as D4
@@ -27,6 +28,7 @@ import ./WrittenLedgerReadsBack.bend as PWrittenLedgerReadsBack
 import ./lemmas/AllowlistLines.bend as M1
 import ./lemmas/LockPlannerFacts.bend as M2
 import ./lemmas/PlanEffectFacts.bend as M3
+import ./lemmas/LockLaysFetched.bend as M6
 import ./lemmas/PlainLockShape.bend as M4
 import ./lemmas/PlainLockRelocks.bend as M5
 import ./lemmas/UpgradeLeavesLedger.bend as V
@@ -125,6 +127,26 @@ def after.clone_judged(b, orgs, _hub, hash, got, manifest, ss, e):
     case False{}:
       {==}
 
+# LAW: what the hub served is judged the same, on disk already or not
+law served_judged:
+  for src: L.Src
+  for +now: Bool
+  for +was: Bool
+  for +hash: String
+  for +manifest: String
+  for +ss: List<&2, String>
+  {W.accept.src(src, W.Served{now}, hash, manifest, ss)
+    == W.accept.src(src, W.Served{was}, hash, manifest, ss) : W.Verdict}
+
+def served_judged(src, _now, _was, _hash, _manifest, _ss):
+  match src:
+    case L.Hub{}:
+      {==}
+    case L.Git{_url, _rev, _entry, _root, _nar, _tag}:
+      {==}
+    case L.Member{_path, _entry}:
+      {==}
+
 # LAW: one answer, as the next lock reads it, is judged as it was
 law after.one_judged:
   for +orgs: List<&2, L.Origin>
@@ -150,8 +172,10 @@ def after.one_judged(orgs, hub, hash, a):
           after.clone_judged(
             D2.passed(W.accept(orgs, hub, hash, W.Got{W.Clone{got}, manifest, ss})),
             orgs, hub, hash, got, manifest, ss, {==})
-        case W.Served{}:
-          {==}
+        case W.Served{+held}:
+          served_judged(L.origin(orgs, hash), Bool.or(held,
+            D2.passed(W.accept(orgs, hub, hash, W.Got{W.Served{held}, manifest, ss}))),
+            held, hash, manifest, ss)
 
 # LAW: every answer, as the next lock reads it, is judged as it was
 law after_judged:
@@ -232,26 +256,6 @@ def empty_nil(s, e):
     case SCon{h, t}:
       Eq.bit.absurd(&2, {SCon{h, t} == "" : String}, e)
 
-# LAW: judging a list of answers is judging each part
-law judge_append:
-  for +orgs: List<&2, L.Origin>
-  for +hub: String
-  for xs: List<&2, W.Reply>
-  for +ys: List<&2, W.Reply>
-  {W.judge(orgs, hub, List.append(&2, W.Reply, xs, ys))
-    == List.append(&2, W.Judged, W.judge(orgs, hub, xs), W.judge(orgs, hub, ys)) : List<&2, W.Judged>}
-
-def judge_append(orgs, hub, xs, ys):
-  match xs:
-    case []:
-      {==}
-    case W.Reply{+ask, +a} <> t:
-      Equal.cong(List<&2, W.Judged>, List<&2, W.Judged>,
-        js => W.Judged{W.ask.hash(ask), W.accept(orgs, hub, W.ask.hash(ask), a)} <> js,
-        W.judge(orgs, hub, List.append(&2, W.Reply, t, ys)),
-        List.append(&2, W.Judged, W.judge(orgs, hub, t), W.judge(orgs, hub, ys)),
-        judge_append(orgs, hub, t, ys))
-
 # LAW: the target's inputs, with every tree read from BEND_LIB, are the first
 # run's
 law after_inputs.rest:
@@ -283,7 +287,7 @@ def after_inputs.rest(nx1, listing, replies, es):
         W.judge(o, h, List.append(&2, W.Reply, laid, replies)),
         List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies)),
         after_judged(o, h, List.append(&2, W.Reply, laid, replies)),
-        judge_append(o, h, laid, replies))),
+        M6.judge_append(o, h, laid, replies))),
     Equal.cong(String, W.Inputs,
       s => W.Inputs{Up.next.model(nx1), s, W.listing.of(nx1, listing),
         List.append(&2, W.Judged, W.judge(o, h, laid), W.judge(o, h, replies))},
@@ -394,7 +398,7 @@ law fresh.clone:
   for +ss: List<&2, String>
   for e: {D2.passed(W.accept(orgs, hub, hash, W.Got{W.Clone{got}, manifest, ss})) == b
     : Bool}
-  {Laws.fresh.one(orgs, hub, hash, D3.after.clone(b, got, manifest, ss)) == []
+  {D5.fresh.one(orgs, hub, hash, D3.after.clone(b, got, manifest, ss)) == []
     : List<&2, String>}
 
 def fresh.clone(b, orgs, hub, hash, got, manifest, ss, e):
@@ -407,13 +411,55 @@ def fresh.clone(b, orgs, hub, hash, got, manifest, ss, e):
         D2.passed(W.accept(orgs, hub, hash, W.Got{W.Clone{got}, manifest, ss})),
         False{}, e)
 
+# LAW: a tree the hub served, not on disk before, is not one it lays either:
+# laid, it is on disk, and not laid, it failed
+law fresh.served.new:
+  for b: Bool
+  for +orgs: List<&2, L.Origin>
+  for +hub: String
+  for +hash: String
+  for +manifest: String
+  for +ss: List<&2, String>
+  for e: {D2.passed(W.accept(orgs, hub, hash, W.Got{W.Served{False{}}, manifest, ss})) == b : Bool}
+  {D5.fresh.one(orgs, hub, hash, W.Got{W.Served{b}, manifest, ss}) == [] : List<&2, String>}
+
+def fresh.served.new(b, orgs, hub, hash, manifest, ss, e):
+  match b:
+    case True{}:
+      {==}
+    case False{}:
+      Equal.cong(Bool, List<&2, String>,
+        x => Bool.pick(List<&2, String>, x, [hash], []),
+        D2.passed(W.accept(orgs, hub, hash, W.Got{W.Served{False{}}, manifest, ss})),
+        False{}, e)
+
+# LAW: nor is any the hub served
+law fresh.served:
+  for held: Bool
+  for +orgs: List<&2, L.Origin>
+  for +hub: String
+  for +hash: String
+  for +manifest: String
+  for +ss: List<&2, String>
+  {D5.fresh.one(orgs, hub, hash,
+    D3.after.one(orgs, hub, hash, W.Got{W.Served{held}, manifest, ss})) == [] : List<&2, String>}
+
+def fresh.served(held, orgs, hub, hash, manifest, ss):
+  match held:
+    case True{}:
+      {==}
+    case False{}:
+      fresh.served.new(
+        D2.passed(W.accept(orgs, hub, hash, W.Got{W.Served{False{}}, manifest, ss})),
+        orgs, hub, hash, manifest, ss, {==})
+
 # LAW: no answer, as the next lock reads it, is a tree it lays
 law fresh.one_after:
   for +orgs: List<&2, L.Origin>
   for +hub: String
   for +hash: String
   for a: W.Answer
-  {Laws.fresh.one(orgs, hub, hash, D3.after.one(orgs, hub, hash, a)) == []
+  {D5.fresh.one(orgs, hub, hash, D3.after.one(orgs, hub, hash, a)) == []
     : List<&2, String>}
 
 def fresh.one_after(orgs, hub, hash, a):
@@ -432,15 +478,15 @@ def fresh.one_after(orgs, hub, hash, a):
           fresh.clone(
             D2.passed(W.accept(orgs, hub, hash, W.Got{W.Clone{got}, manifest, ss})),
             orgs, hub, hash, got, manifest, ss, {==})
-        case W.Served{}:
-          {==}
+        case W.Served{held}:
+          fresh.served(held, orgs, hub, hash, manifest, ss)
 
 # LAW: and none of them is
 law fresh.all_after:
   for +orgs: List<&2, L.Origin>
   for +hub: String
   for rs: List<&2, W.Reply>
-  {Laws.fresh.all(orgs, hub, D3.after.all(orgs, hub, rs)) == [] : List<&2, String>}
+  {D5.fresh.all(orgs, hub, D3.after.all(orgs, hub, rs)) == [] : List<&2, String>}
 
 def fresh.all_after(orgs, hub, rs):
   match rs:
@@ -449,15 +495,15 @@ def fresh.all_after(orgs, hub, rs):
     case W.Reply{+ask, a} <> t:
       Equal.trans(List<&2, String>,
         List.append(&2, String,
-          Laws.fresh.one(orgs, hub, W.ask.hash(ask),
+          D5.fresh.one(orgs, hub, W.ask.hash(ask),
             D3.after.one(orgs, hub, W.ask.hash(ask), a)),
-          Laws.fresh.all(orgs, hub, D3.after.all(orgs, hub, t))),
-        Laws.fresh.all(orgs, hub, D3.after.all(orgs, hub, t)),
+          D5.fresh.all(orgs, hub, D3.after.all(orgs, hub, t))),
+        D5.fresh.all(orgs, hub, D3.after.all(orgs, hub, t)),
         [],
         Equal.cong(List<&2, String>, List<&2, String>,
           x => List.append(&2, String, x,
-            Laws.fresh.all(orgs, hub, D3.after.all(orgs, hub, t))),
-          Laws.fresh.one(orgs, hub, W.ask.hash(ask),
+            D5.fresh.all(orgs, hub, D3.after.all(orgs, hub, t))),
+          D5.fresh.one(orgs, hub, W.ask.hash(ask),
             D3.after.one(orgs, hub, W.ask.hash(ask), a)),
           [],
           fresh.one_after(orgs, hub, W.ask.hash(ask), a)),
@@ -474,17 +520,17 @@ law relock.plain:
   for +ups: List<&2, Up.Reply>
   for on: D4.GivenOnce()
   for +ok: {P.refuses(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}) == False{} : Bool}
-  {Laws.fresh.origins(D3.after(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups})) == []
+  {D5.fresh.origins(D3.after(W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups})) == []
     : List<&2, String>}
 
 def relock.plain(only, here, ledger, listing, replies, ups, on, ok):
   +nx = W.next.plain(ledger, ups)
   +ww : W.World = W.World{W.Args{False{}, only, here}, ledger, listing, replies, ups}
   %Equal.sym(Bool, P.refuses(ww), False{}, ok)
-    : {Laws.fresh.origins(D3.after.pick(_, ww)) == [] : List<&2, String>}
+    : {D5.fresh.origins(D3.after.pick(_, ww)) == [] : List<&2, String>}
   %Equal.sym(Up.Next, W.next.plain(D3.ledger.after(nx, ledger), ups), Up.plain(Up.next.model(nx)),
     plain_after(ledger, listing, replies, ups, on, ok))
-    : {Laws.fresh.all(W.next.origins(_), W.next.hub(_),
+    : {D5.fresh.all(W.next.origins(_), W.next.hub(_),
         D3.after.all(W.next.origins(nx), W.next.hub(nx), W.replies.of(nx, replies))) == [] : List<&2, String>}
   fresh.all_after(W.next.origins(nx), W.next.hub(nx), W.replies.of(nx, replies))
 
@@ -495,7 +541,7 @@ def Laws.relock_lays_nothing(w, e, ok, on):
         case W.Args{up, +only, +here}:
           match up:
             case True{}:
-              Eq.bit.absurd2(&2, {Laws.fresh.origins(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing,
+              Eq.bit.absurd2(&2, {D5.fresh.origins(D3.after(W.World{W.Args{True{}, only, here}, ledger, listing,
                 replies, ups})) == [] : List<&2, String>}, e)
             case False{}:
               relock.plain(only, here, ledger, listing, replies, ups, on, ok)
@@ -1380,7 +1426,7 @@ law u.put:
   {P.put.plan(P.plan.of(nx2, listing2, replies2), p) == P.Kept{} : P.Wrote}
 
 def u.put(nx2, listing2, replies2, md, g, p, e, ng, nl):
-  +cs = P.cloned(W.replies.of(nx2, replies2))
+  +cs = P.fetched(W.replies.of(nx2, replies2))
   +js = W.judged.of(nx2, replies2)
   +dc = P.decide(W.Inputs{Up.next.model(nx2), Up.next.stop(nx2), W.listing.of(nx2, listing2), js})
   Equal.trans(P.Wrote, P.put.plan(P.made(nx2, cs, js, dc), p), P.put.plan(P.made(M2.view(nx2), cs, js, dc), p),
@@ -1406,7 +1452,7 @@ law u.put.clean:
   {P.put.plan(P.plan.of(nx2, listing2, replies2), p) == P.Kept{} : P.Wrote}
 
 def u.put.clean(nx2, listing2, replies2, md, g, p, e, eg, nl):
-  +cs = P.cloned(W.replies.of(nx2, replies2))
+  +cs = P.fetched(W.replies.of(nx2, replies2))
   +js = W.judged.of(nx2, replies2)
   +dc = P.decide(W.Inputs{Up.next.model(nx2), Up.next.stop(nx2), W.listing.of(nx2, listing2), js})
   Equal.trans(P.Wrote, P.put.plan(P.made(nx2, cs, js, dc), p), P.put.plan(P.made(M2.view(nx2), cs, js, dc), p),
@@ -1509,20 +1555,20 @@ law u.fresh:
   for +ok: {P.refuses(u.world(only, here, ledger, listing, replies, ups)) == False{} : Bool}
   for rb: D1.ReadsBack(Laws.asks.next(u.world(only, here, ledger, listing, replies, ups)))
   for on: D4.GivenOnce()
-  {Laws.fresh.origins(D3.after(u.world(only, here, ledger, listing, replies, ups))) == [] : List<&2, String>}
+  {D5.fresh.origins(D3.after(u.world(only, here, ledger, listing, replies, ups))) == [] : List<&2, String>}
 
 def u.fresh(only, here, ledger, listing, replies, ups, ok, rb, on):
   +ww = u.world(only, here, ledger, listing, replies, ups)
   +nx = u.nx(only, ledger, ups)
   +laid = D3.after.all(W.next.origins(nx), W.next.hub(nx), W.replies.of(nx, replies))
-  Equal.trans(List<&2, String>, Laws.fresh.origins(D3.after(ww)), Laws.fresh.origins(D3.after.up.laid(ww)), [],
-    Equal.cong(W.World, List<&2, String>, x => Laws.fresh.origins(x), D3.after(ww), D3.after.up.laid(ww),
+  Equal.trans(List<&2, String>, D5.fresh.origins(D3.after(ww)), D5.fresh.origins(D3.after.up.laid(ww)), [],
+    Equal.cong(W.World, List<&2, String>, x => D5.fresh.origins(x), D3.after(ww), D3.after.up.laid(ww),
       u.after(only, here, ledger, listing, replies, ups, ok)),
     Equal.trans(List<&2, String>,
-      Laws.fresh.all(L.ledger.read(Up.next.model(u.nx2(only, ledger, ups))),
+      D5.fresh.all(L.ledger.read(Up.next.model(u.nx2(only, ledger, ups))),
         M.hub_of(Up.next.model(u.nx2(only, ledger, ups))), laid),
-      Laws.fresh.all(L.ledger.read(Up.next.model(nx)), M.hub_of(Up.next.model(nx)), laid), [],
-      Equal.cong(M.Read, List<&2, String>, r => Laws.fresh.all(L.ledger.read(r), M.hub_of(r), laid),
+      D5.fresh.all(L.ledger.read(Up.next.model(nx)), M.hub_of(Up.next.model(nx)), laid), [],
+      Equal.cong(M.Read, List<&2, String>, r => D5.fresh.all(L.ledger.read(r), M.hub_of(r), laid),
         Up.next.model(u.nx2(only, ledger, ups)), Up.next.model(nx),
         u.settled(only, here, ledger, listing, replies, ups, ok, rb, on)),
       fresh.all_after(W.next.origins(nx), W.next.hub(nx), W.replies.of(nx, replies))))
@@ -1534,7 +1580,7 @@ def Laws.reupgrade_lays_nothing(w, u, ok, rb, on):
         case W.Args{up, +only, +here}:
           match up:
             case False{}:
-              Eq.bit.absurd(&2, {Laws.fresh.origins(D3.after(W.World{W.Args{False{}, only, here}, ledger, listing,
+              Eq.bit.absurd(&2, {D5.fresh.origins(D3.after(W.World{W.Args{False{}, only, here}, ledger, listing,
                   replies,
                 ups})) == [] : List<&2, String>}, u)
             case True{}:

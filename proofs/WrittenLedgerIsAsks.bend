@@ -220,7 +220,7 @@ def Laws.upgrade_writes_asks(w, mm, text, made, put, miss):
               +out = Asks.next(ledger, nx)
               text_shown(text, Asks.written(ledger), Up.next.model(nx), mm, Up.next.moved(nx),
                 M2.leaves_wrote(P.decide(W.inputs.of(out, listing, replies)), nx, ledger,
-                  P.cloned(W.replies.of(out, replies)), W.judged.of(out, replies), text,
+                  P.fetched(W.replies.of(out, replies)), W.judged.of(out, replies), text,
                   M2.next_leaves(only, W.parsed(ledger), ups), put, miss),
                 made)
 

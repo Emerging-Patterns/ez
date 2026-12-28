@@ -236,7 +236,7 @@ def hbody_stops(how, hash, manifest, ss, bad):
       {==}
     case W.Clone{_got}:
       {==}
-    case W.Served{}:
+    case W.Served{_held}:
       %Equal.sym(Bool, Web.matches(L.want(hash), manifest), False{}, bad)
         : {M3.hstops(H.decide.body(W.body.named(_, hash, manifest, ss), hash)) == True{} : Bool}
       {==}

@@ -474,7 +474,7 @@ def ign_world(w, text, put, miss, ev):
           W.listing.of(W.next(args, ledger, ups), listing),
           W.judged.of(W.next(args, ledger, ups), replies)}),
         W.next(args, ledger, ups),
-        P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
+        P.fetched(W.replies.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies),
         text, put, miss, D2.ignore.said(Up.text.said(ups, Up.Ignore{})),
         M9.ok_world(args, ledger, ups), ev)
@@ -546,7 +546,7 @@ def Laws.upgrade_vends_the_ledger(w, text, put, miss):
           W.listing.of(W.next(args, ledger, ups), listing),
           W.judged.of(W.next(args, ledger, ups), replies)}),
         W.next(args, ledger, ups),
-        P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
+        P.fetched(W.replies.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies),
         text, put, miss, D2.ignore.said(Up.text.said(ups, Up.Ignore{})),
         M9.ok_world(args, ledger, ups))
@@ -731,7 +731,7 @@ def Laws.upgrade_allowlist_kept_in_sync(w, up, ok, kept, ev):
               kp.gi.doc(P.decide(W.inputs.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing,
                   replies)),
                 only, ledger, ups,
-                    P.cloned(W.replies.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies)),
+                    P.fetched(W.replies.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies)),
                 W.judged.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies), ok, kept,
                 M6.mv.stop_empty(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing, replies, ok),
                 rf.good(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing, replies, ok), ev)
@@ -749,7 +749,7 @@ def Laws.upgrade_unmoved_vends_the_ledger(w, up, ok, kept):
               kp.toml.doc(P.decide(W.inputs.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing,
                   replies)),
                 only, ledger, ups,
-                    P.cloned(W.replies.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies)),
+                    P.fetched(W.replies.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies)),
                 W.judged.of(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), replies), ok, kept,
                 M6.mv.stop_empty(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing, replies, ok),
                 rf.good(Asks.next(ledger, Up.next(only, W.parsed(ledger), ups)), listing, replies, ok))

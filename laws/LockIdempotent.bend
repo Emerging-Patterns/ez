@@ -42,57 +42,11 @@ import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
 import ../src/lock/asks.bend as Asks
 import ../src/add/world.bend as A
+import ./defs/FetchedTrees.bend as D5
 import ./defs/LedgerReadsBackPremise.bend as D1
 import ./defs/LockInputs.bend as D2
 import ./defs/SectionsGivenOnce.bend as D4
 import ./defs/WorldAfterLock.bend as D3
-
-# the hash of an answer a clone gave that passed every check: a tree the next
-# plan would lay
-def fresh.how(
-  how: W.How,
-  +orgs: List<&2, L.Origin>,
-  +hub: String,
-  +hash: String,
-  +manifest: String,
-  +ss: List<&2, String>
-) -> List<&2, String>:
-  match how:
-    case W.Lib{}:
-      []
-    case W.Clone{+got}:
-      Bool.pick(List<&2, String>,
-        D2.passed(W.accept(orgs, hub, hash, W.Got{W.Clone{got}, manifest, ss})), [hash], [])
-    case W.Served{}:
-      []
-
-def fresh.one(+orgs: List<&2, L.Origin>, +hub: String, +hash: String, answer: W.Answer) -> List<&2, String>:
-  match answer:
-    case W.Miss{_why}:
-      []
-    case W.Got{how, manifest, ss}:
-      fresh.how(how, orgs, hub, hash, manifest, ss)
-    case W.Said{_text}:
-      []
-    case W.Locked{_text}:
-      []
-
-def fresh.all(+orgs: List<&2, L.Origin>, +hub: String, rs: List<&2, W.Reply>) -> List<&2, String>:
-  match rs:
-    case []:
-      []
-    case W.Reply{ask, answer} <> t:
-      +hash = W.ask.hash(ask)
-      List.append(&2, String, fresh.one(orgs, hub, hash, answer), fresh.all(orgs, hub, t))
-
-# every tree a World's clones answered that passed every check. In a World
-# that asks about each hash once, which is every World the interpreter
-# gathers, these are the trees a plain lock that succeeds lays (`P.lays` over
-# `P.cloned`). Law vocabulary: ez never calls it.
-def fresh.origins(world: W.World) -> List<&2, String>:
-  W.World{+args, +ledger, _listing, replies, +ups} = world
-  fresh.all(W.next.origins(W.next(args, ledger, ups)),
-    W.next.hub(W.next(args, ledger, ups)), replies)
 
 # LAW: plain `ez lock` is idempotent. Run again on the World it leaves, it
 # writes the same bytes to ez.lock.toml, or, when it refused, refuses again
@@ -105,14 +59,14 @@ law lock_idempotent:
   {P.put(D3.after(w), "ez.lock.toml") == P.put(w, "ez.lock.toml") : P.Wrote}
 
 # LAW: and it lays nothing new. On the World a lock that succeeded leaves, no
-# tree arrives by a clone that passes, so every tree the next lock reads that
-# passes was read from BEND_LIB or served by the hub, and none is laid again.
+# tree that passes arrives by a clone or from the hub, so every tree the next
+# lock reads that passes was read from BEND_LIB, and none is laid again.
 law relock_lays_nothing:
   for +w: W.World
   for e: {W.args.upgrade(w) == False{} : Bool}
   for ok: {P.refuses(w) == False{} : Bool}
   for on: D4.GivenOnce()
-  {fresh.origins(D3.after(w)) == [] : List<&2, String>}
+  {D5.fresh.origins(D3.after(w)) == [] : List<&2, String>}
 
 # `ez lock --upgrade` is idempotent too. Run again on the World it leaves,
 # against a remote that did not change, every pin is at its own tip: the
@@ -164,14 +118,14 @@ law upgrade_settles:
   {P.put(D3.after(w), "ez.toml") == P.Kept{} : P.Wrote}
 
 # LAW: and it lays nothing new: every tree the first run laid is read from
-# BEND_LIB, and no tree arrives by a clone that passes
+# BEND_LIB, and no tree that passes arrives by a clone or from the hub
 law reupgrade_lays_nothing:
   for +w: W.World
   for u: {W.args.upgrade(w) == True{} : Bool}
   for +ok: {P.refuses(w) == False{} : Bool}
   for rb: D1.ReadsBack(asks.next(w))
   for on: D4.GivenOnce()
-  {fresh.origins(D3.after(w)) == [] : List<&2, String>}
+  {D5.fresh.origins(D3.after(w)) == [] : List<&2, String>}
 
 # LAW: and it writes no path but the lock: no ez.toml, no source and no
 # `.gitignore`, since the `.gitignore` the first run left is already in sync

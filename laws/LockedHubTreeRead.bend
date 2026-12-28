@@ -52,8 +52,8 @@ law laid_answers_for_hub:
   {W.laid.hub(text, hub, hash, manifest, ss)
     == Bool.pick(Maybe<&2, W.Answer>,
       Bool.and(recorded(text, hub, hash),
-        D1.passed(W.accept.src(L.Hub{}, W.Served{}, hash, manifest, ss))),
-      Some{W.Got{W.Served{}, manifest, ss}}, None{}) : Maybe<&2, W.Answer>}
+        D1.passed(W.accept.src(L.Hub{}, W.Served{False{}}, hash, manifest, ss))),
+      Some{W.Got{W.Served{True{}}, manifest, ss}}, None{}) : Maybe<&2, W.Answer>}
 
 # LAW: so the tree of a package the lock records as git's never answers for
 # the hub, whatever bytes it holds

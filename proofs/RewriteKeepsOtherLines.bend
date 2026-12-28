@@ -161,7 +161,7 @@ def Laws.upgrade_writes_only_hits(w, at, text, pre, post, fs, mp, mq, bend, none
           W.listing.of(W.next(args, ledger, ups), listing),
           W.judged.of(W.next(args, ledger, ups), replies)}),
         W.next(args, ledger, ups),
-        P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
+        P.fetched(W.replies.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies),
         at, text, pre, post, D1.ignore.said(Up.text.said(ups, Up.Ignore{})),
         M3.ok_world(args, ledger, ups), fs, mp, mq, bend, none)

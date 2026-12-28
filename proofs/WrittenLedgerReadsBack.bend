@@ -518,6 +518,6 @@ def Laws.upgrade_reads_back(w, mm, text, ok, made, put, miss, rb, on):
               up_reads_back(nx, W.parsed(ledger), Asks.written(ledger), mm, text,
                 V.next_leaves(only, W.parsed(ledger), ups),
                 V.leaves_wrote(P.decide(W.inputs.of(out, listing, replies)), nx, ledger,
-                  P.cloned(W.replies.of(out, replies)), W.judged.of(out, replies), text,
+                  P.fetched(W.replies.of(out, replies)), W.judged.of(out, replies), text,
                   V.next_leaves(only, W.parsed(ledger), ups), put, miss),
                 M3.mv.stop_empty(out, listing, replies, ok), made, rb, on)

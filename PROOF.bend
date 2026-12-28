@@ -109,6 +109,7 @@ import ./proofs/LockedHubTreeRead.bend as PLockedHubTreeRead
 import ./proofs/LockHoldsEveryImport.bend as PLockHoldsEveryImport
 import ./proofs/LockIdempotent.bend as PLockIdempotent
 import ./proofs/LockIgnoresWalkOrder.bend as PLockIgnoresWalkOrder
+import ./proofs/LockKeepsWhatItFetched.bend as PLockKeepsWhatItFetched
 import ./proofs/LockLaysItsNames.bend as PLockLaysItsNames
 import ./proofs/LockNamesHub.bend as PLockNamesHub
 import ./proofs/LockPinsReadBack.bend as PLockPinsReadBack

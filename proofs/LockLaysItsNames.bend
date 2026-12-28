@@ -164,7 +164,7 @@ def Laws.lock_lays_its_names(w, t, d):
   match w:
     case W.World{+args, +ledger, listing, +replies, +ups}:
       %d : {D1.names.laid(P.effects(P.made(W.next(args, ledger, ups),
-          P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
+          P.fetched(W.replies.of(W.next(args, ledger, ups), replies)),
           W.judged.of(W.next(args, ledger, ups), replies), _))) == L.names.read(t) : List<&2, L.Name>}
-      nm.made(W.next(args, ledger, ups), P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
+      nm.made(W.next(args, ledger, ups), P.fetched(W.replies.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies), t)

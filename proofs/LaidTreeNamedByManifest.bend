@@ -208,7 +208,7 @@ def nv.git.how(how, hash, url, rev, nar, manifest, ss):
     case W.Clone{+got}:
       nv.weighed(String.is_empty(L.nar.why(nar, got, url, rev)), L.nar.why(nar, got, url, rev),
         hash, manifest, ss)
-    case W.Served{}:
+    case W.Served{_held}:
       {==}
 
 law nv.hub.how:
@@ -224,7 +224,7 @@ def nv.hub.how(how, hash, manifest, ss):
       {==}
     case W.Clone{_got}:
       {==}
-    case W.Served{}:
+    case W.Served{_held}:
       nv.body(hash, manifest, ss)
 
 law nv.member.how:
@@ -240,7 +240,7 @@ def nv.member.how(how, hash, manifest, ss):
       nv.body(hash, manifest, ss)
     case W.Clone{_got}:
       nv.body(hash, manifest, ss)
-    case W.Served{}:
+    case W.Served{_held}:
       {==}
 
 law nv.src:
@@ -552,7 +552,7 @@ def Laws.lock_lays_named(w):
   match w:
     case W.World{+args, +ledger, +listing, +replies, +ups}:
       nv.made(W.next(args, ledger, ups),
-        P.cloned(W.replies.of(W.next(args, ledger, ups), replies)),
+        P.fetched(W.replies.of(W.next(args, ledger, ups), replies)),
         W.judged.of(W.next(args, ledger, ups), replies),
         P.decide(W.Inputs{Up.next.model(W.next(args, ledger, ups)),
           Up.next.stop(W.next(args, ledger, ups)),
@@ -1039,7 +1039,7 @@ def lnv.hub.how(how, hash, manifest, ss):
       {==}
     case W.Clone{_got}:
       {==}
-    case W.Served{}:
+    case W.Served{_held}:
       lnv.named(Web.matches(L.want(hash), manifest), hash, manifest, ss)
 
 law hgv_body:

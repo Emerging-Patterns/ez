@@ -135,7 +135,7 @@ def hub.got(got: Web.Got, +line: Net.Line, +hub: String, +hash: String) -> IO(W.
     case Web.Have{+body}:
       do IO<W.Answer>:
         gs : List<&2, Web.Got> <- hub.all(line, hub, hash, L.manifest.files(String.lines(body)))
-        return W.got.all(W.Served{}, body, gs, [])
+        return W.got.all(W.Served{False{}}, body, gs, [])
 
 # a hub package, served by the hub: its manifest, then every file it names
 def answer.hub(+line: Net.Line, +hub: String, +hash: String) -> IO(W.Answer):

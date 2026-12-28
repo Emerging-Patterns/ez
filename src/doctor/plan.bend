@@ -543,7 +543,7 @@ def imports.notes(ledger: M.Read, got: DW.Heard) -> List<&2, Note>:
 def tree.how(src: L.Src) -> W.How:
   match src:
     case L.Hub{}:
-      W.Served{}
+      W.Served{True{}}
     case L.Git{_url, _rev, _entry, _root, _nar, _tag}:
       W.Lib{}
     case L.Member{_path, _entry}:
