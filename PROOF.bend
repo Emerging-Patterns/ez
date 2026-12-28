@@ -239,6 +239,9 @@ import ./proofs/ToolsSectionNamesTool.bend as PToolsSectionNamesTool
 import ./proofs/ToolsSkipsOtherSections.bend as PToolsSkipsOtherSections
 import ./proofs/ToolsTakesToolSections.bend as PToolsTakesToolSections
 import ./proofs/TrailerLineKept.bend as PTrailerLineKept
+import ./proofs/TreeRefusedInPart.bend as PTreeRefusedInPart
+import ./proofs/TreeShowsEveryImport.bend as PTreeShowsEveryImport
+import ./proofs/TreeWritesNothing.bend as PTreeWritesNothing
 import ./proofs/UnbendDropsExtension.bend as PUnbendDropsExtension
 import ./proofs/UnbendLeavesOtherPaths.bend as PUnbendLeavesOtherPaths
 import ./proofs/UnnamedHubIsBends.bend as PUnnamedHubIsBends

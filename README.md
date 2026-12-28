@@ -139,6 +139,7 @@ ez remove <name>                 drop a package from the ledger
 ez lock [--upgrade] [--package NAME]
                                  resolve every import, write ez.lock.toml
 ez fetch                         fill BEND_LIB from the lock
+ez tree                          show what the project depends on, as a tree
 ez check                         check the entry, without running it
 ez build [out]                   build the entry to a native binary
 ez run [args..]                  check and run the entry
@@ -208,7 +209,7 @@ inputs.ez.inputs.bend.follows = "bend";
 
 - [docs/guide.md](docs/guide.md): every command in detail: the ledger and
   naming, lock and upgrade, fetch and vendoring, tools, the hub, publish,
-  doctor, nix, and prove and test.
+  tree, doctor, nix, and prove and test.
 - [docs/formats.md](docs/formats.md): every key of `ez.toml` and
   `ez.lock.toml`, and what a tool that rewrites them must keep.
 - [LAWS.bend](LAWS.bend): what ez guarantees, one file under [laws/](laws/)

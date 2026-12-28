@@ -263,6 +263,9 @@ import ./laws/ToolsSectionNamesTool.bend as ToolsSectionNamesTool
 import ./laws/ToolsSkipsOtherSections.bend as ToolsSkipsOtherSections
 import ./laws/ToolsTakesToolSections.bend as ToolsTakesToolSections
 import ./laws/TrailerLineKept.bend as TrailerLineKept
+import ./laws/TreeRefusedInPart.bend as TreeRefusedInPart
+import ./laws/TreeShowsEveryImport.bend as TreeShowsEveryImport
+import ./laws/TreeWritesNothing.bend as TreeWritesNothing
 import ./laws/UnbendDropsExtension.bend as UnbendDropsExtension
 import ./laws/UnbendLeavesOtherPaths.bend as UnbendLeavesOtherPaths
 import ./laws/UnnamedHubIsBends.bend as UnnamedHubIsBends

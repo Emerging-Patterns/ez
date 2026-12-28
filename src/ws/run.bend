@@ -114,9 +114,9 @@ def at.searched(st: Searched, go: Unit -> IO(Unit)) -> IO(Unit):
   Searched{+top, found} = st
   hop.at(H.hop(top, found), go)
 
-# a whole-workspace command, `ez lock`, `ez fetch` or `ez doctor`: run where
-# it is when that is its project's root, and again at the root when it is run
-# in a member
+# a whole-workspace command, `ez lock`, `ez fetch`, `ez tree` or `ez doctor`:
+# run where it is when that is its project's root, and again at the root when
+# it is run in a member
 def at.root(go: Unit -> IO(Unit)) -> IO(Unit):
   do IO<Unit>:
     st : Searched <- search()
