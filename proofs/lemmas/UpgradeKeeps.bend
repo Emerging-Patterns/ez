@@ -709,28 +709,56 @@ def st.tshort(short, rs, t):
     case False{}:
       st.taim(U.aim(True{}, M.tool.source(t)), rs, t)
 
+# LAW: a tool whose source keeps its url keeps it too
+law st.as:
+  for f: Up.Fate
+  for t: M.Cli
+  for +d: M.Dep
+  for ed: {L2.dep.url(d) == L2.tool.url(t) : String}
+  for h: st.fate(f, d)
+  st.pin(Up.tool.as(f, t), t)
+
+def st.as(f, t, d, ed, h):
+  match f:
+    case Up.Became{+d2, _o, _n, _p, _m, _s, _t}:
+      match t:
+        case M.Cli{+tn, +te, +tb, +ts}:
+          (eu, _mv) = h
+          Equal.trans(String, L2.dep.url(d2), L2.dep.url(d), L2.tool.url(M.Cli{tn, te, tb, ts}), eu, ed)
+    case Up.Waits{_a}:
+      h
+    case Up.Halts{_w}:
+      Unit{}
+
 law st.theld:
   for none: Bool
+  for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +t: M.Cli
-  st.pin(Up.tool.held(none, t), t)
+  st.pin(Up.tool.held(none, rs, only, hub, t), t)
 
-def st.theld(none, _t):
+def st.theld(none, rs, only, hub, t):
   match none:
     case True{}:
       Unit{}
     case False{}:
-      {==}
+      st.as(Up.dep.hold(True{}, rs, only, hub, M.Dep{M.tool.name(t), "", "", M.tool.source(t)}), t,
+        M.Dep{M.tool.name(t), "", "", M.tool.source(t)}, {==},
+        st.hold(True{}, rs, only, hub, M.Dep{M.tool.name(t), "", "", M.tool.source(t)}))
 
 law st.tgit:
   for g: Bool
   for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +t: M.Cli
-  st.pin(Up.tool.git(g, rs, t), t)
+  st.pin(Up.tool.git(g, rs, only, hub, t), t)
 
-def st.tgit(g, rs, t):
+def st.tgit(g, rs, only, hub, t):
   match g:
     case False{}:
-      st.theld(String.is_empty(M.source.nv(M.tool.source(t))), t)
+      st.theld(String.is_empty(M.source.nv(M.tool.source(t))), rs, only, hub, t)
     case True{}:
       st.tshort(Bool.or(String.is_empty(M.source.rev(M.tool.source(t))),
         String.is_empty(M.source.nar(M.tool.source(t)))), rs, t)
@@ -738,15 +766,17 @@ def st.tgit(g, rs, t):
 law st.tsel:
   for sel: Bool
   for +rs: List<&2, Up.Reply>
+  for +only: String
+  for +hub: String
   for +t: M.Cli
-  st.pin(Up.tool.sel(sel, rs, t), t)
+  st.pin(Up.tool.sel(sel, rs, only, hub, t), t)
 
-def st.tsel(sel, rs, t):
+def st.tsel(sel, rs, only, hub, t):
   match sel:
     case False{}:
       {==}
     case True{}:
-      st.tgit(M.source.is_git(M.tool.source(t)), rs, t)
+      st.tgit(M.source.is_git(M.tool.source(t)), rs, only, hub, t)
 
 # what a walk over tool pins keeps of the pins it was given, when it neither
 # refuses nor waits: their sources, in order
@@ -806,16 +836,17 @@ def st.tjoin(p, rest, h, tl, sp, ih):
 law st.twalk:
   for +rs: List<&2, Up.Reply>
   for +only: String
+  for +hub: String
   for ots: List<&2, M.Cli>
-  st.tools(Up.tools.walk(rs, only, ots), ots)
+  st.tools(Up.tools.walk(rs, only, hub, ots), ots)
 
-def st.twalk(rs, only, ots):
+def st.twalk(rs, only, hub, ots):
   match ots:
     case []:
       _ea => _eb => {==}
     case +h <> +tl:
-      st.tjoin(Up.tool.sel(U.chosen(only, M.tool.name(h)), rs, h), Up.tools.walk(rs, only, tl),
-        h, tl, st.tsel(U.chosen(only, M.tool.name(h)), rs, h), st.twalk(rs, only, tl))
+      st.tjoin(Up.tool.sel(U.chosen(only, M.tool.name(h)), rs, only, hub, h), Up.tools.walk(rs, only, hub, tl),
+        h, tl, st.tsel(U.chosen(only, M.tool.name(h)), rs, only, hub, h), st.twalk(rs, only, hub, tl))
 
 # What each decision `Up.next` makes keeps
 # (laws/PathTargetRecordedAsGiven.bend,
@@ -1367,9 +1398,9 @@ def kp_known(ok, only, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, R):
       kp_stop(pn, pe, pb, hb, hbpa, hbpv, ods, ots, "ez: no dependency or tool named " ++ only, [],
         D2.ignore.said(Up.text.said(rs, Up.Ignore{})), R)
     case True{}:
-      kp_pins(Up.deps.walk(rs, only, M.hub.or(hb), ods), Up.tools.walk(rs, only, ots), rs,
+      kp_pins(Up.deps.walk(rs, only, M.hub.or(hb), ods), Up.tools.walk(rs, only, M.hub.or(hb), ots), rs,
         pn, pe, pb, hb, hbpa, hbpv, ods, ots, R, st.walk(rs, only, M.hub.or(hb), ods),
-        st.twalk(rs, only, ots))
+        st.twalk(rs, only, M.hub.or(hb), ots))
 
 # LAW: every decision `ez lock --upgrade` makes keeps what `kp.next` says of
 # the ledger it read

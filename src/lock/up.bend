@@ -8,7 +8,8 @@
 # A git dependency with a tag is re-resolved to that tag; one with only a
 # commit fast-forwards to the default branch tip when the pin is an ancestor
 # of it. A hub dependency moves to the newest version the hub names
-# (`dep.newer`, laws/UpgradeMovesHub.bend). `--package` selects one dependency
+# (`dep.newer`, laws/UpgradeMovesHub.bend), and so does a hub tool (`tool.as`,
+# laws/UpgradeMovesHubTool.bend). `--package` selects one dependency
 # or tool, and no other entry is asked about. A tool
 # pin with no commit or no NAR hash is filled here and nowhere else. A moved
 # dependency marked `vendor = true` has its new tree committed under
@@ -1211,32 +1212,45 @@ def tool.short(short: Bool, +rs: List<&2, Reply>, +tool: M.Cli) -> Pinned:
     case False{}:
       tool.aim(U.aim(True{}, M.tool.source(tool)), rs, tool)
 
-# a selected tool in no git repo: one a hub name pins is left where it is, and
-# one with neither cannot be pinned
-def tool.held(none: Bool, +tool: M.Cli) -> Pinned:
+# a tool, at the source a dependency on what it is built from came to. It
+# keeps the program it builds, and ez.toml names a hub tool's version alone:
+# the lock finds its hash (laws/HubToolLocked.bend).
+def tool.as(fate: Fate, tool: M.Cli) -> Pinned:
+  match fate:
+    case Became{dep, _old, _new, _edits, moved, says, _trees}:
+      M.Cli{name, entry, bin, _src} = tool
+      Pinned{M.Cli{name, entry, bin, M.source.dep(dep)}, moved, says}
+    case Waits{asks}:
+      PinWait{asks}
+    case Halts{why}:
+      PinHalt{why}
+
+# a selected tool in no git repo: one a hub name pins moves as a dependency
+# on it does, and one with neither cannot be pinned
+def tool.held(none: Bool, +rs: List<&2, Reply>, +only: String, +hub: String, +tool: M.Cli) -> Pinned:
   match none:
     case False{}:
-      Pinned{tool, False{}, []}
+      tool.as(dep.hold(True{}, rs, only, hub, M.Dep{M.tool.name(tool), "", "", M.tool.source(tool)}), tool)
     case True{}:
       PinHalt{"ez: tools." ++ M.tool.name(tool) ++ " names no hub and no git"}
 
 # a selected tool names a repo, and is asked whether it moved, or it does not
-def tool.git(git: Bool, +rs: List<&2, Reply>, +tool: M.Cli) -> Pinned:
+def tool.git(git: Bool, +rs: List<&2, Reply>, +only: String, +hub: String, +tool: M.Cli) -> Pinned:
   match git:
     case False{}:
-      tool.held(String.is_empty(M.source.nv(M.tool.source(tool))), tool)
+      tool.held(String.is_empty(M.source.nv(M.tool.source(tool))), rs, only, hub, tool)
     case True{}:
       +src = M.tool.source(tool)
       tool.short(Bool.or(String.is_empty(M.source.rev(src)),
         String.is_empty(M.source.nar(src))), rs, tool)
 
 # a selected tool is asked; the others are left
-def tool.sel(sel: Bool, +rs: List<&2, Reply>, +tool: M.Cli) -> Pinned:
+def tool.sel(sel: Bool, +rs: List<&2, Reply>, +only: String, +hub: String, +tool: M.Cli) -> Pinned:
   match sel:
     case False{}:
       Pinned{tool, False{}, []}
     case True{}:
-      tool.git(M.source.is_git(M.tool.source(tool)), rs, tool)
+      tool.git(M.source.is_git(M.tool.source(tool)), rs, only, hub, tool)
 
 # every tool after the upgrade, as `Deps` is for dependencies
 type Tools is Data:
@@ -1256,13 +1270,13 @@ def tools.join(pinned: Pinned, rest: Tools) -> Tools:
       Tools{ts, any, sy, asks, halt.why(why)}
 
 # every tool, in the order the ledger wrote them
-def tools.walk(+rs: List<&2, Reply>, +only: String, ts: List<&2, M.Cli>) -> Tools:
+def tools.walk(+rs: List<&2, Reply>, +only: String, +hub: String, ts: List<&2, M.Cli>) -> Tools:
   match ts:
     case []:
       Tools{[], False{}, [], [], ""}
     case +h <> t:
-      tools.join(tool.sel(U.chosen(only, M.tool.name(h)), rs, h),
-        tools.walk(rs, only, t))
+      tools.join(tool.sel(U.chosen(only, M.tool.name(h)), rs, only, hub, h),
+        tools.walk(rs, only, hub, t))
 
 # ---------------------------------------------------------------------------
 # what the upgrade writes around the lock
@@ -1452,7 +1466,7 @@ def known(ok: Bool, +only: String, +rs: List<&2, Reply>, +old: M.Manifest) -> Ne
       stopped(M.Good{old}, "ez: no dependency or tool named " ++ only, [])
     case True{}:
       M.Manifest{_name, _entry, _bin, +hub, +pubas, +pubver, +ds, +ts} = old
-      pins(deps.walk(rs, only, M.hub.or(hub), ds), tools.walk(rs, only, ts), rs, old)
+      pins(deps.walk(rs, only, M.hub.or(hub), ds), tools.walk(rs, only, M.hub.or(hub), ts), rs, old)
 
 # `ez lock --upgrade [--package only]` over the ledger and the answers so far.
 # A ledger that does not parse is the plain lock's refusal.

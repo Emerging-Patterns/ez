@@ -706,7 +706,7 @@ law next_kept.known:
   for +ods: List<&2, M.Dep>
   for +ots: List<&2, M.Cli>
   for pre: {f(M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv,
-    deps.of(Up.deps.walk(rs, only, M.hub.or(hb), ods)), tools.of(Up.tools.walk(rs, only, ots))}})
+    deps.of(Up.deps.walk(rs, only, M.hub.or(hb), ods)), tools.of(Up.tools.walk(rs, only, M.hub.or(hb), ots))}})
     == f(M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}) : A}
   {f(Up.next.model(Up.known(ok, only, rs, M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots})))
     == f(M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}) : A}
@@ -716,7 +716,7 @@ def next_kept.known(A, f, ok, only, rs, pn, pe, pb, hb, hbpa, hbpv, ods, ots, pr
     case False{}:
       {==}
     case True{}:
-      pins_kept(A, f, Up.deps.walk(rs, only, M.hub.or(hb), ods), Up.tools.walk(rs, only, ots), rs,
+      pins_kept(A, f, Up.deps.walk(rs, only, M.hub.or(hb), ods), Up.tools.walk(rs, only, M.hub.or(hb), ots), rs,
         pn, pe, pb, hb, hbpa, hbpv, ods, ots, pre)
 
 # LAW: whatever `--package` named and whatever the remote said, the model an
@@ -736,7 +736,7 @@ law next_kept:
   for +ods: List<&2, M.Dep>
   for +ots: List<&2, M.Cli>
   for pre: {f(M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv,
-    deps.of(Up.deps.walk(rs, only, M.hub.or(hb), ods)), tools.of(Up.tools.walk(rs, only, ots))}})
+    deps.of(Up.deps.walk(rs, only, M.hub.or(hb), ods)), tools.of(Up.tools.walk(rs, only, M.hub.or(hb), ots))}})
     == f(M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}) : A}
   {f(Up.next.model(Up.next(only, M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}, rs)))
     == f(M.Good{M.Manifest{pn, pe, pb, hb, hbpa, hbpv, ods, ots}}) : A}

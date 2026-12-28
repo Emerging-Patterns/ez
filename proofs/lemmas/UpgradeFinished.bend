@@ -61,6 +61,16 @@ def bad.of(dd: Up.Deps) -> String:
   Up.Deps{_ds, _ss, _es, _m, _sy, _tr, _asks, bad} = dd
   bad
 
+# the questions a tool walk leaves open
+def tool.asks(tt: Up.Tools) -> List<&2, Up.Ask>:
+  Up.Tools{_ts, _m, _sy, asks, _bad} = tt
+  asks
+
+# why a tool walk refuses, "" when it does not
+def tool.bad(tt: Up.Tools) -> String:
+  Up.Tools{_ts, _m, _sy, _asks, bad} = tt
+  bad
+
 # LAW: once both walks are done
 law fin.pins:
   for Q: Up.Next -> Type
@@ -68,7 +78,8 @@ law fin.pins:
   for tt: Up.Tools
   for +rs: List<&2, Up.Reply>
   for +old: M.Manifest
-  for qd: {asks.of(dd) == [] : List<&2, Up.Ask>} -> {String.is_empty(bad.of(dd)) == True{} : Bool} -> @+ig:String ->
+  for qd: {asks.of(dd) == [] : List<&2, Up.Ask>} -> {String.is_empty(bad.of(dd)) == True{} : Bool} ->
+    {tool.asks(tt) == [] : List<&2, Up.Ask>} -> {String.is_empty(tool.bad(tt)) == True{} : Bool} -> @+ig:String ->
     @fs:List<&2, Up.Found> -> {String.is_empty(Up.next.stop(Up.done(old, dd, tt, ig, fs))) == True{} : Bool} ->
     Q(Up.done(old, dd, tt, ig, fs))
   for se: {String.is_empty(Up.next.stop(Up.pins(dd, tt, rs, old))) == True{} : Bool}
@@ -90,7 +101,7 @@ def fin.pins(Q, dd, tt, rs, old, qd, se):
         old)), se)
     case Up.Deps{+ds, +ss, +es, +dm, +dsy, +dtr, [], SNil{}} Up.Tools{+ts, +tm, +tsy, [], SNil{}}:
       fin.ignore(Q, Up.text.said(rs, Up.Ignore{}), Up.ask.srcs(List.is_empty(&2, U.Swap, es), rs), old,
-        Up.Deps{ds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{ts, tm, tsy, [], ""}, qd({==})({==}), se)
+        Up.Deps{ds, ss, es, dm, dsy, dtr, [], ""}, Up.Tools{ts, tm, tsy, [], ""}, qd({==})({==})({==})({==}), se)
 
 # LAW: once `--package` is known to name something
 law fin.known:
@@ -107,11 +118,14 @@ law fin.known:
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
   for qd: {asks.of(Up.deps.walk(rs, only, M.hub.or(hub), ds)) == [] : List<&2, Up.Ask>} ->
-    {String.is_empty(bad.of(Up.deps.walk(rs, only, M.hub.or(hub), ds))) == True{} : Bool} -> @+ig:String ->
+    {String.is_empty(bad.of(Up.deps.walk(rs, only, M.hub.or(hub), ds))) == True{} : Bool} ->
+    {tool.asks(Up.tools.walk(rs, only, M.hub.or(hub), ts)) == [] : List<&2, Up.Ask>} ->
+    {String.is_empty(tool.bad(Up.tools.walk(rs, only, M.hub.or(hub), ts))) == True{} : Bool} -> @+ig:String ->
     @fs:List<&2, Up.Found> -> {String.is_empty(Up.next.stop(Up.done(M.Manifest{name, entry, bin, hub, pa, pv, ds, ts},
-      Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), ig, fs))) == True{} : Bool} ->
+      Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, M.hub.or(hub),
+        ts), ig, fs))) == True{} : Bool} ->
     Q(Up.done(M.Manifest{name, entry, bin, hub, pa, pv, ds, ts}, Up.deps.walk(rs, only, M.hub.or(hub), ds),
-      Up.tools.walk(rs, only, ts), ig, fs))
+      Up.tools.walk(rs, only, M.hub.or(hub), ts), ig, fs))
   for se: {String.is_empty(Up.next.stop(Up.known(k, only, rs, M.Manifest{name, entry, bin, hub, pa, pv, ds, ts})))
     == True{} : Bool}
   Q(Up.known(k, only, rs, M.Manifest{name, entry, bin, hub, pa, pv, ds, ts}))
@@ -121,5 +135,5 @@ def fin.known(Q, k, only, rs, name, entry, bin, hub, pa, pv, ds, ts, qd, se):
     case False{}:
       Eq.bit.absurd(&1, Q(Up.known(False{}, only, rs, M.Manifest{name, entry, bin, hub, pa, pv, ds, ts})), se)
     case True{}:
-      fin.pins(Q, Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), rs,
+      fin.pins(Q, Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, M.hub.or(hub), ts), rs,
         M.Manifest{name, entry, bin, hub, pa, pv, ds, ts}, qd, se)

@@ -245,7 +245,7 @@ def known_leaves(ok, only, rs, old):
     case True{}:
       match old:
         case M.Manifest{+name, +entry, +bin, +hub, +pa, +pv, +ds, +ts}:
-          pins_leaves(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), rs,
+          pins_leaves(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, M.hub.or(hub), ts), rs,
             M.Manifest{name, entry, bin, hub, pa, pv, ds, ts})
 
 # LAW: so every decision an upgrade makes is one

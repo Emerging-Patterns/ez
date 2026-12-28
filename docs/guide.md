@@ -513,8 +513,8 @@ names the command that fills it, `ez lock --upgrade --package bolt`.
 
 ## Upgrade
 
-`ez lock --upgrade` moves hub dependencies to their newest versions, re-pins
-git dependencies and `[tools.*]` pins, then writes the lock. `--package NAME`
+`ez lock --upgrade` moves hub dependencies and hub tools to their newest
+versions, re-pins git ones, then writes the lock. `--package NAME`
 limits that to one dependency or one tool, and every other ledger entry keeps
 its version, rev, tag and hash (EZ-RES-6).
 
@@ -531,8 +531,10 @@ its version, rev, tag and hash (EZ-RES-6).
   stays, since that is how a project keeps an older version. `--package
   snap-old` moves it. Two names for one version stop the upgrade, since the
   same import lines would move for both: `ez remove` one of them first.
-- A tool pinned by its hub name does not move. Edit the version in ez.toml and
-  run `ez lock`.
+- A tool pinned by its hub name moves the same way, and keeps its `entry` and
+  `bin`. One under a name of its own, `[tools.bolt-old]` for a `bolt`, stays
+  until `--package bolt-old` names it. To take another version, edit it in
+  ez.toml and run `ez lock`.
 - An empty tool pin is filled, its tag re-resolved and its `narHash` filled,
   the way a git dependency's is.
 - A pinned commit whose tree no longer hashes to the pin is a drift, and
@@ -829,8 +831,9 @@ files must be in ez.toml, or `ez lock` refuses. `ez lock` and `ez fetch`
 write `BEND_LIB/names/<name>@<version>`, the file bend reads a name from, so
 bend never asks the hub at build time; `ez fetch` rewrites one that names
 another hash and says so. `ez doctor` fails when a names file is missing or
-names another hash. A name is a pin: `ez lock --upgrade` does not move it,
-since the hub cannot list a name's versions. `ez add <name>@<version>` does.
+names another hash. A name is a pin, so a plain `ez lock` never moves it:
+`ez lock --upgrade` moves it to the newest version, and
+`ez add <name>@<version>` to the one you say.
 
 ## Publish
 

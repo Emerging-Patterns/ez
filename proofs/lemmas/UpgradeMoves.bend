@@ -903,7 +903,7 @@ def mv.model_known(k, t, rs, only, n, name, entry, bin, hub, hubpa, hubpv, ds, t
     case False{}:
       self
     case True{}:
-      mv.model_pins(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), t, rs,
+      mv.model_pins(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, M.hub.or(hub), ts), t, rs,
         n, name, entry, bin, hub, hubpa, hubpv, ds, ts, wk, self)
 
 # The upgrade's refusals. A pin whose fate refuses makes the walk refuse,
@@ -1250,7 +1250,7 @@ def mv.known_stop(k, rs, only, name, entry, bin, hub, hubpa, hubpv, ds, ts, wb):
     case False{}:
       {==}
     case True{}:
-      mv.pins_stop(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), rs, name,
+      mv.pins_stop(Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, M.hub.or(hub), ts), rs, name,
         entry, bin, hub, hubpa, hubpv, ds, ts, wb)
 
 # LAW: an upgrade that stops is a lock that refuses
@@ -2100,7 +2100,8 @@ def mv.reach_known(look, k, rs, only, tip, n, name, entry, bin, hub, hubpa, hubp
     case False{}:
       Eq.bit.absurd(&2, {String.eq(seen(look, M.find(ds, n)), tip) == True{} : Bool}, se)
     case True{}:
-      mv.reach_pins(look, Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, ts), rs, tip,
+      mv.reach_pins(look, Up.deps.walk(rs, only, M.hub.or(hub), ds), Up.tools.walk(rs, only, M.hub.or(hub), ts), rs,
+        tip,
         n, name, entry, bin, hub, hubpa, hubpv, ds, ts, wk, se)
 
 # LAW: in any ledger an upgrade reads, a pin whose fate reaches the tip is at
