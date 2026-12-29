@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.51.0](https://github.com/Emerging-Patterns/ez/compare/v1.50.0...v1.51.0) (2026-12-29)
+
+
+### Performance Improvements
+
+* ez tool run reads a tool's lock once a round ([#257](https://github.com/Emerging-Patterns/ez/issues/257)) ([9574b5d](https://github.com/Emerging-Patterns/ez/commit/9574b5dee26913ad8293febb4b0f118d06ff05d9))
+
 ## [1.50.0](https://github.com/Emerging-Patterns/ez/compare/v1.49.0...v1.50.0) (2026-12-29)
 
 
