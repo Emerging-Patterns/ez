@@ -690,25 +690,31 @@ def ask.hashes(as: List<&2, W.Ask>) -> List<&2, String>:
 # the lock, once every name the lock planner asks about is known: when none
 # is left, what it decided; when some are, their files are not under
 # BEND_LIB, and doctor does not ask the hub for them
-def fresh.named(as: List<&2, W.Ask>, +lw: W.World, +text: String) -> Note:
+def fresh.named(as: List<&2, W.Ask>, decided: Unit -> P.Doc, +text: String) -> Note:
   match as:
     case []:
-      fresh.doc(P.decide(W.inputs(lw)), text)
+      fresh.doc(decided(Unit{}), text)
     case h <> t:
       Note{True{}, DW.lockfile() ++ ": not checked, since BEND_LIB lacks names/" ++
         String.join(ask.hashes(h <> t), " names/") ++ " and doctor does not use the network"}
 
-# the lock, once every question the lock planner asks is known: when none is
-# left, its names, then what it decided; when some are, they are about
+# the lock, once every package the lock planner asks about is known: when none
+# is left, its names, then what it decided; when some are, they are about
 # packages BEND_LIB does not hold as they were published, and doctor does not
 # ask the network for them
-def fresh.away(as: List<&2, W.Ask>, +lw: W.World, +text: String) -> Note:
+def fresh.away(as: List<&2, W.Ask>, names: List<&2, W.Ask>, decided: Unit -> P.Doc, +text: String) -> Note:
   match as:
     case []:
-      fresh.named(P.wants.names(lw), lw, text)
+      fresh.named(names, decided, text)
     case h <> t:
       Note{True{}, DW.lockfile() ++ ": not checked, since BEND_LIB lacks " ++
         String.join(ask.hashes(h <> t), " ") ++ " or holds other files under it; run ez fetch"}
+
+# the lock, by what the lock planner still asks. What it decided is worked out
+# only when it asks nothing.
+def fresh.open(open: P.Open, decided: Unit -> P.Doc, +text: String) -> Note:
+  P.Open{pkgs, names} = open
+  fresh.away(pkgs, names, decided, text)
 
 # the check over the sources git listed. Sources git could not list are the
 # drift report's to say.
@@ -716,7 +722,7 @@ def fresh.listing(+world: DW.World, listing: W.Listing, +text: String) -> List<&
   match listing:
     case W.Listed{fs}:
       +lw = relock(world, fs)
-      [fresh.away(P.wants(lw), lw, text)]
+      [fresh.open(P.open(lw), _u => P.decided(lw), text)]
     case W.Unlisted{_why}:
       []
 
@@ -763,9 +769,14 @@ def names.asked(as: List<&2, W.Ask>) -> List<&2, DW.Ask>:
     case h <> t:
       DW.Name{W.ask.hash(h)} <> names.asked(t)
 
-# the lock questions over the sources git listed, packages and then names
-def trees.world(+lw: W.World) -> List<&2, DW.Ask>:
-  List.append(&2, DW.Ask, trees.asked(P.wants(lw)), names.asked(P.wants.names(lw)))
+# what the lock planner still asks, packages and then names
+def trees.open(open: P.Open) -> List<&2, DW.Ask>:
+  P.Open{pkgs, names} = open
+  List.append(&2, DW.Ask, trees.asked(pkgs), names.asked(names))
+
+# the lock questions over the sources git listed
+def trees.world(lw: W.World) -> List<&2, DW.Ask>:
+  trees.open(P.open(lw))
 
 def trees.listing(
   ledger: Maybe<&2, Book.Book>,
@@ -828,7 +839,23 @@ def ledger.seen(ledger: M.Read) -> M.Read:
       M.Good{M.Manifest{n, e, b, h, pa, pv, ds, []}}
 
 # the toolchain, the ledger, the lock and the library, each on its line, and
-# the lock check's line after them
+# the lock check's line after them. `lk` is what the lock turned out to be, and
+# `ns` the names it records.
+def head.lines(
+  +ledger: M.Read,
+  +cc: String,
+  +lib: String,
+  +lk: Locked,
+  +ns: List<&2, L.Name>,
+  +rs: List<&2, DW.Reply>,
+  cs: List<&2, Note>
+) -> List<&2, Note>:
+  List.append(&2, Note, toolchain(cc, rs),
+    List.append(&2, Note,
+      [ledger.note(ledger), lock.note(deps.count(ledger), lk),
+        lib.note(lib.at(lib), locked.hashes(lk), ns, rs)], cs))
+
+# those lines, over the lock's text
 def head.notes(
   +ledger: M.Read,
   +cc: String,
@@ -837,11 +864,7 @@ def head.notes(
   +rs: List<&2, DW.Reply>,
   cs: List<&2, Note>
 ) -> List<&2, Note>:
-  +lk = locked.of(lock)
-  List.append(&2, Note, toolchain(cc, rs),
-    List.append(&2, Note,
-      [ledger.note(ledger), lock.note(deps.count(ledger), lk),
-        lib.note(lib.at(lib), locked.hashes(lk), lock.names(lock), rs)], cs))
+  head.lines(ledger, cc, lib, locked.of(lock), lock.names(lock), rs, cs)
 
 # every line doctor says, in order: the toolchain, the ledger, the lock, the
 # library, the lock check, and last the drift report over the sources as they
@@ -974,11 +997,16 @@ def names.asks(ns: List<&2, L.Name>) -> List<&2, DW.Ask>:
     case L.Name{nv, _hash} <> t:
       DW.Name{nv} <> names.asks(t)
 
-# every question doctor asks on what a World read, besides the lock check's
-def asks.of(ledger: M.Read, +cc: String, +lib: String, +lock: Maybe<&2, String>) -> List<&2, DW.Ask>:
+# every question doctor asks on what a World read, besides the lock check's,
+# once it is known what the lock is and which names it records
+def asks.lines(ledger: M.Read, +cc: String, +lib: String, lk: Locked, ns: List<&2, L.Name>) -> List<&2, DW.Ask>:
   List.append(&2, DW.Ask, probe.asks(programs(cc)),
-    List.append(&2, DW.Ask, lib.asks(lib.at(lib), locked.hashes(locked.of(lock))),
-      List.append(&2, DW.Ask, names.asks(lock.names(lock)), sources.asks(ledger))))
+    List.append(&2, DW.Ask, lib.asks(lib.at(lib), locked.hashes(lk)),
+      List.append(&2, DW.Ask, names.asks(ns), sources.asks(ledger))))
+
+# those questions, over the lock's text
+def asks.of(ledger: M.Read, +cc: String, +lib: String, +lock: Maybe<&2, String>) -> List<&2, DW.Ask>:
+  asks.lines(ledger, cc, lib, locked.of(lock), lock.names(lock))
 
 # the questions still open, or the plan once there are none
 type Step is Data:

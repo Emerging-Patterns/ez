@@ -39,6 +39,7 @@ import ./proofs/DirIsJoinedClimb.bend as PDirIsJoinedClimb
 import ./proofs/DirtyTargetRebuilt.bend as PDirtyTargetRebuilt
 import ./proofs/DoctorJudgesLock.bend as PDoctorJudgesLock
 import ./proofs/DoctorNeedsLedger.bend as PDoctorNeedsLedger
+import ./proofs/DoctorReadsOnce.bend as PDoctorReadsOnce
 import ./proofs/DoctorRefusesUnread.bend as PDoctorRefusesUnread
 import ./proofs/DoctorReportsDrift.bend as PDoctorReportsDrift
 import ./proofs/DoctorWritesNothing.bend as PDoctorWritesNothing
@@ -107,6 +108,7 @@ import ./proofs/LicenseDirNamed.bend as PLicenseDirNamed
 import ./proofs/LicenseDirRefused.bend as PLicenseDirRefused
 import ./proofs/LicenseGoesAlong.bend as PLicenseGoesAlong
 import ./proofs/LineNeverRunsHelp.bend as PLineNeverRunsHelp
+import ./proofs/LockChecksTreesOnce.bend as PLockChecksTreesOnce
 import ./proofs/LockedHubTreeRead.bend as PLockedHubTreeRead
 import ./proofs/LockHoldsEveryImport.bend as PLockHoldsEveryImport
 import ./proofs/LockIdempotent.bend as PLockIdempotent
@@ -115,8 +117,10 @@ import ./proofs/LockKeepsWhatItFetched.bend as PLockKeepsWhatItFetched
 import ./proofs/LockLaysItsNames.bend as PLockLaysItsNames
 import ./proofs/LockNamesHub.bend as PLockNamesHub
 import ./proofs/LockPinsReadBack.bend as PLockPinsReadBack
+import ./proofs/LockReadsSourceFronts.bend as PLockReadsSourceFronts
 import ./proofs/LockRecordsItsPins.bend as PLockRecordsItsPins
 import ./proofs/LockReproducible.bend as PLockReproducible
+import ./proofs/LockWalksOnceARound.bend as PLockWalksOnceARound
 import ./proofs/LookupFindsFirstDependency.bend as PLookupFindsFirstDependency
 import ./proofs/LostNameReadFromImports.bend as PLostNameReadFromImports
 import ./proofs/ManifestIgnoresFileOrder.bend as PManifestIgnoresFileOrder

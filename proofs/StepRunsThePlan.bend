@@ -23,6 +23,7 @@ import ../src/add/plan.bend as AP
 import ../src/add/relock.bend as AR
 import ../src/ws/relock.bend as Rel
 import ../laws/StepRunsThePlan.bend as Laws
+import ./lemmas/LeanWalk.bend as N
 
 # `ez fetch`. The step and the plan take the ledger and the lock apart the
 # same way, so each lemma follows one of them a level down.
@@ -223,14 +224,14 @@ law lock_pkgs_ran:
   {Laws.ran.lock(P.step.pkgs(asks, names, nx, listing, replies), U.Alone{}, world,
     P.plan.of(nx, listing, replies)) == P.plan.of(nx, listing, replies) : P.Plan}
 
-def lock_pkgs_ran(asks, names, _nx, _listing, _replies, _world):
+def lock_pkgs_ran(asks, names, nx, listing, replies, _world):
   match asks:
     case _h <> _t:
       {==}
     case []:
       match names:
         case []:
-          {==}
+          N.plan_lean(nx, listing, replies)
         case _h <> _t:
           {==}
 
@@ -248,6 +249,11 @@ law lock_ups_ran:
 def lock_ups_ran(ups, here, nx, listing, replies, world):
   match ups:
     case []:
+      %Equal.sym(P.Step, P.step.ups([], here, nx, listing, replies),
+        P.step.pkgs(P.wants.of(here, nx, listing, replies), P.names.wants.of(nx, listing, replies), nx,
+          listing, replies), N.step_lean(here, nx, listing, replies))
+        : {Laws.ran.lock(_, U.Alone{}, world, P.plan.of(nx, listing, replies)) == P.plan.of(nx, listing, replies)
+          : P.Plan}
       lock_pkgs_ran(P.wants.of(here, nx, listing, replies), P.names.wants.of(nx, listing, replies), nx,
         listing, replies, world)
     case _h <> _t:

@@ -23,6 +23,7 @@ import ./lemmas/AddPlanEffects.bend as M1
 import ./lemmas/LockPlannerFacts.bend as M2
 import ./lemmas/PlanEffectFacts.bend as M3
 import ./lemmas/UpgradeKeeps.bend as M4
+import ./lemmas/LeanWalk.bend as N
 
 # ---------------------------------------------------------------------------
 # a source as it was given, and asked anchored
@@ -143,6 +144,10 @@ law an.ups:
 def an.ups(us, here, nx, listing, replies):
   match us:
     case []:
+      %Equal.sym(P.Step, P.step.ups([], here, nx, listing, replies),
+        P.step.pkgs(P.wants.of(here, nx, listing, replies), P.names.wants.of(nx, listing, replies), nx,
+          listing, replies), N.step_lean(here, nx, listing, replies))
+        : {Laws.pkgs.anchored(here, W.next.origins(nx), Laws.step.pkgs(_)) == True{} : Bool}
       an.pkgs(P.wants.of(here, nx, listing, replies), P.names.wants.of(nx, listing, replies), here,
         W.next.origins(nx), nx, listing, replies,
         an.stop(String.is_empty(Up.next.stop(nx)), here, Up.next.model(nx),
@@ -218,6 +223,10 @@ law an.ups.asks:
 def an.ups.asks(us, here, nx, listing, replies):
   match us:
     case []:
+      %Equal.sym(P.Step, P.step.ups([], here, nx, listing, replies),
+        P.step.pkgs(P.wants.of(here, nx, listing, replies), P.names.wants.of(nx, listing, replies), nx,
+          listing, replies), N.step_lean(here, nx, listing, replies))
+        : {Laws.queries.asks(Laws.step.queries(_)) == [] : List<&2, Up.Ask>}
       Equal.cong(List<&2, P.Query>, List<&2, Up.Ask>, qs => Laws.queries.asks(qs),
         Laws.step.queries(P.step.pkgs(P.wants.of(here, nx, listing, replies),
           P.names.wants.of(nx, listing, replies), nx, listing, replies)), [],
@@ -238,6 +247,10 @@ law an.ups.anch:
 def an.ups.anch(us, here, nx, listing, replies):
   match us:
     case []:
+      %Equal.sym(P.Step, P.step.ups([], here, nx, listing, replies),
+        P.step.pkgs(P.wants.of(here, nx, listing, replies), P.names.wants.of(nx, listing, replies), nx,
+          listing, replies), N.step_lean(here, nx, listing, replies))
+        : {Laws.queries.anchored(here, Laws.step.queries(_)) == True{} : Bool}
       Equal.cong(List<&2, P.Query>, Bool, qs => Laws.queries.anchored(here, qs),
         Laws.step.queries(P.step.pkgs(P.wants.of(here, nx, listing, replies),
           P.names.wants.of(nx, listing, replies), nx, listing, replies)), [],

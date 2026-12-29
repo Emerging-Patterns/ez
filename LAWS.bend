@@ -63,6 +63,7 @@ import ./laws/DirIsJoinedClimb.bend as DirIsJoinedClimb
 import ./laws/DirtyTargetRebuilt.bend as DirtyTargetRebuilt
 import ./laws/DoctorJudgesLock.bend as DoctorJudgesLock
 import ./laws/DoctorNeedsLedger.bend as DoctorNeedsLedger
+import ./laws/DoctorReadsOnce.bend as DoctorReadsOnce
 import ./laws/DoctorRefusesUnread.bend as DoctorRefusesUnread
 import ./laws/DoctorReportsDrift.bend as DoctorReportsDrift
 import ./laws/DoctorWritesNothing.bend as DoctorWritesNothing
@@ -131,6 +132,7 @@ import ./laws/LicenseDirNamed.bend as LicenseDirNamed
 import ./laws/LicenseDirRefused.bend as LicenseDirRefused
 import ./laws/LicenseGoesAlong.bend as LicenseGoesAlong
 import ./laws/LineNeverRunsHelp.bend as LineNeverRunsHelp
+import ./laws/LockChecksTreesOnce.bend as LockChecksTreesOnce
 import ./laws/LockedHubTreeRead.bend as LockedHubTreeRead
 import ./laws/LockHoldsEveryImport.bend as LockHoldsEveryImport
 import ./laws/LockIdempotent.bend as LockIdempotent
@@ -139,8 +141,10 @@ import ./laws/LockKeepsWhatItFetched.bend as LockKeepsWhatItFetched
 import ./laws/LockLaysItsNames.bend as LockLaysItsNames
 import ./laws/LockNamesHub.bend as LockNamesHub
 import ./laws/LockPinsReadBack.bend as LockPinsReadBack
+import ./laws/LockReadsSourceFronts.bend as LockReadsSourceFronts
 import ./laws/LockRecordsItsPins.bend as LockRecordsItsPins
 import ./laws/LockReproducible.bend as LockReproducible
+import ./laws/LockWalksOnceARound.bend as LockWalksOnceARound
 import ./laws/LookupFindsFirstDependency.bend as LookupFindsFirstDependency
 import ./laws/LostNameReadFromImports.bend as LostNameReadFromImports
 import ./laws/ManifestIgnoresFileOrder.bend as ManifestIgnoresFileOrder

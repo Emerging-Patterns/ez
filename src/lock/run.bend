@@ -1,19 +1,20 @@
 # lock/run: the interpreter for `ez lock`. It reads the ledger and the
-# committed sources into a World, then loops: it asks the planner
-# (lock/plan.bend) what is still open, answers each question by IO, and adds
-# the answers to the World, until nothing is left to ask. Then it runs the
-# planner's plan. It decides nothing: which packages to read, whether their
-# bytes are the ones the ledger names, where an upgrade moves a pin, and what
-# is written are the planner's. That it reads and executes faithfully is
-# trusted in ez/app.bend. A hub package is read from its tree under BEND_LIB
-# when `W.laid.hub` says that tree answers for the hub, and fetched
-# otherwise. It answers a name's question by asking the hub once, and the
-# lock's by reading ez.lock.toml. Under `--upgrade` it also answers the
-# upgrade's questions (lock/up.bend): what git prints for refs, the default
-# branch and tags, ancestry, checkouts at a rev, the hub's manifest for a
-# moved hash, `.gitignore`, and the project's sources. A new checkout's package is walked
-# from its entry here, by `K.pkg_of`, which is interpreter code trusted
-# in ez/app.bend until `ez add` is converted.
+# committed sources, no further than a lock needs them (lock/front.bend), into
+# a World, then loops: it asks the planner (lock/plan.bend) what is still
+# open, answers each question by IO, and adds the answers to the World, with
+# what was worked out from each (lock/heard.bend), until nothing is left to
+# ask. Then it runs the planner's plan. It decides nothing: which packages to
+# read, whether their bytes are the ones the ledger names, where an upgrade
+# moves a pin, and what is written are the planner's. That it reads and
+# executes faithfully is trusted in ez/app.bend. A hub package is read from
+# its tree under BEND_LIB when `H.laid` says that tree answers for the hub,
+# and fetched otherwise. It answers a name's question by asking the hub once,
+# and the lock's by reading ez.lock.toml. Under `--upgrade` it also answers
+# the upgrade's questions (lock/up.bend): what git prints for refs, the
+# default branch and tags, ancestry, checkouts at a rev, the hub's manifest
+# for a moved hash, `.gitignore`, and the project's sources. A new checkout's
+# package is walked from its entry here, by `K.pkg_of`, which is interpreter
+# code trusted in ez/app.bend until `ez add` is converted.
 import Base
 import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
@@ -31,6 +32,8 @@ import ./world.bend as W
 import ./book.bend as Book
 import ./up.bend as Up
 import ./plan.bend as Plan
+import ./heard.bend as H
+import ./front.bend as Front
 import ../ws/run.bend as WsRun
 import ../ws/up.bend as WsUp
 import ../ws/joint.bend as J
@@ -89,6 +92,76 @@ def read.listing() -> IO(W.Listing):
     +out : String <- R.exec(["git", "-c", "core.quotepath=off", "ls-files",
       "--", "*.bend"])
     listed(R.ok(out), R.text(out))
+
+# a source's front when it holds the whole header, or what a longer read gives
+def front.or(ended: Bool, front: String, longer: Unit -> IO(String)) -> IO(String):
+  match ended:
+    case True{}:
+      IO.pure(String, front)
+    case False{}:
+      longer(Unit{})
+
+# how many bytes of a source are read, and how many the next time when its
+# header does not end in them, before the whole file is
+def front.sizes() -> List<&2, U32>:
+  [2048, 8192]
+
+# a source read to the end of its header at least
+def read.front(+at: String, sizes: List<&2, U32>) -> IO(String):
+  match sizes:
+    case []:
+      do IO<String>:
+        m : Maybe<&2, String> <- F.read(at)
+        return F.text_of(m)
+    case n <> t:
+      do IO<String>:
+        +front : String <- F.front(at, n)
+        front.or(Front.ended(front), front, _u => read.front(at, t))
+
+# a listed path's source, read so, in front of the rest, when a lock takes
+# anything from it. A committed package's is not read. One that imports no
+# package is let go before the next is read, so the texts are never all held.
+def fronts.put(vendored: Bool, +at: String, rest: IO(List<&2, W.Source>)) -> IO(List<&2, W.Source>):
+  match vendored:
+    case True{}:
+      rest
+    case False{}:
+      do IO<List<&2, W.Source>>:
+        text : String <- read.front(at, front.sizes())
+        kept : List<&2, W.Source> <- IO.pure(List<&2, W.Source>, Front.kept(W.Source{at, text}))
+        ss : List<&2, W.Source> <- rest
+        return List.append(&2, W.Source, kept, ss)
+
+# every listed path's source, read so
+def fronts.all(ps: List<&2, String>) -> IO(List<&2, W.Source>):
+  match ps:
+    case []:
+      IO.pure(List<&2, W.Source>, [])
+    case +h <> t:
+      fronts.put(Front.vendored(h), h, fronts.all(t))
+
+# what git listed, each source read as far as a plain lock needs it
+def fronts.listed(ok: Bool, +text: String) -> IO(W.Listing):
+  match ok:
+    case True{}:
+      do IO<W.Listing>:
+        fs : List<&2, W.Source> <- fronts.all(Args.nonempty(String.lines(text)))
+        return W.Listed{fs}
+    case False{}:
+      listed(False{}, text)
+
+# every `.bend` file git tracks, as `read.listing` lists them, or, when
+# `fronts` says a lock needs no more, only the ones that import a package,
+# each read to the end of its header at least
+def read.sources(fronts: Bool) -> IO(W.Listing):
+  match fronts:
+    case True{}:
+      do IO<W.Listing>:
+        +out : String <- R.exec(["git", "-c", "core.quotepath=off", "ls-files",
+          "--", "*.bend"])
+        fronts.listed(R.ok(out), R.text(out))
+    case False{}:
+      read.listing()
 
 # ---------------------------------------------------------------------------
 # answering one question
@@ -176,38 +249,71 @@ def manifest.at(+lib: String, +hash: String) -> IO(Maybe<&2, String>):
     m : Maybe<&2, String> <- F.read(dir ++ "/manifest")
     manifest.or(m, dir, hash)
 
+def answer.waited(+ask: W.Ask, wait: IO(W.Answer)) -> IO(H.Heard):
+  do IO<H.Heard>:
+    a : W.Answer <- wait
+    return H.of(W.Reply{ask, a})
+
+# an answer as it was heard, nothing worked out from it
+def answer.plain(+ask: W.Ask, a: IO(IO(W.Answer))) -> IO(IO(H.Heard)):
+  do IO<IO(H.Heard)>:
+    wait : IO(W.Answer) <- a
+    return answer.waited(ask, wait)
+
+# the lock being rewritten, "" when there is none
+def held.read() -> IO(H.Held):
+  do IO<H.Held>:
+    lock : Maybe<&2, String> <- F.read(W.lockfile())
+    return H.hold(F.text_of(lock))
+
+# and when it was read already, that one
+def held.or(held: Maybe<&2, H.Held>) -> IO(H.Held):
+  match held:
+    case Some{lock}:
+      IO.pure(H.Held, lock)
+    case None{}:
+      held.read()
+
 # a hub package, from the tree under BEND_LIB when it answers for the hub, and
 # from the hub when it does not
-def hub.pick(laid: Maybe<&2, W.Answer>, +line: Net.Line, +hub: String, +hash: String) -> IO(IO(W.Answer)):
+def hub.pick(laid: Maybe<&2, H.Heard>, +line: Net.Line, +hub: String, +ask: W.Ask) -> IO(IO(H.Heard)):
   match laid:
-    case Some{answer}:
-      IO.pure(IO(W.Answer), IO.pure(W.Answer, answer))
+    case Some{heard}:
+      IO.pure(IO(H.Heard), IO.pure(H.Heard, heard))
     case None{}:
-      answer.away(W.Answer, Say.dep.hub(hash), answer.hub(line, hub, hash))
+      +hash = W.ask.hash(ask)
+      answer.plain(ask, answer.away(W.Answer, Say.dep.hub(hash), answer.hub(line, hub, hash)))
 
-# a hub package's tree under BEND_LIB, put to `W.laid.hub` with the lock being
+# a hub package's tree under BEND_LIB, put to `H.laid` with the lock being
 # rewritten; one that is not there is asked of the hub
 def hub.seen(
   got: Maybe<&2, String>,
   +lib: String,
   +line: Net.Line,
+  held: Maybe<&2, H.Held>,
   +hub: String,
-  +hash: String
-) -> IO(IO(W.Answer)):
+  +ask: W.Ask
+) -> IO(IO(H.Heard)):
   match got:
     case None{}:
-      hub.pick(None{}, line, hub, hash)
+      hub.pick(None{}, line, hub, ask)
     case Some{+manifest}:
-      do IO<IO(W.Answer)>:
-        lock : Maybe<&2, String> <- F.read(W.lockfile())
-        ss : List<&2, String> <- disk.all(lib ++ "/" ++ hash, L.manifest.files(String.lines(manifest)))
-        hub.pick(W.laid.hub(F.text_of(lock), hub, hash, manifest, ss), line, hub, hash)
+      do IO<IO(H.Heard)>:
+        lock : H.Held <- held.or(held)
+        ss : List<&2, String> <- disk.all(lib ++ "/" ++ W.ask.hash(ask), L.manifest.files(String.lines(manifest)))
+        hub.pick(H.laid(lock, hub, ask, manifest, ss), line, hub, ask)
 
 # a hub package
-def answer.laid(+lib: String, +line: Net.Line, +hub: String, +hash: String) -> IO(IO(W.Answer)):
-  do IO<IO(W.Answer)>:
-    m : Maybe<&2, String> <- manifest.at(lib, hash)
-    hub.seen(m, lib, line, hub, hash)
+def answer.laid(
+  +lib: String,
+  +line: Net.Line,
+  held: Maybe<&2, H.Held>,
+  +hub: String,
+  +ask: W.Ask
+) -> IO(IO(H.Heard)):
+  do IO<IO(H.Heard)>:
+    m : Maybe<&2, String> <- manifest.at(lib, W.ask.hash(ask))
+    hub.seen(m, lib, line, held, hub, ask)
 
 # a tree under BEND_LIB, as it is
 def answer.lib(+dir: String, +manifest: String) -> IO(W.Answer):
@@ -302,16 +408,23 @@ def answer.git(+lib: String, +hash: String, +url: String, +rev: String, +entry: 
     m : Maybe<&2, String> <- manifest.at(lib, hash)
     git.seen(m, lib, hash, url, rev, entry)
 
-# a package, from where its source says
-def answer.pkg(+lib: String, +line: Net.Line, +hash: String, src: L.Src, +hub: String) -> IO(IO(W.Answer)):
+# a package, from where its source says. `ask` is the question.
+def answer.pkg(
+  +lib: String,
+  +line: Net.Line,
+  held: Maybe<&2, H.Held>,
+  src: L.Src,
+  +hub: String,
+  +ask: W.Ask
+) -> IO(IO(H.Heard)):
   match src:
     case L.Hub{}:
-      answer.laid(lib, line, hub, hash)
+      answer.laid(lib, line, held, hub, ask)
     case L.Git{url, rev, entry, _root, _nar, _tag}:
-      IO.pure(IO(W.Answer), answer.git(lib, hash, url, rev, entry))
+      answer.plain(ask, IO.pure(IO(W.Answer), answer.git(lib, W.ask.hash(ask), url, rev, entry)))
     case L.Member{path, _entry}:
-      IO.pure(IO(W.Answer),
-        IO.pure(W.Answer, W.Miss{"ez: the workspace member at " ++ path ++ " was not walked"}))
+      answer.plain(ask, IO.pure(IO(W.Answer),
+        IO.pure(W.Answer, W.Miss{"ez: the workspace member at " ++ path ++ " was not walked"})))
 
 # a name, asked of the hub once: `GET <hub>/name/<nv>`
 def answer.name(+line: Net.Line, +hub: String, +nv: String) -> IO(W.Answer):
@@ -319,49 +432,91 @@ def answer.name(+line: Net.Line, +hub: String, +nv: String) -> IO(W.Answer):
     g : Web.Got <- Net.fetch.in(line, hub ++ "/name/" ++ nv, "")
     return W.got.said(g)
 
-# the lock being rewritten, "" when there is none
-def answer.lock() -> IO(W.Answer):
-  do IO<W.Answer>:
-    m : Maybe<&2, String> <- F.read(W.lockfile())
-    return W.Locked{F.text_of(m)}
+# the lock being rewritten, as a question's answer
+def answer.lock(held: Maybe<&2, H.Held>) -> IO(H.Heard):
+  do IO<H.Heard>:
+    lock : H.Held <- held.or(held)
+    return H.lock(W.Lock{}, lock)
 
-# one question, answered in its two steps
+# one question, answered in its two steps. `held` is the lock being
+# rewritten, once a round has read it.
+def answer.heard(
+  +lib: String,
+  +line: Net.Line,
+  held: Maybe<&2, H.Held>,
+  ask: W.Ask
+) -> IO(IO(H.Heard)):
+  match ask:
+    case W.Pkg{hash, +src, +hub}:
+      answer.pkg(lib, line, held, src, hub, W.Pkg{hash, src, hub})
+    case W.Name{+nv, +hub}:
+      answer.plain(W.Name{nv, hub}, answer.away(W.Answer, Say.dep.hub(nv), answer.name(line, hub, nv)))
+    case W.Lock{}:
+      IO.pure(IO(H.Heard), answer.lock(held))
+
+def answer.of(rp: W.Reply) -> W.Answer:
+  W.Reply{_ask, answer} = rp
+  answer
+
+def answer.wait(wait: IO(H.Heard)) -> IO(W.Answer):
+  do IO<W.Answer>:
+    h : H.Heard <- wait
+    return answer.of(H.reply(h))
+
+# one question, over the lock as it is
 def answer(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/app.bend)
   +lib: String,
   +line: Net.Line,
   ask: W.Ask
 ) -> IO(IO(W.Answer)):
-  match ask:
-    case W.Pkg{+hash, src, +hub}:
-      answer.pkg(lib, line, hash, src, hub)
-    case W.Name{+nv, +hub}:
-      answer.away(W.Answer, Say.dep.hub(nv), answer.name(line, hub, nv))
-    case W.Lock{}:
-      IO.pure(IO(W.Answer), answer.lock())
+  do IO<IO(W.Answer)>:
+    h : IO(H.Heard) <- answer.heard(lib, line, None{}, ask)
+    return answer.wait(h)
 
 # a question's answer, then the rest's
-def reply.then(+ask: W.Ask, a: IO(W.Answer), rest: IO(List<&2, W.Reply>)) -> IO(List<&2, W.Reply>):
-  do IO<List<&2, W.Reply>>:
-    x : W.Answer <- a
-    xs : List<&2, W.Reply> <- rest
-    return W.Reply{ask, x} <> xs
+def heard.then(a: IO(H.Heard), rest: IO(List<&2, H.Heard>)) -> IO(List<&2, H.Heard>):
+  do IO<List<&2, H.Heard>>:
+    x : H.Heard <- a
+    xs : List<&2, H.Heard> <- rest
+    return x <> xs
 
 # every question on its way, and then every answer
-def answer.each(+lib: String, +line: Net.Line, asks: List<&2, W.Ask>) -> IO(IO(List<&2, W.Reply>)):
+def answer.each(
+  +lib: String,
+  +line: Net.Line,
+  +held: Maybe<&2, H.Held>,
+  asks: List<&2, W.Ask>
+) -> IO(IO(List<&2, H.Heard>)):
   match asks:
     case []:
-      IO.pure(IO(List<&2, W.Reply>), IO.pure(List<&2, W.Reply>, []))
-    case +h <> t:
-      do IO<IO(List<&2, W.Reply>)>:
-        a : IO(W.Answer) <- answer(lib, line, h)
-        rest : IO(List<&2, W.Reply>) <- answer.each(lib, line, t)
-        return reply.then(h, a, rest)
+      IO.pure(IO(List<&2, H.Heard>), IO.pure(List<&2, H.Heard>, []))
+    case h <> t:
+      do IO<IO(List<&2, H.Heard>)>:
+        a : IO(H.Heard) <- answer.heard(lib, line, held, h)
+        rest : IO(List<&2, H.Heard>) <- answer.each(lib, line, held, t)
+        return heard.then(a, rest)
 
-# every question, answered
-def answer.all(+lib: String, +line: Net.Line, asks: List<&2, W.Ask>) -> IO(List<&2, W.Reply>):
-  do IO<List<&2, W.Reply>>:
-    go : IO(List<&2, W.Reply>) <- answer.each(lib, line, asks)
+# every question of a round, answered
+def answer.round(
+  +lib: String,
+  +line: Net.Line,
+  +held: Maybe<&2, H.Held>,
+  asks: List<&2, W.Ask>
+) -> IO(List<&2, H.Heard>):
+  do IO<List<&2, H.Heard>>:
+    go : IO(List<&2, H.Heard>) <- answer.each(lib, line, held, asks)
     go
+
+# every question, answered over the lock as it is
+def answer.all(+lib: String, +line: Net.Line, asks: List<&2, W.Ask>) -> IO(List<&2, W.Reply>):
+  match asks:
+    case []:
+      IO.pure(List<&2, W.Reply>, [])
+    case h <> t:
+      do IO<List<&2, W.Reply>>:
+        held : H.Held <- held.read()
+        hs : List<&2, H.Heard> <- answer.round(lib, line, Some{held}, h <> t)
+        return H.replies(hs)
 
 # ---------------------------------------------------------------------------
 # answering the upgrade's questions
@@ -792,19 +947,20 @@ def loop.step(
   st: Plan.Step,
   +lib: String,
   +line: Net.Line,
+  +held: Maybe<&2, H.Held>,
   back: WsUp.Back,
-  world: W.World,
-  go: W.World -> IO(Plan.Plan)
+  hw: H.World,
+  go: H.World -> IO(Plan.Plan)
 ) -> IO(Plan.Plan):
   match st:
     case Plan.Asking{asks, ups, names}:
       do IO<Plan.Plan>:
-        rs : List<&2, W.Reply> <- answer.all(lib, line, asks)
+        rs : List<&2, H.Heard> <- answer.round(lib, line, held, asks)
         us : List<&2, Up.Reply> <- answer.queries(lib, line, ups)
-        ns : List<&2, W.Reply> <- answer.all(lib, line, names)
-        go(W.more(world, List.append(&2, W.Reply, rs, ns), us))
+        ns : List<&2, H.Heard> <- answer.round(lib, line, held, names)
+        go(H.more(hw, List.append(&2, H.Heard, rs, ns), us))
     case Plan.Run{pl}:
-      IO.pure(Plan.Plan, WsUp.ran(back, pl, world))
+      IO.pure(Plan.Plan, WsUp.ran(back, pl, H.world(hw)))
 
 # the rounds the loop may take. Each round's questions come from the last
 # round's answers (a package's imports are known once git has answered for
@@ -821,14 +977,15 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
   fuel: Nat,
   +lib: String,
   +line: Net.Line,
+  +held: Maybe<&2, H.Held>,
   +back: WsUp.Back,
-  +world: W.World
+  +hw: H.World
 ) -> IO(Plan.Plan):
   match fuel:
     case 0n:
       IO.die(Plan.Plan, 1, "ez: the lock kept asking questions")
     case 1n+f:
-      loop.step(WsUp.step(back, world), lib, line, back, world, w => loop(f, lib, line, back, w))
+      loop.step(WsUp.step.heard(back, hw), lib, line, held, back, hw, w => loop(f, lib, line, held, back, w))
 
 # a member's package as the lock reads it: from BEND_LIB when a tree is laid
 # there under its hash, as a git package's is (`git.seen`), and fresh from
@@ -867,7 +1024,9 @@ def settle(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez
 # the loop, from where the planner says its rounds begin
 def loop.from(bg: WsUp.Begin, +lib: String, +line: Net.Line) -> IO(Plan.Plan):
   WsUp.Begin{back, world} = bg
-  loop(rounds(), lib, line, back, world)
+  do IO<Plan.Plan>:
+    held : H.Held <- held.read()
+    loop(rounds(), lib, line, Some{held}, back, H.start(world))
 
 # the loop, on the ledger the lock is planned from, with the workspace's
 # members already answered
@@ -882,12 +1041,12 @@ def run.planned(pd: WsRun.Planned, +lib: String, up: Bool, only: String, here: S
 # `ez lock` and `ez lock --upgrade [--package only]`: the directory it runs
 # in, the ledger and the listing read, every question answered, and the plan
 # run
-def run(up: Bool, +only: String) -> IO(Unit):  # noqa: L001 IO entry of the command
+def run(+up: Bool, +only: String) -> IO(Unit):  # noqa: L001 IO entry of the command
   do IO<Unit>:
     IO.print_err(Say.resolving())
     lib : String <- bend.lib()
     +pwd : String <- R.exec(["pwd"])
-    own : Maybe<&2, Book.Book> <- WsRun.book.here()
-    +ls : W.Listing <- read.listing()
+    +own : Maybe<&2, Book.Book> <- WsRun.book.here()
+    +ls : W.Listing <- read.sources(Front.enough(up, own))
     pd : WsRun.Planned <- WsRun.ledger(own, J.files(ls))
     run.planned(pd, lib, up, only, String.trim(R.text(pwd)), ls)
