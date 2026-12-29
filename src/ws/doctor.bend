@@ -283,15 +283,7 @@ def plan(back: Back, +world: DW.World) -> P.Plan:
     case Back{+book, +found, +why}:
       DP.plan.notes(notes(why, book, found, world))
 
-# the step, once the doctor's own is known: its questions, or this plan
-def step.of(st: DP.Step, back: Back, +world: DW.World) -> DP.Step:
-  match st:
-    case DP.Asking{asks}:
-      DP.Asking{asks}
-    case DP.Run{_pl}:
-      DP.Run{plan(back, world)}
-
 # what the interpreter does next: the doctor asks what it always asks, the
 # sources among them, and its plan is this one
 def step(back: Back, +world: DW.World) -> DP.Step:
-  step.of(DP.step(world), back, world)
+  DP.step.asks(DP.wants(world), _u => plan(back, world))

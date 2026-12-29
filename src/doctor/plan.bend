@@ -628,7 +628,7 @@ def held(rs: List<&2, DW.Reply>) -> List<&2, W.Reply>:
 # BEND_LIB held, and every name's file it held, never the network. The
 # directory a lock runs in only anchors the questions it asks, which doctor
 # answers by hash from BEND_LIB, so it is left empty.
-def relock.world(
+def relock.all(
   ledger: Maybe<&2, Book.Book>,
   lock: Maybe<&2, String>,
   listing: W.Listing,
@@ -637,6 +637,18 @@ def relock.world(
   W.World{W.Args{False{}, "", ""}, ledger, listing,
     List.append(&2, W.Reply, trees(rs), W.Reply{W.Lock{}, W.Locked{lock.text(lock)}} <> held(rs)),
     []}
+
+# that World as `ez lock` begins with it: without the sources that import no
+# package, which decide nothing (laws/PlainLockReadsImporters.bend). Most
+# sources import none, and the lock planner reads every one it is given each
+# time it is asked anything.
+def relock.world(
+  ledger: Maybe<&2, Book.Book>,
+  lock: Maybe<&2, String>,
+  listing: W.Listing,
+  +rs: List<&2, DW.Reply>
+) -> W.World:
+  P.world.sift(relock.all(ledger, lock, listing, rs))
 
 # that World, over the sources as a list of files
 def relock(+world: DW.World, fs: List<&2, W.Source>) -> W.World:
@@ -973,49 +985,27 @@ type Step is Data:
   Asking{asks: List<&2, DW.Ask>}
   Run{plan: P.Plan}
 
-# the step, once the open questions are known
-def step.asks(
-  asks: List<&2, DW.Ask>,
-  +ledger: M.Read,
-  +cc: String,
-  +lib: String,
-  lock: Maybe<&2, String>,
-  +rs: List<&2, DW.Reply>,
-  cs: List<&2, Note>
-) -> Step:
-  match asks:
-    case []:
-      Run{plan.of(ledger, cc, lib, lock, rs, cs)}
-    case h <> t:
-      Asking{h <> t}
-
-# the step over what a World read, field by field, with the lock check's
-# questions and lines. The first round asks everything but the lock check's
-# trees, which follow the sources and each other, as the lock's own questions
-# do.
-def step.of(
-  +ledger: M.Read,
-  +cc: String,
-  +lib: String,
-  +lock: Maybe<&2, String>,
-  +rs: List<&2, DW.Reply>,
-  ts: List<&2, DW.Ask>,
-  cs: List<&2, Note>
-) -> Step:
-  step.asks(open(List.append(&2, DW.Ask, asks.of(ledger, cc, lib, lock), ts), rs),
-    ledger, cc, lib, lock, rs, cs)
-
-# what the interpreter does next on a World
-def step(+world: DW.World) -> Step:
-  step.of(ledger.seen(DW.read(world)), DW.cc(world), DW.lib(world), DW.lock(world),
-    DW.replies(world), trees.of(DW.ledger(world), DW.lock(world), DW.lock(world), DW.replies(world)),
-    checked(world))
-
 # the questions a World still leaves open
 def wants(+world: DW.World) -> List<&2, DW.Ask>:
   +ledger = ledger.seen(DW.read(world))
   open(List.append(&2, DW.Ask, asks.of(ledger, DW.cc(world), DW.lib(world), DW.lock(world)),
     trees.of(DW.ledger(world), DW.lock(world), DW.lock(world), DW.replies(world))), DW.replies(world))
+
+# the step, once the open questions are known. The plan is made only when
+# there are none: it checks every package against its hash, and a round that
+# asks has no use for it.
+def step.asks(asks: List<&2, DW.Ask>, made: Unit -> P.Plan) -> Step:
+  match asks:
+    case []:
+      Run{made(Unit{})}
+    case h <> t:
+      Asking{h <> t}
+
+# what the interpreter does next on a World. The first round asks everything
+# but the lock check's trees, which follow the sources and each other, as the
+# lock's own questions do.
+def step(+world: DW.World) -> Step:
+  step.asks(wants(world), _u => plan(world))
 
 # ---------------------------------------------------------------------------
 # law vocabulary: ez never calls these

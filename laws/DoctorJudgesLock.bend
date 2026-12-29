@@ -30,13 +30,25 @@
 # about packages, which once doctor has asked everything it can is the
 # packages BEND_LIB lacks, `P.wants.names` what it still asks about names,
 # which is the names whose files BEND_LIB lacks, and `P.decide` of its
-# inputs is the lock `ez lock` would write, or why it would write none.
+# inputs is the lock `ez lock` would write, or why it would write none. The
+# sources that import no package are left out of it, which changes nothing it
+# asks or decides (`doctor_plans_every_source`).
 # `DP.checked(w)` is what doctor says of the lock against it.
+#
+# also rests on: laws/PlainLockReadsImporters.bend
 import Base
 import ../src/lock/plan.bend as P
 import ../src/doctor/world.bend as DW
 import ../src/doctor/plan.bend as DP
 import ../src/lock/world.bend as W
+
+# LAW: the World doctor puts to the lock planner leaves out the sources that
+# import no package, as `ez lock` does, and the lock planner asks and decides
+# on it what it does over every source git listed
+law doctor_plans_every_source:
+  for +w: DW.World
+  for +fs: List<&2, W.Source>
+  {P.step(DP.relock(w, fs)) == P.step(DP.relock.all(DW.ledger(w), DW.lock(w), W.Listed{fs}, DW.replies(w))) : P.Step}
 
 # LAW: a lock the lock planner would write as it stands is not reported stale:
 # when a lock is there, the sources were listed, the lock planner has every

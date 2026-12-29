@@ -199,10 +199,6 @@ def weighs(ls: List<&2, Source>) -> List<&2, K.Item>:
 def manifest(+ls: List<&2, Source>) -> String:
   K.manifest_of(K.files_of(weighs(ls)))
 
-# the `0x` name of that manifest
-def named(+ls: List<&2, Source>) -> String:
-  K.hash_of(K.files_of(weighs(ls)))
-
 # the verdict once the files, weighed by their own texts, were asked whether
 # they hash to the name. Their manifest is the one the tree is laid with, and
 # the manifest that was read hashes to the name already, so a package whose
@@ -217,11 +213,13 @@ def body.laid(ok: Bool, +hash: String, fs: List<&2, K.Item>, ss: List<&2, String
       No{"ez: " ++ hash ++ ": its manifest is not written the way its name is taken" ++
         " (one line per file, in path order, each file once)"}
 
-# the verdict once the texts were weighed against the manifest
+# the verdict once the texts were weighed against the manifest. When every
+# text hashes to its file's sum the files are those texts weighed, so they are
+# asked for the name as they stand and no text is hashed a second time.
 def body.sums(ok: Bool, +hash: String, +fs: List<&2, K.Item>, +ss: List<&2, String>) -> Verdict:
   match ok:
     case True{}:
-      body.laid(String.eq(hash, named(laid(fs, ss))), hash, fs, ss)
+      body.laid(String.eq(hash, K.hash_of(K.files_of(fs))), hash, fs, ss)
     case False{}:
       No{"ez: " ++ hash ++ ": a file does not match its manifest"}
 

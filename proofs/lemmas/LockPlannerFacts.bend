@@ -6434,6 +6434,12 @@ def core(r, only, rs, g, se):
 # ---------------------------------------------------------------------------
 # the trees the lock lays are named (laws/LaidTreeNamedByManifest.bend)
 
+# the `0x` name of the manifest a tree is laid with: its files' own texts,
+# weighed. The code reads it off the recorded sums, once every text hashed to
+# its own (proofs/lemmas/SummedTexts.bend).
+def laid.name(+ls: List<&2, W.Source>) -> String:
+  K.hash_of(K.files_of(W.weighs(ls)))
+
 # whether a verdict, laid under a hash, would be named by it: a refusal lays
 # nothing, and a tree that passed is named when its files, weighed by their
 # own texts, hash to it
@@ -6442,7 +6448,7 @@ def nv(+hash: String, v: W.Verdict) -> Bool:
     case W.No{_why}:
       True{}
     case W.Ok{fs, ss}:
-      String.eq(hash, W.named(W.laid(fs, ss)))
+      String.eq(hash, laid.name(W.laid(fs, ss)))
     case W.Named{_names}:
       True{}
 

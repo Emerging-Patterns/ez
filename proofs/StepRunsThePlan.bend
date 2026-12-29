@@ -127,39 +127,29 @@ def Laws.fetch_step_runs_plan(world):
 def Laws.fetch_step_asks_wants(world):
   fetch_led_asked(F.ledger(world), F.lock(world), world)
 
-# `ez doctor`: the step and the plan read the same fields of the World
+# `ez doctor`, in a project of its own and at a workspace root: the step is
+# the open questions, or the plan when there are none
 
-# LAW: the doctor's questions decide whether its plan runs, and nothing else
+# LAW: a step that runs a plan runs the one it was given
 law doctor_asks_ran:
   for asks: List<&2, DW.Ask>
-  for +ledger: M.Read
-  for +cc: String
-  for +lib: String
-  for lock: Maybe<&2, String>
-  for +rs: List<&2, DW.Reply>
-  for cs: List<&2, DP.Note>
-  {Laws.ran.doctor(DP.step.asks(asks, ledger, cc, lib, lock, rs, cs),
-    DP.plan.of(ledger, cc, lib, lock, rs, cs)) == DP.plan.of(ledger, cc, lib, lock, rs, cs) : P.Plan}
+  for +pl: P.Plan
+  {Laws.ran.doctor(DP.step.asks(asks, _u => pl), pl) == pl : P.Plan}
 
-def doctor_asks_ran(asks, _ledger, _cc, _lib, _lock, _rs, _cs):
+def doctor_asks_ran(asks, _pl):
   match asks:
     case []:
       {==}
     case _h <> _t:
       {==}
 
-# LAW: and the step asks the questions it was given
+# LAW: and one that asks asks the questions it was given
 law doctor_asks_asked:
   for asks: List<&2, DW.Ask>
-  for +ledger: M.Read
-  for +cc: String
-  for +lib: String
-  for lock: Maybe<&2, String>
-  for +rs: List<&2, DW.Reply>
-  for cs: List<&2, DP.Note>
-  {Laws.asked.doctor(DP.step.asks(asks, ledger, cc, lib, lock, rs, cs)) == asks : List<&2, DW.Ask>}
+  for made: Unit -> P.Plan
+  {Laws.asked.doctor(DP.step.asks(asks, made)) == asks : List<&2, DW.Ask>}
 
-def doctor_asks_asked(asks, _ledger, _cc, _lib, _lock, _rs, _cs):
+def doctor_asks_asked(asks, _made):
   match asks:
     case []:
       {==}
@@ -167,59 +157,19 @@ def doctor_asks_asked(asks, _ledger, _cc, _lib, _lock, _rs, _cs):
       {==}
 
 def Laws.doctor_step_runs_plan(world):
-  doctor_asks_ran(
-    DP.open(List.append(&2, DW.Ask,
-      DP.asks.of(DP.ledger.seen(DW.read(world)), DW.cc(world), DW.lib(world), DW.lock(world)),
-      DP.trees.of(DW.ledger(world), DW.lock(world), DW.lock(world), DW.replies(world))),
-      DW.replies(world)),
-    DP.ledger.seen(DW.read(world)), DW.cc(world), DW.lib(world), DW.lock(world), DW.replies(world),
-    DP.checked(world))
+  doctor_asks_ran(DP.wants(world), DP.plan(world))
 
 def Laws.doctor_step_asks_wants(world):
-  doctor_asks_asked(
-    DP.open(List.append(&2, DW.Ask,
-      DP.asks.of(DP.ledger.seen(DW.read(world)), DW.cc(world), DW.lib(world), DW.lock(world)),
-      DP.trees.of(DW.ledger(world), DW.lock(world), DW.lock(world), DW.replies(world))),
-      DW.replies(world)),
-    DP.ledger.seen(DW.read(world)), DW.cc(world), DW.lib(world), DW.lock(world), DW.replies(world),
-    DP.checked(world))
-
-# the workspace doctor passes the doctor's step on
-
-# LAW: whatever the doctor's step, the workspace's runs the workspace's plan
-law workspace_of_ran:
-  for st: DP.Step
-  for back: WD.Back
-  for +world: DW.World
-  {Laws.ran.doctor(WD.step.of(st, back, world), WD.plan(back, world)) == WD.plan(back, world)
-    : P.Plan}
-
-def workspace_of_ran(st, _back, _world):
-  match st:
-    case DP.Asking{_asks}:
-      {==}
-    case DP.Run{_pl}:
-      {==}
-
-# LAW: and asks what the doctor's asks
-law workspace_of_asked:
-  for st: DP.Step
-  for back: WD.Back
-  for +world: DW.World
-  {Laws.asked.doctor(WD.step.of(st, back, world)) == Laws.asked.doctor(st) : List<&2, DW.Ask>}
-
-def workspace_of_asked(st, _back, _world):
-  match st:
-    case DP.Asking{_asks}:
-      {==}
-    case DP.Run{_pl}:
-      {==}
+  doctor_asks_asked(DP.wants(world), _u => DP.plan(world))
 
 def Laws.workspace_doctor_step_runs_plan(back, world):
-  workspace_of_ran(DP.step(world), back, world)
+  doctor_asks_ran(DP.wants(world), WD.plan(back, world))
 
 def Laws.workspace_doctor_step_asks(back, world):
-  workspace_of_asked(DP.step(world), back, world)
+  Equal.trans(List<&2, DW.Ask>, Laws.asked.doctor(WD.step(back, world)), DP.wants(world),
+    Laws.asked.doctor(DP.step(world)), doctor_asks_asked(DP.wants(world), _u => WD.plan(back, world)),
+    Equal.sym(List<&2, DW.Ask>, Laws.asked.doctor(DP.step(world)), DP.wants(world),
+      doctor_asks_asked(DP.wants(world), _u => DP.plan(world))))
 
 # `ez publish` and `ez tool`: the step and the plan read one verdict
 
