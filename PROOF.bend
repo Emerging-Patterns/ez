@@ -115,6 +115,7 @@ import ./proofs/LockKeepsWhatItFetched.bend as PLockKeepsWhatItFetched
 import ./proofs/LockLaysItsNames.bend as PLockLaysItsNames
 import ./proofs/LockNamesHub.bend as PLockNamesHub
 import ./proofs/LockPinsReadBack.bend as PLockPinsReadBack
+import ./proofs/LockReadsSourceFronts.bend as PLockReadsSourceFronts
 import ./proofs/LockRecordsItsPins.bend as PLockRecordsItsPins
 import ./proofs/LockReproducible.bend as PLockReproducible
 import ./proofs/LookupFindsFirstDependency.bend as PLookupFindsFirstDependency

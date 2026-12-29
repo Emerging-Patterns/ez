@@ -103,6 +103,37 @@ def read(path: String) -> IO(Maybe<&2, String>):  # noqa: L001 IO: the file effe
     r : Result<&1, &1, U32 & String, File> <- File.open(path, "r")
     read.opened(r)
 
+# what one read answered, and nothing when it failed
+def front.read(res: Result<&1, &1, U32 & String, String>) -> String:
+  match res:
+    case Fail{_e}:
+      ""
+    case Done{text}:
+      text
+
+# what one read of an opened file answered, and the file shut
+def front.got(got: File & Result<&1, &1, U32 & String, String>) -> IO(String):
+  (file, r) = got
+  do IO<String>:
+    File.close(file)
+    return front.read(r)
+
+def front.opened(res: Result<&1, &1, U32 & String, File>, bytes: U32) -> IO(String):
+  match res:
+    case Fail{_e}:
+      IO.pure(String, "")
+    case Done{file}:
+      do IO<String>:
+        got : File & Result<&1, &1, U32 & String, String> <- File.read(file, bytes)
+        front.got(got)
+
+# the text of a file's first bytes, "" when it cannot be read. A character
+# the cut falls in is read as U+FFFD.
+def front(path: String, bytes: U32) -> IO(String):  # noqa: L001 IO: the file effect
+  do IO<String>:
+    r : Result<&1, &1, U32 & String, File> <- File.open(path, "r")
+    front.opened(r, bytes)
+
 # whether a write reported success
 def write.ok(res: Result<&1, &1, U32 & String, Unit>) -> Bool:
   match res:

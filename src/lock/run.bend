@@ -1,19 +1,19 @@
 # lock/run: the interpreter for `ez lock`. It reads the ledger and the
-# committed sources into a World, then loops: it asks the planner
-# (lock/plan.bend) what is still open, answers each question by IO, and adds
-# the answers to the World, until nothing is left to ask. Then it runs the
-# planner's plan. It decides nothing: which packages to read, whether their
-# bytes are the ones the ledger names, where an upgrade moves a pin, and what
-# is written are the planner's. That it reads and executes faithfully is
-# trusted in ez/app.bend. A hub package is read from its tree under BEND_LIB
-# when `W.laid.hub` says that tree answers for the hub, and fetched
-# otherwise. It answers a name's question by asking the hub once, and the
-# lock's by reading ez.lock.toml. Under `--upgrade` it also answers the
-# upgrade's questions (lock/up.bend): what git prints for refs, the default
-# branch and tags, ancestry, checkouts at a rev, the hub's manifest for a
-# moved hash, `.gitignore`, and the project's sources. A new checkout's package is walked
-# from its entry here, by `K.pkg_of`, which is interpreter code trusted
-# in ez/app.bend until `ez add` is converted.
+# committed sources, no further than a lock needs them (lock/front.bend), into
+# a World, then loops: it asks the planner (lock/plan.bend) what is still
+# open, answers each question by IO, and adds the answers to the World, until
+# nothing is left to ask. Then it runs the planner's plan. It decides nothing:
+# which packages to read, whether their bytes are the ones the ledger names,
+# where an upgrade moves a pin, and what is written are the planner's. That it
+# reads and executes faithfully is trusted in ez/app.bend. A hub package is
+# read from its tree under BEND_LIB when `W.laid.hub` says that tree answers
+# for the hub, and fetched otherwise. It answers a name's question by asking
+# the hub once, and the lock's by reading ez.lock.toml. Under `--upgrade` it
+# also answers the upgrade's questions (lock/up.bend): what git prints for
+# refs, the default branch and tags, ancestry, checkouts at a rev, the hub's
+# manifest for a moved hash, `.gitignore`, and the project's sources. A new
+# checkout's package is walked from its entry here, by `K.pkg_of`, which is
+# interpreter code trusted in ez/app.bend until `ez add` is converted.
 import Base
 import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
@@ -31,6 +31,7 @@ import ./world.bend as W
 import ./book.bend as Book
 import ./up.bend as Up
 import ./plan.bend as Plan
+import ./front.bend as Front
 import ../ws/run.bend as WsRun
 import ../ws/up.bend as WsUp
 import ../ws/joint.bend as J
@@ -89,6 +90,76 @@ def read.listing() -> IO(W.Listing):
     +out : String <- R.exec(["git", "-c", "core.quotepath=off", "ls-files",
       "--", "*.bend"])
     listed(R.ok(out), R.text(out))
+
+# a source's front when it holds the whole header, or what a longer read gives
+def front.or(ended: Bool, front: String, longer: Unit -> IO(String)) -> IO(String):
+  match ended:
+    case True{}:
+      IO.pure(String, front)
+    case False{}:
+      longer(Unit{})
+
+# how many bytes of a source are read, and how many the next time when its
+# header does not end in them, before the whole file is
+def front.sizes() -> List<&2, U32>:
+  [2048, 8192]
+
+# a source read to the end of its header at least
+def read.front(+at: String, sizes: List<&2, U32>) -> IO(String):
+  match sizes:
+    case []:
+      do IO<String>:
+        m : Maybe<&2, String> <- F.read(at)
+        return F.text_of(m)
+    case n <> t:
+      do IO<String>:
+        +front : String <- F.front(at, n)
+        front.or(Front.ended(front), front, _u => read.front(at, t))
+
+# a listed path's source, read so, in front of the rest, when a lock takes
+# anything from it. A committed package's is not read. One that imports no
+# package is let go before the next is read, so the texts are never all held.
+def fronts.put(vendored: Bool, +at: String, rest: IO(List<&2, W.Source>)) -> IO(List<&2, W.Source>):
+  match vendored:
+    case True{}:
+      rest
+    case False{}:
+      do IO<List<&2, W.Source>>:
+        text : String <- read.front(at, front.sizes())
+        kept : List<&2, W.Source> <- IO.pure(List<&2, W.Source>, Front.kept(W.Source{at, text}))
+        ss : List<&2, W.Source> <- rest
+        return List.append(&2, W.Source, kept, ss)
+
+# every listed path's source, read so
+def fronts.all(ps: List<&2, String>) -> IO(List<&2, W.Source>):
+  match ps:
+    case []:
+      IO.pure(List<&2, W.Source>, [])
+    case +h <> t:
+      fronts.put(Front.vendored(h), h, fronts.all(t))
+
+# what git listed, each source read as far as a plain lock needs it
+def fronts.listed(ok: Bool, +text: String) -> IO(W.Listing):
+  match ok:
+    case True{}:
+      do IO<W.Listing>:
+        fs : List<&2, W.Source> <- fronts.all(Args.nonempty(String.lines(text)))
+        return W.Listed{fs}
+    case False{}:
+      listed(False{}, text)
+
+# every `.bend` file git tracks, as `read.listing` lists them, or, when
+# `fronts` says a lock needs no more, only the ones that import a package,
+# each read to the end of its header at least
+def read.sources(fronts: Bool) -> IO(W.Listing):
+  match fronts:
+    case True{}:
+      do IO<W.Listing>:
+        +out : String <- R.exec(["git", "-c", "core.quotepath=off", "ls-files",
+          "--", "*.bend"])
+        fronts.listed(R.ok(out), R.text(out))
+    case False{}:
+      read.listing()
 
 # ---------------------------------------------------------------------------
 # answering one question
@@ -882,12 +953,12 @@ def run.planned(pd: WsRun.Planned, +lib: String, up: Bool, only: String, here: S
 # `ez lock` and `ez lock --upgrade [--package only]`: the directory it runs
 # in, the ledger and the listing read, every question answered, and the plan
 # run
-def run(up: Bool, +only: String) -> IO(Unit):  # noqa: L001 IO entry of the command
+def run(+up: Bool, +only: String) -> IO(Unit):  # noqa: L001 IO entry of the command
   do IO<Unit>:
     IO.print_err(Say.resolving())
     lib : String <- bend.lib()
     +pwd : String <- R.exec(["pwd"])
-    own : Maybe<&2, Book.Book> <- WsRun.book.here()
-    +ls : W.Listing <- read.listing()
+    +own : Maybe<&2, Book.Book> <- WsRun.book.here()
+    +ls : W.Listing <- read.sources(Front.enough(up, own))
     pd : WsRun.Planned <- WsRun.ledger(own, J.files(ls))
     run.planned(pd, lib, up, only, String.trim(R.text(pwd)), ls)
