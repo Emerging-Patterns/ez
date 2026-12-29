@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.53.0](https://github.com/Emerging-Patterns/ez/compare/v1.52.0...v1.53.0) (2026-12-29)
+
+
+### Features
+
+* say when a project holds two versions of a package ([#261](https://github.com/Emerging-Patterns/ez/issues/261)) ([611099c](https://github.com/Emerging-Patterns/ez/commit/611099cfbccd5f8dd88de35f53ed91bf3639da3b))
+
 ## [1.52.0](https://github.com/Emerging-Patterns/ez/compare/v1.51.0...v1.52.0) (2026-12-29)
 
 
