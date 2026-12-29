@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.50.0](https://github.com/Emerging-Patterns/ez/compare/v1.49.0...v1.50.0) (2026-12-29)
+
+
+### Performance Improvements
+
+* ez makes a directory only when a write needs it ([#255](https://github.com/Emerging-Patterns/ez/issues/255)) ([89bee0b](https://github.com/Emerging-Patterns/ez/commit/89bee0b88d03f27c9e1267a5a33d59feb735348c))
+
 ## [1.49.0](https://github.com/Emerging-Patterns/ez/compare/v1.48.0...v1.49.0) (2026-12-29)
 
 
