@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.48.0](https://github.com/Emerging-Patterns/ez/compare/v1.47.0...v1.48.0) (2026-12-29)
+
+
+### Performance Improvements
+
+* ez doctor makes its plan once, and a package's files are hashed once ([#250](https://github.com/Emerging-Patterns/ez/issues/250)) ([e68461d](https://github.com/Emerging-Patterns/ez/commit/e68461d67fe0746197d80e57b105772bcdd53b82))
+
 ## [1.47.0](https://github.com/Emerging-Patterns/ez/compare/v1.46.0...v1.47.0) (2026-12-28)
 
 
