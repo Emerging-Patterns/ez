@@ -701,12 +701,25 @@ def wrote(ok: Bool, +at: String) -> IO(Unit):  # noqa: L001 IO: runs the plan (t
     case False{}:
       IO.die(Unit, 1, "ez: " ++ at ++ " could not be written")
 
-# one file written, with the directory it goes in made first
-def write(+at: String, text: String) -> IO(Unit):  # noqa: L001 IO: runs the plan (trusted in src/ez/app.bend)
+# a file that could not be written, tried once more with the directory it
+# goes in made
+def write.again(ok: Bool, +at: String, text: String) -> IO(Unit):
+  match ok:
+    case True{}:
+      IO.pure(Unit, Unit{})
+    case False{}:
+      do IO<Unit>:
+        _mk : String <- R.exec(["mkdir", "-p", P.dir(at)])
+        done : Bool <- F.write(at, text)
+        wrote(done, at)
+
+# one file written, and the directory it goes in made when it is missing. A
+# package's files mostly share a directory, and making one starts a process,
+# so it is not asked for before every file.
+def write(+at: String, +text: String) -> IO(Unit):  # noqa: L001 IO: runs the plan (trusted in src/ez/app.bend)
   do IO<Unit>:
-    _mk : String <- R.exec(["mkdir", "-p", P.dir(at)])
     ok : Bool <- F.write(at, text)
-    wrote(ok, at)
+    write.again(ok, at, text)
 
 # every file of a tree, in order
 def lay.all(+dir: String, fs: List<&2, W.Source>) -> IO(Unit):
