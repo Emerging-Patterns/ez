@@ -2,12 +2,29 @@
 # and chunked reads; this is the loop over them.
 import Base
 
+# older chunks in front of a text, the newest of them first
+def slurp.join(older: List<&2, String>, text: String) -> String:
+  match older:
+    case []:
+      text
+    case h <> t:
+      slurp.join(t, h ++ text)
+
+# the text of a file's chunks, gathered newest first. The last chunk is the
+# text's own end and is not copied, so a file read in one is not copied at all.
+def slurp.text(acc: List<&2, String>) -> String:
+  match acc:
+    case []:
+      ""
+    case h <> t:
+      slurp.join(t, h)
+
 # the handle closed, and whatever was gathered. The chunks are gathered
 # newest first, so each read is one prepend, and put in order once here.
 def slurp.end(file: File, acc: List<&2, String>) -> IO(String):
   do IO<String>:
     File.close(file)
-    return String.concat(List.reverse(&2, String, acc))
+    return slurp.text(acc)
 
 # an empty chunk means the end of the file
 def slurp.cut(
