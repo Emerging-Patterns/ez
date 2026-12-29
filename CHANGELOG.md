@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.52.0](https://github.com/Emerging-Patterns/ez/compare/v1.51.0...v1.52.0) (2026-12-29)
+
+
+### Performance Improvements
+
+* ez lock and ez doctor take half the time ([#259](https://github.com/Emerging-Patterns/ez/issues/259)) ([05497d4](https://github.com/Emerging-Patterns/ez/commit/05497d4e7095ee2a9c0f71e0328ed627ed035a0b))
+
 ## [1.51.0](https://github.com/Emerging-Patterns/ez/compare/v1.50.0...v1.51.0) (2026-12-29)
 
 
