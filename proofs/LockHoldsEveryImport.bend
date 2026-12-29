@@ -7,6 +7,7 @@ import ../src/lock/plan.bend as P
 import ../laws/LockHoldsEveryImport.bend as Laws
 import ./lemmas/WalkReach.bend as R
 import ./lemmas/ImportsRead.bend as Read
+import ./lemmas/MadeLockNames.bend as Names
 import ./lemmas/MadeLockFacts.bend as Made
 
 # A lock is made only of a walk that settled, with nothing refused and
@@ -24,6 +25,9 @@ def Laws.lock_holds_imports(text, led, stop, fs, js, made, pack, in_lock, hash, 
   +qu = P.queue(led, fs, ns)
   R.walk_closed(P.walk.fuel(qu, js), L.ledger.read(led), ns, js, qu, pack, hash,
     Made.lock_settled(text, led, stop, W.Listed{fs}, js, made), in_lock, imports)
+
+def Laws.lock_resolves_names(text, led, stop, fs, js, made, pack, in_lock, nv, imports):
+  Names.imported_resolved(text, led, stop, W.Listed{fs}, js, made, pack, in_lock, nv, imports)
 
 def Laws.package_hash_import_followed(ns, before, src, after, spec, there, hub):
   +ms = L.imports(List.append(&2, String, before, src <> after))
