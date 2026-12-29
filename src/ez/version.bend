@@ -11,7 +11,7 @@ import ./build_rev.bend as Rev
 
 # the release
 def release() -> String:
-  "1.52.0" # x-release-please-version
+  "1.53.0" # x-release-please-version
 
 # a release, with the short commit in parentheses when the build has one
 def at(+rel: String, +rev: String) -> String:
