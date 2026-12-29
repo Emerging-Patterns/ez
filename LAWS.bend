@@ -139,6 +139,7 @@ import ./laws/LockIdempotent.bend as LockIdempotent
 import ./laws/LockIgnoresWalkOrder.bend as LockIgnoresWalkOrder
 import ./laws/LockKeepsWhatItFetched.bend as LockKeepsWhatItFetched
 import ./laws/LockLaysItsNames.bend as LockLaysItsNames
+import ./laws/LockNamesDoubledPackages.bend as LockNamesDoubledPackages
 import ./laws/LockNamesHub.bend as LockNamesHub
 import ./laws/LockPinsReadBack.bend as LockPinsReadBack
 import ./laws/LockReadsSourceFronts.bend as LockReadsSourceFronts

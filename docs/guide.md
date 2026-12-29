@@ -283,6 +283,38 @@ In a workspace, an add replaces one version in every member that has it,
 whatever name each gives it, and leaves the others. A git repo still has one
 commit across a workspace, so a second commit of it is refused there.
 
+You can also get two without asking. A library names the exact version of each
+package it imports, so your project and a library of yours can import
+different releases of a third. When `ez add`, `ez remove` or `ez lock` writes
+a lock that holds two versions of a package, and there is a command that may
+leave one, it says so (`laws/LockNamesDoubledPackages.bend`):
+
+```text
+ezhttp: locked at 2 versions, whose types do not mix
+  ezhttp@0.32.0.0 is imported by ezmcp@0.8.0.0
+  ezhttp@0.33.0.0 is imported by this project
+  to have one: `ez add ezhttp@0.32.0.0`, or `ez lock --upgrade --package ezmcp` if a newer ezmcp imports ezhttp@0.33.0.0
+```
+
+It is a note: the lock is written and the command succeeds. It matters when a
+value goes from one to the other, a request of your ezhttp to a function of
+ezmcp here. bend then refuses the program, and names the other version by its
+hash, as in `expected : 0x61e6b2a4961c50f70b76d00c308ec16e/src/http.Request`.
+`[names]` in ez.lock.toml says which version a hash is.
+
+- `ez doctor` lists every package that is there at more than one version, and
+  does so each time.
+- The other commands say it only when the lock changes, and only of a package
+  you can do something about: with `ez add`, for a version your own files
+  import, or with `ez lock --upgrade --package`, for a dependency in ez.toml.
+  They leave out two versions that you keep yourself, as with `--rename`, and
+  a package that only the libraries of your libraries disagree on.
+- Only the project's own program counts. A tool in ez.toml is built on its
+  own, so a version only a tool imports is not mentioned.
+- Only packages with a hub name count. ez does not guess that two packages it
+  knows by hash alone, or two from git, are versions of one. `ez tree` shows
+  everything each package imports.
+
 ### The lock
 
 `ez add` writes `ez.lock.toml` too, as `uv add` does (EZ-DOC-6). Once the
@@ -957,7 +989,8 @@ ezhttp
 ```
 
 Here two versions of bend-kit-wire are locked, and the tree shows which
-package brings in the older one.
+package brings in the older one. `ez doctor` lists every package that is there
+at more than one version: see "Two versions of one package" above.
 
 - A package goes by its name on the hub, or by its name in ez.toml and its
   repo or its member's path, or by its repo alone, or by its hash when
@@ -988,7 +1021,10 @@ your source (EZ-VEN-4). It reports:
   is missing from `BEND_LIB`, fails the command (EZ-VEN-6);
 - drift: every hash an import line names that the ledger does not, and every
   ledger dependency no import line names (EZ-VEN-5). It never rewrites your
-  source to fix it.
+  source to fix it;
+- each package the project holds at more than one version, with what imports
+  each. This is a note and no problem: see "Two versions of one package"
+  above.
 
 It exits 1 when it reports any problem, after reporting everything it found.
 

@@ -115,6 +115,7 @@ import ./proofs/LockIdempotent.bend as PLockIdempotent
 import ./proofs/LockIgnoresWalkOrder.bend as PLockIgnoresWalkOrder
 import ./proofs/LockKeepsWhatItFetched.bend as PLockKeepsWhatItFetched
 import ./proofs/LockLaysItsNames.bend as PLockLaysItsNames
+import ./proofs/LockNamesDoubledPackages.bend as PLockNamesDoubledPackages
 import ./proofs/LockNamesHub.bend as PLockNamesHub
 import ./proofs/LockPinsReadBack.bend as PLockPinsReadBack
 import ./proofs/LockReadsSourceFronts.bend as PLockReadsSourceFronts

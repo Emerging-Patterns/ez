@@ -50,6 +50,11 @@ def lock.text(lock: Lock) -> Maybe<&2, String>:
   Lock{text, _locked, _names, _is_locked, _is_names} = lock
   text
 
+# the names it records
+def lock.names(lock: Lock) -> List<&2, L.Name>:
+  Lock{_text, _locked, names, _is_locked, _is_names} = lock
+  names
+
 # a tree's answer, its texts sifted
 def of.tree(answer: DW.Answer, +ask: W.Ask) -> Reply:
   match answer:
