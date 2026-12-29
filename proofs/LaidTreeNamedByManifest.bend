@@ -21,6 +21,7 @@ import ../src/fetch/plan.bend as FP
 import ../laws/LaidTreeNamedByManifest.bend as Laws
 import ./lemmas/LockPlannerFacts.bend as M1
 import ./lemmas/PlanEffectFacts.bend as M2
+import ./lemmas/SummedTexts.bend as Summed
 
 # LAW: placing found files and weighing laid ones give the same file list:
 # each is the found name under the root, with the sha256 of the found text
@@ -63,7 +64,7 @@ law nv.laid:
   for +hash: String
   for +fs: List<&2, K.Item>
   for +ss: List<&2, String>
-  for e: {String.eq(hash, W.named(W.laid(fs, ss))) == ok : Bool}
+  for e: {String.eq(hash, M1.laid.name(W.laid(fs, ss))) == ok : Bool}
   {M1.nv(hash, W.body.laid(ok, hash, fs, ss)) == True{} : Bool}
 
 def nv.laid(ok, _hash, _fs, _ss, e):
@@ -78,12 +79,15 @@ law nv.sums:
   for +hash: String
   for +fs: List<&2, K.Item>
   for +ss: List<&2, String>
+  for e: {W.sums.ok(fs, ss) == ok : Bool}
   {M1.nv(hash, W.body.sums(ok, hash, fs, ss)) == True{} : Bool}
 
-def nv.sums(ok, hash, fs, ss):
+def nv.sums(ok, hash, fs, ss, e):
   match ok:
     case True{}:
-      nv.laid(String.eq(hash, W.named(W.laid(fs, ss))), hash, fs, ss, {==})
+      %Summed.weighed_again(fs, ss, e)
+        : {M1.nv(hash, W.body.laid(String.eq(hash, K.hash_of(K.files_of(_))), hash, fs, ss)) == True{} : Bool}
+      nv.laid(String.eq(hash, M1.laid.name(W.laid(fs, ss))), hash, fs, ss, {==})
     case False{}:
       {==}
 
@@ -98,7 +102,7 @@ law nv.escape:
 def nv.escape(clean, _bad, hash, fs, ss):
   match clean:
     case True{}:
-      nv.sums(W.sums.ok(fs, ss), hash, fs, ss)
+      nv.sums(W.sums.ok(fs, ss), hash, fs, ss, {==})
     case False{}:
       {==}
 
@@ -380,7 +384,7 @@ def last_snoc(xs, at, text):
 law nv.lay:
   for +h: String
   for +ls: List<&2, W.Source>
-  for e: {String.eq(h, W.named(ls)) == True{} : Bool}
+  for e: {String.eq(h, M1.laid.name(ls)) == True{} : Bool}
   {P.lay.named(h, List.append(&2, W.Source, ls, [W.Source{"manifest", W.manifest(ls)}]))
     == True{} : Bool}
 
@@ -394,11 +398,11 @@ def nv.lay(h, ls, e):
   %Equal.sym(String,
     P.last(List.append(&2, W.Source, ls, [W.Source{"manifest", W.manifest(ls)}])),
     W.manifest(ls), last_snoc(ls, "manifest", W.manifest(ls)))
-    : {Bool.and(String.eq(h, W.named(ls)), String.eq(_, W.manifest(ls))) == True{} : Bool}
+    : {Bool.and(String.eq(h, M1.laid.name(ls)), String.eq(_, W.manifest(ls))) == True{} : Bool}
   %Equal.sym(Bool, String.eq(W.manifest(ls), W.manifest(ls)), True{},
     Eq.string_eq_self(W.manifest(ls)))
-    : {Bool.and(String.eq(h, W.named(ls)), _) == True{} : Bool}
-  %Equal.sym(Bool, String.eq(h, W.named(ls)), True{}, e)
+    : {Bool.and(String.eq(h, M1.laid.name(ls)), _) == True{} : Bool}
+  %Equal.sym(Bool, String.eq(h, M1.laid.name(ls)), True{}, e)
     : {Bool.and(_, True{}) == True{} : Bool}
   {==}
 
@@ -949,7 +953,7 @@ def Laws.add_lays_named(w):
 def hgv(v: H.Verdict) -> Bool:
   match v:
     case H.Go{h, fs, ss}:
-      String.eq(h, W.named(W.laid(fs, ss)))
+      String.eq(h, M1.laid.name(W.laid(fs, ss)))
     case H.Pending{_asks}:
       True{}
     case H.Stop{_why}:
@@ -962,7 +966,7 @@ def lnv(+hash: String, v: W.Verdict) -> Bool:
     case W.No{_why}:
       True{}
     case W.Ok{fs, ss}:
-      String.eq(hash, W.named(W.laid(fs, ss)))
+      String.eq(hash, M1.laid.name(W.laid(fs, ss)))
     case W.Named{_names}:
       True{}
 
@@ -971,7 +975,7 @@ law lnv.laid:
   for +hash: String
   for +fs: List<&2, K.Item>
   for +ss: List<&2, String>
-  for e: {String.eq(hash, W.named(W.laid(fs, ss))) == ok : Bool}
+  for e: {String.eq(hash, M1.laid.name(W.laid(fs, ss))) == ok : Bool}
   {lnv(hash, W.body.laid(ok, hash, fs, ss)) == True{} : Bool}
 
 def lnv.laid(ok, _hash, _fs, _ss, e):
@@ -986,12 +990,15 @@ law lnv.sums:
   for +hash: String
   for +fs: List<&2, K.Item>
   for +ss: List<&2, String>
+  for e: {W.sums.ok(fs, ss) == ok : Bool}
   {lnv(hash, W.body.sums(ok, hash, fs, ss)) == True{} : Bool}
 
-def lnv.sums(ok, hash, fs, ss):
+def lnv.sums(ok, hash, fs, ss, e):
   match ok:
     case True{}:
-      lnv.laid(String.eq(hash, W.named(W.laid(fs, ss))), hash, fs, ss, {==})
+      %Summed.weighed_again(fs, ss, e)
+        : {lnv(hash, W.body.laid(String.eq(hash, K.hash_of(K.files_of(_))), hash, fs, ss)) == True{} : Bool}
+      lnv.laid(String.eq(hash, M1.laid.name(W.laid(fs, ss))), hash, fs, ss, {==})
     case False{}:
       {==}
 
@@ -1006,7 +1013,7 @@ law lnv.escape:
 def lnv.escape(clean, _bad, hash, fs, ss):
   match clean:
     case True{}:
-      lnv.sums(W.sums.ok(fs, ss), hash, fs, ss)
+      lnv.sums(W.sums.ok(fs, ss), hash, fs, ss, {==})
     case False{}:
       {==}
 
@@ -1158,7 +1165,7 @@ def hgv_read(r, w):
 law hlay:
   for +h: String
   for +ls: List<&2, W.Source>
-  for e: {String.eq(h, W.named(ls)) == True{} : Bool}
+  for e: {String.eq(h, M1.laid.name(ls)) == True{} : Bool}
   {P.lay.named(h, List.append(&2, W.Source, ls, [W.Source{"manifest", W.manifest(ls)}]))
     == True{} : Bool}
 
@@ -1172,11 +1179,11 @@ def hlay(h, ls, e):
   %Equal.sym(String,
     P.last(List.append(&2, W.Source, ls, [W.Source{"manifest", W.manifest(ls)}])),
     W.manifest(ls), last_snoc(ls, "manifest", W.manifest(ls)))
-    : {Bool.and(String.eq(h, W.named(ls)), String.eq(_, W.manifest(ls))) == True{} : Bool}
+    : {Bool.and(String.eq(h, M1.laid.name(ls)), String.eq(_, W.manifest(ls))) == True{} : Bool}
   %Equal.sym(Bool, String.eq(W.manifest(ls), W.manifest(ls)), True{},
     Eq.string_eq_self(W.manifest(ls)))
-    : {Bool.and(String.eq(h, W.named(ls)), _) == True{} : Bool}
-  %Equal.sym(Bool, String.eq(h, W.named(ls)), True{}, e)
+    : {Bool.and(String.eq(h, M1.laid.name(ls)), _) == True{} : Bool}
+  %Equal.sym(Bool, String.eq(h, M1.laid.name(ls)), True{}, e)
     : {Bool.and(_, True{}) == True{} : Bool}
   {==}
 

@@ -7,6 +7,8 @@ import ../src/doctor/world.bend as DW
 import ../src/doctor/plan.bend as DP
 import ../src/lock/world.bend as W
 import ../laws/DoctorJudgesLock.bend as Laws
+import ../laws/PlainLockReadsImporters.bend as Sift
+import ./PlainLockReadsImporters.bend as SiftProof
 import ./lemmas/PlanEffectFacts.bend as M1
 
 # ---------------------------------------------------------------------------
@@ -18,6 +20,11 @@ import ./lemmas/PlanEffectFacts.bend as M1
 # is found by rewriting the World's lock, its sources and the lock planner's
 # open questions and decision to what each law assumes, after which the check
 # is one note computed.
+
+def Laws.doctor_plans_every_source(w, fs):
+  Sift.sifted_steps_same("", "", DW.ledger(w), W.Listed{fs},
+    List.append(&2, W.Reply, DP.trees(DW.replies(w)),
+      W.Reply{W.Lock{}, W.Locked{DP.lock.text(DW.lock(w))}} <> DP.held(DW.replies(w))), [])
 
 # LAW: one step of the front, with its head decided
 law said_left.step:
