@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.47.0](https://github.com/Emerging-Patterns/ez/compare/v1.46.0...v1.47.0) (2026-12-28)
+
+
+### Features
+
+* ez lock --upgrade moves hub tools to their newest version ([#248](https://github.com/Emerging-Patterns/ez/issues/248)) ([7155bdf](https://github.com/Emerging-Patterns/ez/commit/7155bdfcff10af78b93469f0861d9cdecc1d5f48))
+
 ## [1.46.0](https://github.com/Emerging-Patterns/ez/compare/v1.45.0...v1.46.0) (2026-12-28)
 
 
