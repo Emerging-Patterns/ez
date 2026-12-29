@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.49.0](https://github.com/Emerging-Patterns/ez/compare/v1.48.0...v1.49.0) (2026-12-29)
+
+
+### Performance Improvements
+
+* read each package's imports once per walk ([#252](https://github.com/Emerging-Patterns/ez/issues/252)) ([c33829d](https://github.com/Emerging-Patterns/ez/commit/c33829d46e8a9a0a49b789065944b9e5acc19ccb))
+
 ## [1.48.0](https://github.com/Emerging-Patterns/ez/compare/v1.47.0...v1.48.0) (2026-12-29)
 
 
