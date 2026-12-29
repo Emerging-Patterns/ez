@@ -10,6 +10,7 @@ import ../laws/DoctorJudgesLock.bend as Laws
 import ../laws/PlainLockReadsImporters.bend as Sift
 import ./PlainLockReadsImporters.bend as SiftProof
 import ./lemmas/PlanEffectFacts.bend as M1
+import ./lemmas/LeanWalk.bend as N
 
 # ---------------------------------------------------------------------------
 # laws/DoctorJudgesLock.bend
@@ -132,11 +133,17 @@ law away_fresh:
   for o: {[] == P.wants(lw) : List<&2, W.Ask>}
   for on: {[] == P.wants.names(lw) : List<&2, W.Ask>}
   for d: {P.Doc{t} == P.decide(W.inputs(lw)) : P.Doc}
-  {[DP.fresh.away(P.wants(lw), lw, t)] == [DP.Note{False{}, DP.fresh.line()}] : List<&2, DP.Note>}
+  {[DP.fresh.open(P.open(lw), _u => P.decided(lw), t)] == [DP.Note{False{}, DP.fresh.line()}] : List<&2, DP.Note>}
 
 def away_fresh(lw, t, o, on, d):
-  %o : {[DP.fresh.away(_, lw, t)] == [DP.Note{False{}, DP.fresh.line()}] : List<&2, DP.Note>}
-  %on : {[DP.fresh.named(_, lw, t)] == [DP.Note{False{}, DP.fresh.line()}] : List<&2, DP.Note>}
+  %Equal.sym(P.Open, P.open(lw), P.Open{P.wants(lw), P.wants.names(lw)}, N.open_world(lw))
+    : {[DP.fresh.open(_, _u => P.decided(lw), t)] == [DP.Note{False{}, DP.fresh.line()}] : List<&2, DP.Note>}
+  %o
+    : {[DP.fresh.away(_, P.wants.names(lw), _u => P.decided(lw), t)] == [DP.Note{False{}, DP.fresh.line()}]
+      : List<&2, DP.Note>}
+  %on : {[DP.fresh.named(_, _u => P.decided(lw), t)] == [DP.Note{False{}, DP.fresh.line()}] : List<&2, DP.Note>}
+  %Equal.sym(P.Doc, P.decided(lw), P.decide(W.inputs(lw)), N.decide_lean(W.inputs(lw)))
+    : {[DP.fresh.doc(_, t)] == [DP.Note{False{}, DP.fresh.line()}] : List<&2, DP.Note>}
   %d : {[DP.fresh.doc(_, t)] == [DP.Note{False{}, DP.fresh.line()}] : List<&2, DP.Note>}
   %Equal.sym(Bool, String.eq(t, t), True{}, Eq.string_eq_self(t))
     : {[DP.fresh.said(_)] == [DP.Note{False{}, DP.fresh.line()}] : List<&2, DP.Note>}
@@ -151,11 +158,17 @@ law away_stale:
   for on: {[] == P.wants.names(lw) : List<&2, W.Ask>}
   for d: {P.Doc{u} == P.decide(W.inputs(lw)) : P.Doc}
   for ne: {False{} == String.eq(u, t) : Bool}
-  {[DP.fresh.away(P.wants(lw), lw, t)] == [DP.Note{True{}, DP.stale.line()}] : List<&2, DP.Note>}
+  {[DP.fresh.open(P.open(lw), _u => P.decided(lw), t)] == [DP.Note{True{}, DP.stale.line()}] : List<&2, DP.Note>}
 
 def away_stale(lw, t, _u, o, on, d, ne):
-  %o : {[DP.fresh.away(_, lw, t)] == [DP.Note{True{}, DP.stale.line()}] : List<&2, DP.Note>}
-  %on : {[DP.fresh.named(_, lw, t)] == [DP.Note{True{}, DP.stale.line()}] : List<&2, DP.Note>}
+  %Equal.sym(P.Open, P.open(lw), P.Open{P.wants(lw), P.wants.names(lw)}, N.open_world(lw))
+    : {[DP.fresh.open(_, _u => P.decided(lw), t)] == [DP.Note{True{}, DP.stale.line()}] : List<&2, DP.Note>}
+  %o
+    : {[DP.fresh.away(_, P.wants.names(lw), _u => P.decided(lw), t)] == [DP.Note{True{}, DP.stale.line()}]
+      : List<&2, DP.Note>}
+  %on : {[DP.fresh.named(_, _u => P.decided(lw), t)] == [DP.Note{True{}, DP.stale.line()}] : List<&2, DP.Note>}
+  %Equal.sym(P.Doc, P.decided(lw), P.decide(W.inputs(lw)), N.decide_lean(W.inputs(lw)))
+    : {[DP.fresh.doc(_, t)] == [DP.Note{True{}, DP.stale.line()}] : List<&2, DP.Note>}
   %d : {[DP.fresh.doc(_, t)] == [DP.Note{True{}, DP.stale.line()}] : List<&2, DP.Note>}
   %ne : {[DP.fresh.said(_)] == [DP.Note{True{}, DP.stale.line()}] : List<&2, DP.Note>}
   {==}
@@ -168,10 +181,12 @@ law away_asks:
   for +a: W.Ask
   for +as: List<&2, W.Ask>
   for o: {a <> as == P.wants(lw) : List<&2, W.Ask>}
-  {DP.wrong([DP.fresh.away(P.wants(lw), lw, t)]) == True{} : Bool}
+  {DP.wrong([DP.fresh.open(P.open(lw), _u => P.decided(lw), t)]) == True{} : Bool}
 
 def away_asks(lw, t, _a, _as, o):
-  %o : {DP.wrong([DP.fresh.away(_, lw, t)]) == True{} : Bool}
+  %Equal.sym(P.Open, P.open(lw), P.Open{P.wants(lw), P.wants.names(lw)}, N.open_world(lw))
+    : {DP.wrong([DP.fresh.open(_, _u => P.decided(lw), t)]) == True{} : Bool}
+  %o : {DP.wrong([DP.fresh.away(_, P.wants.names(lw), _u => P.decided(lw), t)]) == True{} : Bool}
   {==}
 
 # LAW: and so does one it still asks about a name
@@ -182,11 +197,13 @@ law away_names:
   for +as: List<&2, W.Ask>
   for o: {[] == P.wants(lw) : List<&2, W.Ask>}
   for on: {a <> as == P.wants.names(lw) : List<&2, W.Ask>}
-  {DP.wrong([DP.fresh.away(P.wants(lw), lw, t)]) == True{} : Bool}
+  {DP.wrong([DP.fresh.open(P.open(lw), _u => P.decided(lw), t)]) == True{} : Bool}
 
 def away_names(lw, t, _a, _as, o, on):
-  %o : {DP.wrong([DP.fresh.away(_, lw, t)]) == True{} : Bool}
-  %on : {DP.wrong([DP.fresh.named(_, lw, t)]) == True{} : Bool}
+  %Equal.sym(P.Open, P.open(lw), P.Open{P.wants(lw), P.wants.names(lw)}, N.open_world(lw))
+    : {DP.wrong([DP.fresh.open(_, _u => P.decided(lw), t)]) == True{} : Bool}
+  %o : {DP.wrong([DP.fresh.away(_, P.wants.names(lw), _u => P.decided(lw), t)]) == True{} : Bool}
+  %on : {DP.wrong([DP.fresh.named(_, _u => P.decided(lw), t)]) == True{} : Bool}
   {==}
 
 def Laws.doctor_passes_fresh_lock(w, t, fs, k, l, o, on, d):

@@ -690,25 +690,31 @@ def ask.hashes(as: List<&2, W.Ask>) -> List<&2, String>:
 # the lock, once every name the lock planner asks about is known: when none
 # is left, what it decided; when some are, their files are not under
 # BEND_LIB, and doctor does not ask the hub for them
-def fresh.named(as: List<&2, W.Ask>, +lw: W.World, +text: String) -> Note:
+def fresh.named(as: List<&2, W.Ask>, decided: Unit -> P.Doc, +text: String) -> Note:
   match as:
     case []:
-      fresh.doc(P.decide(W.inputs(lw)), text)
+      fresh.doc(decided(Unit{}), text)
     case h <> t:
       Note{True{}, DW.lockfile() ++ ": not checked, since BEND_LIB lacks names/" ++
         String.join(ask.hashes(h <> t), " names/") ++ " and doctor does not use the network"}
 
-# the lock, once every question the lock planner asks is known: when none is
-# left, its names, then what it decided; when some are, they are about
+# the lock, once every package the lock planner asks about is known: when none
+# is left, its names, then what it decided; when some are, they are about
 # packages BEND_LIB does not hold as they were published, and doctor does not
 # ask the network for them
-def fresh.away(as: List<&2, W.Ask>, +lw: W.World, +text: String) -> Note:
+def fresh.away(as: List<&2, W.Ask>, names: List<&2, W.Ask>, decided: Unit -> P.Doc, +text: String) -> Note:
   match as:
     case []:
-      fresh.named(P.wants.names(lw), lw, text)
+      fresh.named(names, decided, text)
     case h <> t:
       Note{True{}, DW.lockfile() ++ ": not checked, since BEND_LIB lacks " ++
         String.join(ask.hashes(h <> t), " ") ++ " or holds other files under it; run ez fetch"}
+
+# the lock, by what the lock planner still asks. What it decided is worked out
+# only when it asks nothing.
+def fresh.open(open: P.Open, decided: Unit -> P.Doc, +text: String) -> Note:
+  P.Open{pkgs, names} = open
+  fresh.away(pkgs, names, decided, text)
 
 # the check over the sources git listed. Sources git could not list are the
 # drift report's to say.
@@ -716,7 +722,7 @@ def fresh.listing(+world: DW.World, listing: W.Listing, +text: String) -> List<&
   match listing:
     case W.Listed{fs}:
       +lw = relock(world, fs)
-      [fresh.away(P.wants(lw), lw, text)]
+      [fresh.open(P.open(lw), _u => P.decided(lw), text)]
     case W.Unlisted{_why}:
       []
 
@@ -763,9 +769,14 @@ def names.asked(as: List<&2, W.Ask>) -> List<&2, DW.Ask>:
     case h <> t:
       DW.Name{W.ask.hash(h)} <> names.asked(t)
 
-# the lock questions over the sources git listed, packages and then names
-def trees.world(+lw: W.World) -> List<&2, DW.Ask>:
-  List.append(&2, DW.Ask, trees.asked(P.wants(lw)), names.asked(P.wants.names(lw)))
+# what the lock planner still asks, packages and then names
+def trees.open(open: P.Open) -> List<&2, DW.Ask>:
+  P.Open{pkgs, names} = open
+  List.append(&2, DW.Ask, trees.asked(pkgs), names.asked(names))
+
+# the lock questions over the sources git listed
+def trees.world(lw: W.World) -> List<&2, DW.Ask>:
+  trees.open(P.open(lw))
 
 def trees.listing(
   ledger: Maybe<&2, Book.Book>,

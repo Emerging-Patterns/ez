@@ -10,40 +10,9 @@ import ../src/pkg/pkg.bend as K
 import ../src/ws/up.bend as U
 import ../laws/PlainLockReadsImporters.bend as Laws
 import ./lemmas/SameImports.bend as M2
+import ./lemmas/LeanWalk.bend as N
 
 # what a source left out gives the walk
-
-# LAW: imports that name no package name none by hash
-law none_hashed:
-  for hs: List<&2, String>
-  for ns: Bool
-  for e: {Bool.and(List.is_empty(&2, String, hs), ns) == True{} : Bool}
-  {hs == [] : List<&2, String>}
-
-def none_hashed(hs, _ns, e):
-  match hs:
-    case []:
-      {==}
-    case h <> t:
-      Eq.bit.absurd(&2, {h <> t == [] : List<&2, String>}, e)
-
-# LAW: and none by name
-law none_named:
-  for hs: Bool
-  for ns: List<&2, String>
-  for e: {Bool.and(hs, List.is_empty(&2, String, ns)) == True{} : Bool}
-  {ns == [] : List<&2, String>}
-
-def none_named(hs, ns, e):
-  match hs:
-    case False{}:
-      Eq.bit.absurd(&2, {ns == [] : List<&2, String>}, e)
-    case True{}:
-      match ns:
-        case []:
-          {==}
-        case h <> t:
-          Eq.bit.absurd(&2, {h <> t == [] : List<&2, String>}, e)
 
 # LAW: a source under `.ez/`, or with no package named by hash, gives no root
 law no_root:
@@ -58,7 +27,7 @@ def no_root(ez, hs, ns, e):
     case True{}:
       {==}
     case False{}:
-      none_hashed(hs, ns, e)
+      N.none_hashed(hs, ns, e)
 
 # LAW: and one with no package named gives no name
 law no_name:
@@ -73,7 +42,7 @@ def no_name(ez, hs, ns, e):
     case True{}:
       {==}
     case False{}:
-      none_named(hs, ns, e)
+      N.none_named(hs, ns, e)
 
 # LAW: a source left out gave no root
 law rootless_root:

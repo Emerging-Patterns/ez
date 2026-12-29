@@ -9,6 +9,7 @@ import ../../src/lock/lock.bend as L
 import ../../src/lock/plan.bend as P
 import ../../src/ledger/manifest.bend as M
 import ./PlainLockShape.bend as M1
+import ./LeanWalk.bend as N
 
 # LAW: the walk is the same walk
 law walk_same:
@@ -280,6 +281,12 @@ def pkgs_same(asks, names, nx, fs, gs, replies, er, en):
         case _h <> _t:
           {==}
         case []:
+          %Equal.sym(P.Plan, P.plan.lean(M1.bare(nx), W.Listed{fs}, replies),
+            P.plan.of(M1.bare(nx), W.Listed{fs}, replies), N.plan_lean(M1.bare(nx), W.Listed{fs}, replies))
+            : {P.Run{_} == P.Run{P.plan.lean(M1.bare(nx), W.Listed{gs}, replies)} : P.Step}
+          %Equal.sym(P.Plan, P.plan.lean(M1.bare(nx), W.Listed{gs}, replies),
+            P.plan.of(M1.bare(nx), W.Listed{gs}, replies), N.plan_lean(M1.bare(nx), W.Listed{gs}, replies))
+            : {P.Run{P.plan.of(M1.bare(nx), W.Listed{fs}, replies)} == P.Run{_} : P.Step}
           Equal.cong(P.Plan, P.Step, pl => P.Run{pl},
             P.plan.of(M1.bare(nx), W.Listed{fs}, replies),
             P.plan.of(M1.bare(nx), W.Listed{gs}, replies), plan_of_same(nx, fs, gs, replies, er, en))
@@ -305,6 +312,17 @@ def ups_same(ups, here, nx, fs, gs, replies, er, en):
       +led = Up.next.model(nx)
       +clean = String.is_empty(Up.next.stop(nx))
       +js = P.scan(W.replies.of(M1.bare(nx), replies))
+      %Equal.sym(P.Step, P.step.ups([], here, M1.bare(nx), W.Listed{fs}, replies),
+        P.step.pkgs(P.wants.stop(clean, here, led, W.Listed{fs}, js),
+          P.names.wants.stop(clean, led, W.Listed{fs}, js), M1.bare(nx), W.Listed{fs}, replies),
+        N.step_lean(here, M1.bare(nx), W.Listed{fs}, replies))
+        : {_ == P.step.ups([], here, M1.bare(nx), W.Listed{gs}, replies) : P.Step}
+      %Equal.sym(P.Step, P.step.ups([], here, M1.bare(nx), W.Listed{gs}, replies),
+        P.step.pkgs(P.wants.stop(clean, here, led, W.Listed{gs}, js),
+          P.names.wants.stop(clean, led, W.Listed{gs}, js), M1.bare(nx), W.Listed{gs}, replies),
+        N.step_lean(here, M1.bare(nx), W.Listed{gs}, replies))
+        : {P.step.pkgs(P.wants.stop(clean, here, led, W.Listed{fs}, js),
+            P.names.wants.stop(clean, led, W.Listed{fs}, js), M1.bare(nx), W.Listed{fs}, replies) == _ : P.Step}
       %Equal.sym(List<&2, W.Ask>, P.wants.stop(clean, here, led, W.Listed{fs}, js),
         P.wants.stop(clean, here, led, W.Listed{gs}, js), wants_same(clean, here, led, fs, gs, js, er, en))
         : {P.step.pkgs(_, P.names.wants.stop(clean, led, W.Listed{fs}, js), M1.bare(nx),
@@ -459,3 +477,52 @@ def decide_plain(_only, _here, ledger, fs, gs, replies, ups, er, en):
     : {P.decide(W.inputs.of(_, W.Listed{fs}, replies)) == P.decide(W.inputs.of(_, W.Listed{gs}, replies))
       : P.Doc}
   decide_same(String.is_empty(stop), stop, Up.next.model(nx), fs, gs, W.judged.of(M1.bare(nx), replies), er, en)
+
+# LAW: one walk leaves the same questions open
+law opens_plain:
+  for +only: String
+  for +here: String
+  for +ledger: Maybe<&2, Book.Book>
+  for +fs: List<&2, W.Source>
+  for +gs: List<&2, W.Source>
+  for +replies: List<&2, W.Reply>
+  for +ups: List<&2, Up.Reply>
+  for +er: {P.roots(fs) == P.roots(gs) : List<&2, String>}
+  for +en: {P.roots.named(fs) == P.roots.named(gs) : List<&2, String>}
+  {P.open(plain(only, here, ledger, fs, replies, ups)) == P.open(plain(only, here, ledger, gs, replies, ups))
+    : P.Open}
+
+def opens_plain(only, here, ledger, fs, gs, replies, ups, er, en):
+  +w1 = plain(only, here, ledger, fs, replies, ups)
+  +w2 = plain(only, here, ledger, gs, replies, ups)
+  %Equal.sym(P.Open, P.open(w1), P.Open{P.wants(w1), P.wants.names(w1)}, N.open_world(w1))
+    : {_ == P.open(w2) : P.Open}
+  %Equal.sym(P.Open, P.open(w2), P.Open{P.wants(w2), P.wants.names(w2)}, N.open_world(w2))
+    : {P.Open{P.wants(w1), P.wants.names(w1)} == _ : P.Open}
+  %wants_plain(only, here, ledger, fs, gs, replies, ups, er, en)
+    : {P.Open{P.wants(w1), P.wants.names(w1)} == P.Open{_, P.wants.names(w2)} : P.Open}
+  Equal.cong(List<&2, W.Ask>, P.Open, ns => P.Open{P.wants(w1), ns}, P.wants.names(w1), P.wants.names(w2),
+    names_plain(only, here, ledger, fs, gs, replies, ups, er, en))
+
+# LAW: and the same lock decided
+law decided_plain:
+  for +only: String
+  for +here: String
+  for +ledger: Maybe<&2, Book.Book>
+  for +fs: List<&2, W.Source>
+  for +gs: List<&2, W.Source>
+  for +replies: List<&2, W.Reply>
+  for +ups: List<&2, Up.Reply>
+  for er: {P.roots(fs) == P.roots(gs) : List<&2, String>}
+  for en: {P.roots.named(fs) == P.roots.named(gs) : List<&2, String>}
+  {P.decided(plain(only, here, ledger, fs, replies, ups)) == P.decided(plain(only, here, ledger, gs, replies, ups))
+    : P.Doc}
+
+def decided_plain(only, here, ledger, fs, gs, replies, ups, er, en):
+  +i1 = W.inputs(plain(only, here, ledger, fs, replies, ups))
+  +i2 = W.inputs(plain(only, here, ledger, gs, replies, ups))
+  %Equal.sym(P.Doc, P.decide.lean(i1), P.decide(i1), N.decide_lean(i1))
+    : {_ == P.decide.lean(i2) : P.Doc}
+  %Equal.sym(P.Doc, P.decide.lean(i2), P.decide(i2), N.decide_lean(i2))
+    : {P.decide(i1) == _ : P.Doc}
+  decide_plain(only, here, ledger, fs, gs, replies, ups, er, en)

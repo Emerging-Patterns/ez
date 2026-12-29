@@ -142,6 +142,7 @@ import ./laws/LockPinsReadBack.bend as LockPinsReadBack
 import ./laws/LockReadsSourceFronts.bend as LockReadsSourceFronts
 import ./laws/LockRecordsItsPins.bend as LockRecordsItsPins
 import ./laws/LockReproducible.bend as LockReproducible
+import ./laws/LockWalksOnceARound.bend as LockWalksOnceARound
 import ./laws/LookupFindsFirstDependency.bend as LookupFindsFirstDependency
 import ./laws/LostNameReadFromImports.bend as LostNameReadFromImports
 import ./laws/ManifestIgnoresFileOrder.bend as ManifestIgnoresFileOrder

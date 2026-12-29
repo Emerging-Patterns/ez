@@ -739,14 +739,8 @@ def asked_same(got, ledger, lock, rs):
           +as = answers(lock, rs)
           +w1 = checking(ledger, Laws.reads(ps), as)
           +w2 = checking(ledger, Laws.wholes(ps), as)
-          %M1.wants_plain("", "", ledger, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), as, [],
-            sifted_roots(ps), sifted_named(ps))
-            : {DP.trees.world(w1)
-              == List.append(&2, DW.Ask, DP.trees.asked(_), DP.names.asked(P.wants.names(w2))) : List<&2, DW.Ask>}
-          Equal.cong(List<&2, W.Ask>, List<&2, DW.Ask>,
-            ns => List.append(&2, DW.Ask, DP.trees.asked(P.wants(w1)), DP.names.asked(ns)),
-            P.wants.names(w1), P.wants.names(w2),
-            M1.names_plain("", "", ledger, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), as, [],
+          Equal.cong(P.Open, List<&2, DW.Ask>, open => DP.trees.open(open), P.open(w1), P.open(w2),
+            M1.opens_plain("", "", ledger, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), as, [],
               sifted_roots(ps), sifted_named(ps)))
 
 # LAW: so the doctor's questions are the same
@@ -923,7 +917,7 @@ def check.listing(
       []
     case W.Listed{fs}:
       +lw = checking(ledger, fs, rs)
-      [DP.fresh.away(P.wants(lw), lw, text)]
+      [DP.fresh.open(P.open(lw), _u => P.decided(lw), text)]
 
 # and over the sources as they were heard
 def check(got: DW.Heard, ledger: Maybe<&2, Book.Book>, rs: List<&2, W.Reply>, +text: String) -> List<&2, DP.Note>:
@@ -970,41 +964,6 @@ def check_is(got, _cc, _lib, _ledger, _lock, _rs, _text):
             case W.Listed{_fs}:
               {==}
 
-# LAW: once no package is left to ask about, the lock check says the same
-law named_same:
-  for asks: List<&2, W.Ask>
-  for +w1: W.World
-  for +w2: W.World
-  for +text: String
-  for e: {P.decide(W.inputs(w1)) == P.decide(W.inputs(w2)) : P.Doc}
-  {DP.fresh.named(asks, w1, text) == DP.fresh.named(asks, w2, text) : DP.Note}
-
-def named_same(asks, w1, w2, text, e):
-  match asks:
-    case []:
-      Equal.cong(P.Doc, DP.Note, doc => DP.fresh.doc(doc, text), P.decide(W.inputs(w1)), P.decide(W.inputs(w2)), e)
-    case _h <> _t:
-      {==}
-
-# LAW: and whatever is left
-law away_same:
-  for asks: List<&2, W.Ask>
-  for +w1: W.World
-  for +w2: W.World
-  for +text: String
-  for en: {P.wants.names(w1) == P.wants.names(w2) : List<&2, W.Ask>}
-  for ed: {P.decide(W.inputs(w1)) == P.decide(W.inputs(w2)) : P.Doc}
-  {DP.fresh.away(asks, w1, text) == DP.fresh.away(asks, w2, text) : DP.Note}
-
-def away_same(asks, w1, w2, text, en, ed):
-  match asks:
-    case []:
-      %en
-        : {DP.fresh.named(P.wants.names(w1), w1, text) == DP.fresh.named(_, w2, text) : DP.Note}
-      named_same(P.wants.names(w1), w1, w2, text, ed)
-    case _h <> _t:
-      {==}
-
 # LAW: the lock check says the same over the sources read
 law check_same:
   for got: Maybe<&2, Laws.Told>
@@ -1024,16 +983,14 @@ def check_same(got, ledger, rs, text):
         case Laws.Read{_a, +ps}:
           +w1 = checking(ledger, Laws.reads(ps), rs)
           +w2 = checking(ledger, Laws.wholes(ps), rs)
-          %M1.wants_plain("", "", ledger, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), rs, [],
+          %M1.opens_plain("", "", ledger, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), rs, [],
             sifted_roots(ps), sifted_named(ps))
-            : {[DP.fresh.away(P.wants(w1), w1, text)] == [DP.fresh.away(_, w2, text)] : List<&2, DP.Note>}
-          Equal.cong(DP.Note, List<&2, DP.Note>, note => [note],
-            DP.fresh.away(P.wants(w1), w1, text), DP.fresh.away(P.wants(w1), w2, text),
-            away_same(P.wants(w1), w1, w2, text,
-              M1.names_plain("", "", ledger, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), rs, [],
-                sifted_roots(ps), sifted_named(ps)),
-              M1.decide_plain("", "", ledger, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), rs, [],
-                sifted_roots(ps), sifted_named(ps))))
+            : {[DP.fresh.open(P.open(w1), _u => P.decided(w1), text)]
+              == [DP.fresh.open(_, _u => P.decided(w2), text)] : List<&2, DP.Note>}
+          Equal.cong(P.Doc, List<&2, DP.Note>, doc => [DP.fresh.open(P.open(w1), _u => doc, text)],
+            P.decided(w1), P.decided(w2),
+            M1.decided_plain("", "", ledger, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), rs, [],
+              sifted_roots(ps), sifted_named(ps)))
 
 # LAW: so the check over a lock says the same
 law checked_same:

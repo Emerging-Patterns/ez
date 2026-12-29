@@ -118,6 +118,7 @@ import ./proofs/LockPinsReadBack.bend as PLockPinsReadBack
 import ./proofs/LockReadsSourceFronts.bend as PLockReadsSourceFronts
 import ./proofs/LockRecordsItsPins.bend as PLockRecordsItsPins
 import ./proofs/LockReproducible.bend as PLockReproducible
+import ./proofs/LockWalksOnceARound.bend as PLockWalksOnceARound
 import ./proofs/LookupFindsFirstDependency.bend as PLookupFindsFirstDependency
 import ./proofs/LostNameReadFromImports.bend as PLostNameReadFromImports
 import ./proofs/ManifestIgnoresFileOrder.bend as PManifestIgnoresFileOrder
