@@ -80,14 +80,6 @@ def specs(ms: List<&2, String>) -> List<&2, String>:
     case h <> t:
       List.append(&2, String, spec.put(h), specs(t))
 
-# every package the sources of one package import
-def kids(srcs: List<&2, String>) -> List<&2, String>:
-  match srcs:
-    case []:
-      []
-    case h <> t:
-      List.append(&2, String, specs(K.header(h)), kids(t))
-
 # an import's `<name>@<version>`, or nothing when it names no package by
 # name. A named import is a dependency, never a module of this project
 # (laws/NamedImportIsHubDependency.bend), whether or not the hub rules its
@@ -104,13 +96,24 @@ def named(ms: List<&2, String>) -> List<&2, String>:
     case h <> t:
       List.append(&2, String, named.put(h), named(t))
 
-# every name the sources of one package import
-def kids.named(srcs: List<&2, String>) -> List<&2, String>:
+# every import the sources of one package make, as their headers write them.
+# A header is read a character at a time and `ez lock` asks about every
+# package more than once, so the hashes and the names an import list holds are
+# both taken from one reading.
+def imports(srcs: List<&2, String>) -> List<&2, String>:
   match srcs:
     case []:
       []
     case h <> t:
-      List.append(&2, String, named(K.header(h)), kids.named(t))
+      List.append(&2, String, K.header(h), imports(t))
+
+# every package the sources of one package import by hash
+def kids(srcs: List<&2, String>) -> List<&2, String>:
+  specs(imports(srcs))
+
+# every name the sources of one package import
+def kids.named(srcs: List<&2, String>) -> List<&2, String>:
+  named(imports(srcs))
 
 # the hash this name names when it is the one looked for, otherwise the
 # rest's. The rest arrives as a thunk, so the first hit ends the scan.
@@ -143,10 +146,15 @@ def name.hashes(+ns: List<&2, Name>, nvs: List<&2, String>) -> List<&2, String>:
     case +h <> t:
       List.append(&2, String, name.put(name.find(ns, h)), name.hashes(ns, t))
 
+# the packages a list of imports names, by hash and by a name the table
+# resolves
+def kids.of(+ns: List<&2, Name>, +ms: List<&2, String>) -> List<&2, String>:
+  List.append(&2, String, specs(ms), name.hashes(ns, named(ms)))
+
 # every package the sources of one package import, by hash and by a name the
 # table resolves
-def kids.in(+ns: List<&2, Name>, +srcs: List<&2, String>) -> List<&2, String>:
-  List.append(&2, String, kids(srcs), name.hashes(ns, kids.named(srcs)))
+def kids.in(+ns: List<&2, Name>, srcs: List<&2, String>) -> List<&2, String>:
+  kids.of(ns, imports(srcs))
 
 # a name with the hash the table gives it, or nothing when it gives none
 def name.one(+nv: String, +hash: String) -> List<&2, Name>:

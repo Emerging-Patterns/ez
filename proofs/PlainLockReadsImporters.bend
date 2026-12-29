@@ -187,13 +187,13 @@ def walk_same(led, listing, ns, js):
         : {P.walk.of(led, W.Listed{P.sift(fs)}, ns, js)
           == (+queue = List.append(&2, String, _,
               L.name.hashes(ns, List.append(&2, String, P.roots.named(fs), L.ledger.tools(led))))
-            P.walk(P.walk.fuel(queue, ns, js), L.ledger.read(led), ns, js, P.Walk{queue, [], [], ""}))
+            P.walk(P.walk.fuel(queue, js), L.ledger.read(led), ns, js, P.Walk{queue, [], [], ""}))
           : P.Walk}
       %sift_named(fs)
         : {P.walk.of(led, W.Listed{P.sift(fs)}, ns, js)
           == (+queue = List.append(&2, String, P.roots(P.sift(fs)),
               L.name.hashes(ns, List.append(&2, String, _, L.ledger.tools(led))))
-            P.walk(P.walk.fuel(queue, ns, js), L.ledger.read(led), ns, js, P.Walk{queue, [], [], ""}))
+            P.walk(P.walk.fuel(queue, js), L.ledger.read(led), ns, js, P.Walk{queue, [], [], ""}))
           : P.Walk}
       {==}
 

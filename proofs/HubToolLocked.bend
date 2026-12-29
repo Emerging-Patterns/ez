@@ -43,14 +43,14 @@ def Laws.hub_tool_in_lock(text, led, stop, fs, js, made, nv, pinned, resolved):
 def Laws.closure_holds_tool(text, led, stop, listing, js, made, nv, pinned):
   +ns = P.table(led, js)
   +hash = L.name.find(ns, nv)
-  R.walk_holds(P.walk.fuel([hash], ns, js), [], ns, js, P.Walk{[hash], [], [], ""}, hash,
+  R.walk_holds(P.walk.fuel([hash], js), [], ns, js, P.Walk{[hash], [], [], ""}, hash,
     Made.tool_settled(text, led, stop, listing, js, made, nv, pinned),
     R.known_queued([hash], [], [], hash, R.holds_head(hash, [])))
 
 def Laws.closure_holds_imports(text, led, stop, listing, js, made, nv, pinned, pack, in_closure, hash, imports):
   +ns = P.table(led, js)
   +root = L.name.find(ns, nv)
-  R.walk_closed(P.walk.fuel([root], ns, js), [], ns, js, [root], pack, hash,
+  R.walk_closed(P.walk.fuel([root], js), [], ns, js, [root], pack, hash,
     Made.tool_settled(text, led, stop, listing, js, made, nv, pinned), in_closure, imports)
 
 # ---------------------------------------------------------------------------
@@ -258,6 +258,6 @@ def Laws.closure_in_lock(text, led, stop, fs, js, made, nv, pinned, resolved, ha
   +wk : P.Walk = P.Walk{[root], [], [], ""}
   +has = Laws.hub_tool_in_lock(text, led, stop, fs, js, made, nv, pinned, resolved)
   inside_has(ms, P.reach.of(ns, js, root), hash,
-    walk_inside(text, led, stop, fs, js, made, P.walk.fuel([root], ns, js), [], wk,
+    walk_inside(text, led, stop, fs, js, made, P.walk.fuel([root], js), [], wk,
       Str.and_true(R.within(ms, [root]), True{}, Str.and_true(L.has(ms, root), True{}, has, {==}), {==})),
     in_closure)

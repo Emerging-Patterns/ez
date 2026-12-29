@@ -163,7 +163,7 @@ def walk_of_distinct(led, listing, ns, js):
     case W.Unlisted{why}:
       {==}
     case W.Listed{+fs}:
-      L2.walk_keeps_hashes_distinct(P.walk.fuel(P.queue(led, fs, ns), ns, js), L.ledger.read(led), ns, js,
+      L2.walk_keeps_hashes_distinct(P.walk.fuel(P.queue(led, fs, ns), js), L.ledger.read(led), ns, js,
         P.Walk{P.queue(led, fs, ns), [], [], ""}, {==})
 
 # The walk is the same for a plain lock and an upgrade; only the ledger, the
