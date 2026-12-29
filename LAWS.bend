@@ -131,6 +131,7 @@ import ./laws/LicenseDirNamed.bend as LicenseDirNamed
 import ./laws/LicenseDirRefused.bend as LicenseDirRefused
 import ./laws/LicenseGoesAlong.bend as LicenseGoesAlong
 import ./laws/LineNeverRunsHelp.bend as LineNeverRunsHelp
+import ./laws/LockChecksTreesOnce.bend as LockChecksTreesOnce
 import ./laws/LockedHubTreeRead.bend as LockedHubTreeRead
 import ./laws/LockHoldsEveryImport.bend as LockHoldsEveryImport
 import ./laws/LockIdempotent.bend as LockIdempotent

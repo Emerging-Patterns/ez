@@ -15,6 +15,7 @@ import ../ledger/render.bend as Rend
 import ../toml/toml.bend as T
 import ../lock/world.bend as LW
 import ../lock/plan.bend as LP
+import ../lock/heard.bend as H
 import ../lock/book.bend as Book
 import ../lock/asks.bend as Asks
 import ../pkg/pkg.bend as K
@@ -437,6 +438,15 @@ def step.plain(fine: Bool, +why: String, +world: LW.World) -> LP.Step:
 def step(+back: Back, +world: LW.World) -> LP.Step:
   +why = stale(back, world)
   step.plain(String.is_empty(why), why, plans.on(back, world))
+
+# the same step, from answers whose checks are not made again. A workspace
+# root's goes over the World alone.
+def step.heard(back: Back, hw: H.World) -> LP.Step:
+  match back:
+    case Alone{}:
+      H.step(hw)
+    case Back{book, spec, fs, lock}:
+      step(Back{book, spec, fs, lock}, H.world(hw))
 
 # the plan the interpreter runs when a step says to run one: that plan, which
 # is the command's own for a project of its own (laws/StepRunsThePlan.bend).

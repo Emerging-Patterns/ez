@@ -358,6 +358,17 @@ def laid.recorded(
     case False{}:
       None{}
 
+# `laid.hub` over the lock's tables, for the questions of a round, which read
+# one lock
+def laid.sects(
+  held: List<&2, T.Sect>,
+  +hub: String,
+  +hash: String,
+  +manifest: String,
+  +ss: List<&2, String>
+) -> Maybe<&2, Answer>:
+  laid.recorded(L.records.hub(held, hub, hash), hash, manifest, ss)
+
 # the answer a tree under BEND_LIB gives to a question about a hub package, or
 # None when the hub has to be asked (laws/LockedHubTreeRead.bend). `text` is
 # the lock being rewritten. The tree answers when that lock records its hash as
@@ -371,7 +382,7 @@ def laid.hub(
   +manifest: String,
   +ss: List<&2, String>
 ) -> Maybe<&2, Answer>:
-  laid.recorded(L.records.hub(T.sects(T.parse(text)), hub, hash), hash, manifest, ss)
+  laid.sects(T.sects(T.parse(text)), hub, hash, manifest, ss)
 
 # the manifest of the files a lock records for a package, "" when it records
 # none

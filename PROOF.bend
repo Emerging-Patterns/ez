@@ -107,6 +107,7 @@ import ./proofs/LicenseDirNamed.bend as PLicenseDirNamed
 import ./proofs/LicenseDirRefused.bend as PLicenseDirRefused
 import ./proofs/LicenseGoesAlong.bend as PLicenseGoesAlong
 import ./proofs/LineNeverRunsHelp.bend as PLineNeverRunsHelp
+import ./proofs/LockChecksTreesOnce.bend as PLockChecksTreesOnce
 import ./proofs/LockedHubTreeRead.bend as PLockedHubTreeRead
 import ./proofs/LockHoldsEveryImport.bend as PLockHoldsEveryImport
 import ./proofs/LockIdempotent.bend as PLockIdempotent

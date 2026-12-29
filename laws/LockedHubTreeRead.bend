@@ -14,10 +14,10 @@
 # nothing about this one. This is how uv and cargo take a locked package from
 # their caches without asking the registry again.
 #
-# This guarantee is proved over the choice (`W.laid.hub`). That the
-# interpreter puts every tree it finds for a hub package to that choice, and
-# asks the hub when there is none or the choice declines it, is trusted in
-# src/ez/app.bend.
+# This guarantee is proved over the choice (`W.laid.hub`), which `H.laid` makes
+# for the interpreter (laws/LockChecksTreesOnce.bend). That the interpreter
+# puts every tree it finds for a hub package to that choice, and asks the hub
+# when there is none or the choice declines it, is trusted in src/ez/app.bend.
 import Base
 import ../src/toml/toml.bend as T
 import ../src/lock/lock.bend as L
