@@ -9,6 +9,7 @@
 # (laws/HubToolBuiltFromLock.bend).
 import Base
 import ../src/pkg/path.bend as Path
+import ../src/ledger/manifest.bend as M
 import ../src/ez/target.bend as Tgt
 import ../src/tool/world.bend as TW
 import ../src/tool/plan.bend as TP
@@ -64,6 +65,19 @@ law tool_builds_file:
   {TP.built(TP.plan(w))
     == Path.join(TP.top(w), TP.chosen(TP.wish(TP.over(w), TW.want(w)), TP.bin(w), TP.entry(w)))
     : String}
+
+# a ledger's package name, `bin` and `entry`. Law vocabulary.
+def built_by(m: M.Manifest) -> List<&2, String>:
+  M.Manifest{n, e, b, _h, _pa, _pv, _ds, _ts} = m
+  [n, b, e]
+
+# LAW: the name, `bin` and `entry` a checkout is built by are those of its
+# ledger, read with its lock, though they are taken from ez.toml alone
+law tool_reads_ledger:
+  for +w: TW.World
+  for +m: M.Manifest
+  for led: {TP.led(w) == M.Good{m} : M.Read}
+  {built_by(TP.man(w)) == built_by(m) : List<&2, String>}
 
 # LAW: `--entry` wins over the checkout's `bin` and `entry`, as cargo's
 # `--bin` wins over Cargo.toml
