@@ -839,7 +839,23 @@ def ledger.seen(ledger: M.Read) -> M.Read:
       M.Good{M.Manifest{n, e, b, h, pa, pv, ds, []}}
 
 # the toolchain, the ledger, the lock and the library, each on its line, and
-# the lock check's line after them
+# the lock check's line after them. `lk` is what the lock turned out to be, and
+# `ns` the names it records.
+def head.lines(
+  +ledger: M.Read,
+  +cc: String,
+  +lib: String,
+  +lk: Locked,
+  +ns: List<&2, L.Name>,
+  +rs: List<&2, DW.Reply>,
+  cs: List<&2, Note>
+) -> List<&2, Note>:
+  List.append(&2, Note, toolchain(cc, rs),
+    List.append(&2, Note,
+      [ledger.note(ledger), lock.note(deps.count(ledger), lk),
+        lib.note(lib.at(lib), locked.hashes(lk), ns, rs)], cs))
+
+# those lines, over the lock's text
 def head.notes(
   +ledger: M.Read,
   +cc: String,
@@ -848,11 +864,7 @@ def head.notes(
   +rs: List<&2, DW.Reply>,
   cs: List<&2, Note>
 ) -> List<&2, Note>:
-  +lk = locked.of(lock)
-  List.append(&2, Note, toolchain(cc, rs),
-    List.append(&2, Note,
-      [ledger.note(ledger), lock.note(deps.count(ledger), lk),
-        lib.note(lib.at(lib), locked.hashes(lk), lock.names(lock), rs)], cs))
+  head.lines(ledger, cc, lib, locked.of(lock), lock.names(lock), rs, cs)
 
 # every line doctor says, in order: the toolchain, the ledger, the lock, the
 # library, the lock check, and last the drift report over the sources as they
@@ -985,11 +997,16 @@ def names.asks(ns: List<&2, L.Name>) -> List<&2, DW.Ask>:
     case L.Name{nv, _hash} <> t:
       DW.Name{nv} <> names.asks(t)
 
-# every question doctor asks on what a World read, besides the lock check's
-def asks.of(ledger: M.Read, +cc: String, +lib: String, +lock: Maybe<&2, String>) -> List<&2, DW.Ask>:
+# every question doctor asks on what a World read, besides the lock check's,
+# once it is known what the lock is and which names it records
+def asks.lines(ledger: M.Read, +cc: String, +lib: String, lk: Locked, ns: List<&2, L.Name>) -> List<&2, DW.Ask>:
   List.append(&2, DW.Ask, probe.asks(programs(cc)),
-    List.append(&2, DW.Ask, lib.asks(lib.at(lib), locked.hashes(locked.of(lock))),
-      List.append(&2, DW.Ask, names.asks(lock.names(lock)), sources.asks(ledger))))
+    List.append(&2, DW.Ask, lib.asks(lib.at(lib), locked.hashes(lk)),
+      List.append(&2, DW.Ask, names.asks(ns), sources.asks(ledger))))
+
+# those questions, over the lock's text
+def asks.of(ledger: M.Read, +cc: String, +lib: String, +lock: Maybe<&2, String>) -> List<&2, DW.Ask>:
+  asks.lines(ledger, cc, lib, locked.of(lock), lock.names(lock))
 
 # the questions still open, or the plan once there are none
 type Step is Data:

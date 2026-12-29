@@ -336,3 +336,18 @@ def step(hw: World) -> P.Step:
   World{+args, +ledger, +listing, +hs, ups} = hw
   +nx = W.next(args, ledger, ups)
   step.ups(Up.next.asks(nx), W.here.of(args), nx, listing, hs)
+
+# what a World still asks (`P.open`)
+def asked(hw: World) -> P.Open:
+  World{+args, +ledger, listing, hs, ups} = hw
+  open(W.here.of(args), W.next(args, ledger, ups), listing, hs)
+
+def decided.judged(+nx: Up.Next, listing: W.Listing, jd: Judged) -> P.Doc:
+  Judged{_js, ls} = jd
+  doc.judged(nx, listing, trees.judged(nx), ls)
+
+# what a lock decides on a World (`P.decided`)
+def decided(hw: World) -> P.Doc:
+  World{+args, +ledger, listing, hs, ups} = hw
+  +nx = W.next(args, ledger, ups)
+  decided.judged(nx, listing, judge(W.next.origins(nx), W.next.hub(nx), hs))

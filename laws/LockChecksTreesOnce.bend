@@ -11,7 +11,9 @@
 # (`kept_tree_answers`), or the lock's text (`kept_lock_answers`), and the
 # lock's rounds ask, refuse and write what they would over the answers alone,
 # each checked again (`kept_checks_step`), round after round
-# (`kept_checks_start`, `kept_checks_grow`).
+# (`kept_checks_start`, `kept_checks_grow`). `ez doctor` takes from the lock's
+# planner what a World still asks and what is decided on it
+# (`kept_checks_ask`, `kept_checks_decide`).
 #
 # This guarantee is proved over the pure steps. That the interpreter keeps
 # what `Heard.laid` gave it is trusted in src/ez/app.bend.
@@ -73,3 +75,13 @@ law kept_checks_grow:
   for +hs: List<&2, H.Heard>
   for +us: List<&2, Up.Reply>
   {H.world(H.more(hw, hs, us)) == W.more(H.world(hw), H.replies(hs), us) : W.World}
+
+# LAW: what a World still asks is the same with the checks kept
+law kept_checks_ask:
+  for hw: H.World
+  {H.asked(hw) == P.open(H.world(hw)) : P.Open}
+
+# LAW: and what is decided on it
+law kept_checks_decide:
+  for hw: H.World
+  {H.decided(hw) == P.decided(H.world(hw)) : P.Doc}

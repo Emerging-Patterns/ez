@@ -1,9 +1,10 @@
 # doctor/run: the interpreter for `ez doctor`. It reads `$CC`, `$BEND_LIB`,
-# ez.toml beside its lock, and the lock's text, into a World, then loops: it asks
-# the planner (doctor/plan.bend) what is still open, answers each question,
-# and adds the answers to the World, until nothing is left to ask. Then it
-# runs the planner's plan with the lock's effect runner (`Run.exec.plan`),
-# which prints each line and exits 1 when the plan fails the command.
+# ez.toml beside its lock, and the lock's text, into a World, then loops: it
+# asks the planner (doctor/plan.bend) what is still open, answers each
+# question, and adds the answers to the World, with what was worked out from
+# each (doctor/kept.bend), until nothing is left to ask. Then it runs the
+# planner's plan with the lock's effect runner (`Run.exec.plan`), which prints
+# each line and exits 1 when the plan fails the command.
 #
 # A version question runs the program with `--version`, except bend, which
 # is asked through run/bend since it has answered the question two ways over
@@ -26,6 +27,7 @@ import ../lock/world.bend as W
 import ../lock/lock.bend as L
 import ./world.bend as DW
 import ./plan.bend as DP
+import ./kept.bend as Kept
 import ../ws/run.bend as WsRun
 import ../ws/doctor.bend as WsDoc
 
@@ -103,12 +105,12 @@ def answer.all(+lib: String, +fronts: Bool, asks: List<&2, DW.Ask>) -> IO(List<&
 
 # the planner's step: its questions answered and the loop gone round again,
 # or its plan run
-def loop.step(st: DP.Step, +lib: String, fronts: Bool, world: DW.World, go: DW.World -> IO(Unit)) -> IO(Unit):
+def loop.step(st: DP.Step, +lib: String, fronts: Bool, world: Kept.World, go: Kept.World -> IO(Unit)) -> IO(Unit):
   match st:
     case DP.Asking{asks}:
       do IO<Unit>:
         rs : List<&2, DW.Reply> <- answer.all(lib, fronts, asks)
-        go(DW.more(world, rs))
+        go(Kept.more(world, rs))
     case DP.Run{pl}:
       Run.exec.plan("", pl)
 
@@ -127,13 +129,13 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
   +lib: String,
   +fronts: Bool,
   +back: WsDoc.Back,
-  +world: DW.World
+  +world: Kept.World
 ) -> IO(Unit):
   match fuel:
     case 0n:
       IO.die(Unit, 1, "ez: ez doctor kept asking questions")
     case 1n+f:
-      loop.step(WsDoc.step(back, world), lib, fronts, world, w => loop(f, lib, fronts, back, w))
+      loop.step(Kept.step(back, world), lib, fronts, world, w => loop(f, lib, fronts, back, w))
 
 # a variable's text, "" when it is unset
 def var(name: String) -> IO(String):  # noqa: L001 IO: reads an environment variable
@@ -144,7 +146,7 @@ def var(name: String) -> IO(String):  # noqa: L001 IO: reads an environment vari
 # the loop, on the ledger the doctor judges
 def run.doctored(dd: WsDoc.Doctored, +fronts: Bool, +cc: String, +lib: String, lk: Maybe<&2, String>) -> IO(Unit):
   WsDoc.Doctored{led, back} = dd
-  loop(rounds(), DP.lib.at(lib), fronts, back, DW.World{cc, lib, led, lk, []})
+  loop(rounds(), DP.lib.at(lib), fronts, back, Kept.start(DW.World{cc, lib, led, lk, []}))
 
 # `ez doctor`: the toolchain and the project, reported on
 def run() -> IO(Unit):  # noqa: L001 IO entry of the command

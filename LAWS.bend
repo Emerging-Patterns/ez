@@ -63,6 +63,7 @@ import ./laws/DirIsJoinedClimb.bend as DirIsJoinedClimb
 import ./laws/DirtyTargetRebuilt.bend as DirtyTargetRebuilt
 import ./laws/DoctorJudgesLock.bend as DoctorJudgesLock
 import ./laws/DoctorNeedsLedger.bend as DoctorNeedsLedger
+import ./laws/DoctorReadsOnce.bend as DoctorReadsOnce
 import ./laws/DoctorRefusesUnread.bend as DoctorRefusesUnread
 import ./laws/DoctorReportsDrift.bend as DoctorReportsDrift
 import ./laws/DoctorWritesNothing.bend as DoctorWritesNothing

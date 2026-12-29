@@ -530,3 +530,22 @@ def Laws.kept_checks_grow(hw, hs, us):
         xs => W.World{args, ledger, listing, xs, List.append(&2, Up.Reply, ups, us)},
         H.replies(List.append(&2, H.Heard, old, hs)), List.append(&2, W.Reply, H.replies(old), H.replies(hs)),
         replies_append(old, hs))
+
+# ---------------------------------------------------------------------------
+# what `ez doctor` asks of them
+
+def Laws.kept_checks_ask(hw):
+  match hw:
+    case H.World{+args, +ledger, +listing, +hs, +ups}:
+      open_same(W.here.of(args), W.next(args, ledger, ups), listing, hs)
+
+def Laws.kept_checks_decide(hw):
+  match hw:
+    case H.World{+args, +ledger, +listing, +hs, +ups}:
+      +nx = W.next(args, ledger, ups)
+      +orgs = W.next.origins(nx)
+      +hub = W.next.hub(nx)
+      +js = W.judge(orgs, hub, H.replies(hs))
+      %Equal.sym(H.Judged, H.judge(orgs, hub, hs), alone(js), judge_same(orgs, hub, hs))
+        : {H.decided.judged(nx, listing, _) == P.decide.lean(W.inputs.of(nx, listing, H.replies(hs))) : P.Doc}
+      doc_same(nx, listing, H.replies(hs))

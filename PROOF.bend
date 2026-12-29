@@ -39,6 +39,7 @@ import ./proofs/DirIsJoinedClimb.bend as PDirIsJoinedClimb
 import ./proofs/DirtyTargetRebuilt.bend as PDirtyTargetRebuilt
 import ./proofs/DoctorJudgesLock.bend as PDoctorJudgesLock
 import ./proofs/DoctorNeedsLedger.bend as PDoctorNeedsLedger
+import ./proofs/DoctorReadsOnce.bend as PDoctorReadsOnce
 import ./proofs/DoctorRefusesUnread.bend as PDoctorRefusesUnread
 import ./proofs/DoctorReportsDrift.bend as PDoctorReportsDrift
 import ./proofs/DoctorWritesNothing.bend as PDoctorWritesNothing
