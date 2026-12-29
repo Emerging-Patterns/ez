@@ -3,6 +3,7 @@ import Base
 import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
 import ../src/lock/book.bend as Book
+import ../src/lock/lock.bend as L
 import ../src/pkg/path.bend as Path
 import ../src/ledger/manifest.bend as M
 import ../src/ez/target.bend as Tgt
@@ -90,21 +91,94 @@ def Laws.tool_plain_named(w, p):
     : {TP.name.of(_, w) == TP.plain.name(TP.choice(w), TP.origin(w)) : String}
   {==}
 
+# whether a ledger read
+def reads(led: M.Read) -> Bool:
+  match led:
+    case M.Bad{_why}:
+      False{}
+    case M.Good{_m}:
+      True{}
+
+# a refusal is no ledger that read
+law bad_good:
+  for why: String
+  for +m: M.Manifest
+  for +rs: List<&2, String>
+  for e: {M.Bad{why} == M.Good{m} : M.Read}
+  {rs == Laws.built_by(m) : List<&2, String>}
+
+def bad_good(why, m, rs, e):
+  Eq.bit.absurd(&2, {rs == Laws.built_by(m) : List<&2, String>},
+    Equal.cong(M.Read, Bool, x => reads(x), M.Bad{why}, M.Good{m}, e))
+
+# a ledger whose dependencies are settled keeps its name, `bin` and `entry`
+law settled_names:
+  for done: Bool
+  for +gap: String
+  for +mm: M.Manifest
+  for +m: M.Manifest
+  for e: {Book.settle.go(done, gap, mm) == M.Good{m} : M.Read}
+  {Laws.built_by(mm) == Laws.built_by(m) : List<&2, String>}
+
+def settled_names(done, gap, mm, m, e):
+  match done:
+    case True{}:
+      Equal.cong(M.Read, List<&2, String>, x => Laws.built_by(TP.man.of(x)), M.Good{mm}, M.Good{m}, e)
+    case False{}:
+      bad_good(gap ++ " has no hash, and ez.lock.toml holds none for what it asks; run `ez lock`", m,
+        Laws.built_by(mm), e)
+
+# and so does one read with any pins
+law pinned_names:
+  for asks: M.Read
+  for pn: L.Pins
+  for +m: M.Manifest
+  for e: {Book.pinned("", asks, pn) == M.Good{m} : M.Read}
+  {Laws.built_by(TP.man.of(asks)) == Laws.built_by(m) : List<&2, String>}
+
+def pinned_names(asks, pn, m, e):
+  match asks pn:
+    case M.Bad{+why} _pn:
+      bad_good(why, m, Laws.built_by(TP.man.of(M.Bad{why})), e)
+    case M.Good{M.Manifest{+n, +en, +b, +h, +pa, +pv, +ds, +ts}} L.Pins{+rds, +rts}:
+      +gap = Book.open(Book.deps.fill("", ds, rds))
+      settled_names(String.is_empty(gap), gap,
+        M.Manifest{n, en, b, h, pa, pv, Book.deps.fill("", ds, rds), Book.tools.fill("", ts, rts)}, m, e)
+
+# and so does a checkout's, whatever its two files hold
+law files_names:
+  for toml: Maybe<&2, String>
+  for lock: Maybe<&2, String>
+  for +m: M.Manifest
+  for e: {TP.led.of(Book.of.files(toml, "", lock)) == M.Good{m} : M.Read}
+  {Laws.built_by(TP.man.of(TP.own.of(toml))) == Laws.built_by(m) : List<&2, String>}
+
+def files_names(toml, lock, m, e):
+  match toml lock:
+    case None{} _l:
+      Equal.cong(M.Read, List<&2, String>, x => Laws.built_by(TP.man.of(x)),
+        M.Good{M.Manifest{"", "", "", "", "", "", [], []}}, M.Good{m}, e)
+    case Some{+tt} None{}:
+      pinned_names(M.parse(tt), Book.none(), m, e)
+    case Some{+tt} Some{+ll}:
+      pinned_names(M.parse(tt), Book.pins.read(ll), m, e)
+
+def Laws.tool_reads_ledger(w, m, led):
+  files_names(TP.co.toml(TP.co(w)), TP.co.lock(TP.co(w)), m, led)
+
 # LAW: a checkout with no ez.toml reads as a ledger that names nothing
 law none_man:
   for m: Maybe<&2, String>
-  for lock: Maybe<&2, String>
   for h: {TP.none(m) == True{} : Bool}
-  {TP.man.of(TP.led.of(Book.of.files(m, "", lock))) == M.Manifest{"", "", "", "", "", "", [], []} : M.Manifest}
+  {TP.man.of(TP.own.of(m)) == M.Manifest{"", "", "", "", "", "", [], []} : M.Manifest}
 
-def none_man(m, lock, h):
+def none_man(m, h):
   match m:
     case None{}:
       {==}
-    case Some{t}:
+    case Some{+t}:
       Eq.bit.absurd(&2,
-          {TP.man.of(TP.led.of(Book.of.files(Some{t}, "", lock))) == M.Manifest{"", "", "", "", "", "", [], []}
-        : M.Manifest}, h)
+        {TP.man.of(TP.own.of(Some{t})) == M.Manifest{"", "", "", "", "", "", [], []} : M.Manifest}, h)
 
 # LAW: so a plain repository's ledger names no `bin` and no `entry`
 law plain_man:
@@ -113,7 +187,7 @@ law plain_man:
   {TP.man(w) == M.Manifest{"", "", "", "", "", "", [], []} : M.Manifest}
 
 def plain_man(w, p):
-  none_man(TP.co.toml(TP.co(w)), TP.co.lock(TP.co(w)), p)
+  none_man(TP.co.toml(TP.co(w)), p)
 
 # LAW: what a plain repository that no pin names a file for builds, before
 # `--entry` is read

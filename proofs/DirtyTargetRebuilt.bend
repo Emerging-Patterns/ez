@@ -28,12 +28,12 @@ law unrevved_miss:
 
 def unrevved_miss(w, none):
   %Equal.sym(String, TP.rev(w), "", none)
-    : {Bool.and(TP.there(w), KKey.reuse(TP.was(w), KKey.Stamp{_, TP.file(w), TW.bend(w)}))
+    : {Bool.and(TP.there(TP.bdir(w), w), KKey.reuse(TP.was(TP.bdir(w), w), KKey.Stamp{_, TP.file(w), TW.bend(w)}))
       == False{} : Bool}
-  %Equal.sym(Bool, KKey.reuse(TP.was(w), KKey.Stamp{"", TP.file(w), TW.bend(w)}), False{},
-    M2.no_rev(TP.was(w), TP.file(w), TW.bend(w)))
-    : {Bool.and(TP.there(w), _) == False{} : Bool}
-  and_false_tool(TP.there(w))
+  %Equal.sym(Bool, KKey.reuse(TP.was(TP.bdir(w), w), KKey.Stamp{"", TP.file(w), TW.bend(w)}), False{},
+    M2.no_rev(TP.was(TP.bdir(w), w), TP.file(w), TW.bend(w)))
+    : {Bool.and(TP.there(TP.bdir(w), w), _) == False{} : Bool}
+  and_false_tool(TP.there(TP.bdir(w), w))
 
 def Laws.tool_unrevved_builds(w, ok, none):
   L1.tool_builds_on_miss(w, ok, unrevved_miss(w, none))

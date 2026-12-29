@@ -563,14 +563,15 @@ def co.new(found: Src, +url: String, +world: TW.World) -> Co:
 
 # the three files of a cached checkout
 def reads(+world: TW.World) -> List<&2, TW.Ask>:
-  [TW.Read{stamp.at(world)}, TW.Read{top(world) ++ "/ez.toml"},
-    TW.Read{top(world) ++ "/ez.lock.toml"}]
+  +at = top(world)
+  [TW.Read{stamp.at(world)}, TW.Read{at ++ "/ez.toml"}, TW.Read{at ++ "/ez.lock.toml"}]
 
 # the cached checkout is this commit and finished, or it is made again
 def co.fresh(fresh: Bool, +url: String, +world: TW.World) -> Co:
   match fresh:
     case True{}:
-      Kept{read.got(world, top(world) ++ "/ez.toml"), read.got(world, top(world) ++ "/ez.lock.toml")}
+      +at = top(world)
+      Kept{read.got(world, at ++ "/ez.toml"), read.got(world, at ++ "/ez.lock.toml")}
     case False{}:
       co.new(src(world), url, world)
 
@@ -592,7 +593,8 @@ def co.remote(open: List<&2, TW.Ask>, +url: String, +world: TW.World) -> Co:
 def co.local(open: List<&2, TW.Ask>, +world: TW.World) -> Co:
   match open:
     case []:
-      Kept{read.got(world, top(world) ++ "/ez.toml"), read.got(world, top(world) ++ "/ez.lock.toml")}
+      +at = top(world)
+      Kept{read.got(world, at ++ "/ez.toml"), read.got(world, at ++ "/ez.lock.toml")}
     case h <> t:
       CoWait{h <> t, []}
 
@@ -602,8 +604,8 @@ def co.of(pl: Tgt.Place, +world: TW.World) -> Co:
     case Tgt.Bad{why}:
       CoNo{"ez: " ++ why}
     case Tgt.Local{_p}:
-      co.local(opens(world, [TW.Read{top(world) ++ "/ez.toml"},
-        TW.Read{top(world) ++ "/ez.lock.toml"}]), world)
+      +at = top(world)
+      co.local(opens(world, [TW.Read{at ++ "/ez.toml"}, TW.Read{at ++ "/ez.lock.toml"}]), world)
     case Tgt.Remote{url, _slug}:
       co.remote(opens(world, reads(world)), url, world)
 
@@ -685,9 +687,21 @@ def man.of(parsed: M.Read) -> M.Manifest:
     case M.Good{m}:
       m
 
-# the checkout's ledger, empty when it did not read
+# the checkout's ez.toml, read without the lock beside it
+def own.of(got: Maybe<&2, String>) -> M.Read:
+  match got:
+    case None{}:
+      M.Good{M.Manifest{"", "", "", "", "", "", [], []}}
+    case Some{text}:
+      M.parse(text)
+
+# the checkout's ez.toml, empty when it did not read. The name, `bin` and
+# `entry` are taken from here and not from `led`: a lock pins what a ledger
+# depends on and leaves those three as they are
+# (laws/ToolBuiltFileChosen.bend), and they are asked for many times over,
+# where reading the lock each time is most of what a cached tool costs.
 def man(+world: TW.World) -> M.Manifest:
-  man.of(led(world))
+  man.of(own.of(co.toml(co(world))))
 
 # the checkout's `[package] name`, `bin` and `entry`
 def man.name(manifest: M.Manifest) -> String:
@@ -761,7 +775,8 @@ def wish(+over: String, +want: String) -> String:
 # the file built, relative to the checkout: `main.bend` for a plain
 # repository unless `--entry` names another (laws/ToolBuiltFileChosen.bend)
 def choice(+world: TW.World) -> String:
-  chosen(wish(over(world), TW.want(world)), bin(world), entry(world))
+  +m = man(world)
+  chosen(wish(over(world), TW.want(world)), man.bin(m), man.entry(m))
 
 # the file built, in the checkout
 def file(+world: TW.World) -> String:
@@ -779,8 +794,8 @@ def present.co(checkout: Co, +world: TW.World) -> Bool:
     case Laid{fs}:
       Bool.not(none(K.look(fs, inside(top(world), file(world)))))
     case Kept{_t, _l}:
-      Bool.and(Bool.not(String.is_empty(inside(top(world), file(world)))),
-        Bool.not(none(read.got(world, file(world)))))
+      +at = file(world)
+      Bool.and(Bool.not(String.is_empty(inside(top(world), at))), Bool.not(none(read.got(world, at))))
     case CoWait{_as, _us}:
       False{}
     case CoNo{_why}:
@@ -865,24 +880,34 @@ def stamp.of(key: Key.Stamp) -> String:
 def bdir(+world: TW.World) -> String:
   dir(world) ++ "/bin/" ++ stamp.of(key(world))
 
+# the binary, in a record's directory
+def out.in(+at: String, +world: TW.World) -> String:
+  at ++ "/" ++ name(world) ++ ".out"
+
 # the binary
 def out(+world: TW.World) -> String:
-  bdir(world) ++ "/" ++ name(world) ++ ".out"
+  out.in(bdir(world), world)
 
+# the record, in its directory
+def key.in(+at: String) -> String:
+  at ++ "/key"
+
+# the binary's record
 def key.at(+world: TW.World) -> String:
-  bdir(world) ++ "/key"
+  key.in(bdir(world))
 
-# the binary's record as it was written, none when there is none
-def was(+world: TW.World) -> Key.Stamp:
-  Key.read(String.trim(TW.text.or(read.got(world, key.at(world)))))
+# the record in a directory as it was written, none when there is none
+def was(+at: String, +world: TW.World) -> Key.Stamp:
+  Key.read(String.trim(TW.text.or(read.got(world, key.in(at)))))
 
-# whether the binary is there
-def there(+world: TW.World) -> Bool:
-  yes.of(TW.heard(world, TW.Exec{out(world)}))
+# whether the binary is there, in a record's directory
+def there(+at: String, +world: TW.World) -> Bool:
+  yes.of(TW.heard(world, TW.Exec{out.in(at, world)}))
 
 # the binary is reused when it is there and its record is this one
 def reuse(+world: TW.World) -> Bool:
-  Bool.and(there(world), Key.reuse(was(world), key(world)))
+  +at = bdir(world)
+  Bool.and(there(at, world), Key.reuse(was(at, world), key(world)))
 
 # ---------------------------------------------------------------------------
 # the plan
@@ -1033,7 +1058,8 @@ def unlocked(+world: TW.World) -> Bool:
 
 # the binary's record and whether it is there, asked together
 def cache.asks(+world: TW.World) -> List<&2, TW.Ask>:
-  opens(world, [TW.Read{key.at(world)}, TW.Exec{out(world)}])
+  +at = bdir(world)
+  opens(world, [TW.Read{key.in(at)}, TW.Exec{out.in(at, world)}])
 
 # the binary's record and whether it is there, still to ask
 def decide.cache(open: List<&2, TW.Ask>, +world: TW.World) -> Verdict:
