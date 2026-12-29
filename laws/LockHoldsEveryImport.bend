@@ -10,7 +10,8 @@
 # Every one of those texts is read: an import in any file's header, by hash
 # (`package_hash_import_followed`) or by a name the lock resolves
 # (`package_name_import_followed`), is among the packages the lock holds the
-# package to import. That a header gives the imports bend would load is
+# package to import. A name nothing resolves refuses the lock rather than
+# leaving its package out (`lock_resolves_names`). That a header gives the imports bend would load is
 # laws/HeaderReadAsScanned.bend's, and trusted beyond it.
 import Base
 import ../src/pkg/pkg.bend as K
@@ -54,6 +55,22 @@ law lock_holds_imports:
   for +hash: String
   for imports: {L.seen.holds(imported(P.table(led, js), js, pack), hash) == True{} : Bool}
   {L.has(held(led, fs, js), hash) == True{} : Bool}
+
+# LAW: a name nothing resolves is no way for an import to be left out: a lock
+# that is made resolved every name a package it holds imports, so one it
+# could not resolve refuses the lock
+law lock_resolves_names:
+  for +text: String
+  for +led: M.Read
+  for +stop: String
+  for +fs: List<&2, W.Source>
+  for +js: List<&2, W.Judged>
+  for made: {P.Doc{text} == P.decide(W.Inputs{led, stop, W.Listed{fs}, js}) : P.Doc}
+  for +pack: String
+  for in_lock: {L.has(held(led, fs, js), pack) == True{} : Bool}
+  for +nv: String
+  for imports: {L.seen.holds(L.kids.named(P.pack.srcs(P.look(js, pack))), nv) == True{} : Bool}
+  {String.is_empty(L.name.find(P.table(led, js), nv)) == False{} : Bool}
 
 # LAW: what a package imports is read from every one of its files: a package
 # imported by hash in the header of any of them is one it imports
