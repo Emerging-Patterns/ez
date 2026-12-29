@@ -37,6 +37,7 @@ import ./front.bend as Front
 import ../ws/run.bend as WsRun
 import ../ws/up.bend as WsUp
 import ../ws/joint.bend as J
+import ../versions/said.bend as Said
 
 # ---------------------------------------------------------------------------
 # the World's first fields
@@ -960,7 +961,7 @@ def loop.step(
         ns : List<&2, H.Heard> <- answer.round(lib, line, held, names)
         go(H.more(hw, List.append(&2, H.Heard, rs, ns), us))
     case Plan.Run{pl}:
-      IO.pure(Plan.Plan, WsUp.ran(back, pl, H.world(hw)))
+      IO.pure(Plan.Plan, Said.locked(held, back, H.world(hw), pl))
 
 # the rounds the loop may take. Each round's questions come from the last
 # round's answers (a package's imports are known once git has answered for

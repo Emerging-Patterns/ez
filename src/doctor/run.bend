@@ -30,6 +30,7 @@ import ./plan.bend as DP
 import ./kept.bend as Kept
 import ../ws/run.bend as WsRun
 import ../ws/doctor.bend as WsDoc
+import ../versions/said.bend as Said
 
 # how a program is asked for its version, once it is known whether this is
 # bend. Everything else answers the flag.
@@ -112,7 +113,7 @@ def loop.step(st: DP.Step, +lib: String, fronts: Bool, world: Kept.World, go: Ke
         rs : List<&2, DW.Reply> <- answer.all(lib, fronts, asks)
         go(Kept.more(world, rs))
     case DP.Run{pl}:
-      Run.exec.plan("", pl)
+      Run.exec.plan("", Said.doctored(world, pl))
 
 # the rounds the loop may take. The lock check's trees follow the sources
 # and each other, and the packages they reach are not known until BEND_LIB

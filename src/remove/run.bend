@@ -21,6 +21,7 @@ import ./relock.bend as RR
 import ../ws/relock.bend as Rel
 import ../ws/opened.bend as O
 import ../ws/run.bend as WsRun
+import ../versions/said.bend as Said
 
 # the planner's step: its questions answered and the loop gone round again,
 # or its plan run
@@ -28,7 +29,8 @@ def loop.step(
   st: RR.Next,
   +lib: String,
   line: Net.Line,
-  world: RR.World,
+  +ws: Rel.Ws,
+  +world: RR.World,
   go: RR.World -> IO(Unit)
 ) -> IO(Unit):
   match st:
@@ -37,7 +39,9 @@ def loop.step(
         rs : List<&2, W.Reply> <- Run.answer.all(lib, line, asks)
         go(RR.more(world, rs))
     case RR.Planned{pl}:
-      Run.exec.plan(lib, pl)
+      do IO<Unit>:
+        was : Maybe<&2, String> <- F.read(Said.path(ws))
+        Run.exec.plan(lib, Said.removed(ws, world, F.text_of(was), pl))
 
 # the loop, under fuel. Every round adds an answer, since the lock never asks
 # what the World answers already, so the fuel (`Run.rounds`) is only a guard.
@@ -52,7 +56,7 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
     case 0n:
       IO.die(Unit, 1, "ez: ez remove kept asking questions")
     case 1n+f:
-      loop.step(Rel.remove.next(ws, world), lib, line, world, w => loop(f, lib, line, ws, w))
+      loop.step(Rel.remove.next(ws, world), lib, line, ws, world, w => loop(f, lib, line, ws, w))
 
 # `ez remove <name>`
 def run(+name: String) -> IO(Unit):  # noqa: L001 IO entry of the command

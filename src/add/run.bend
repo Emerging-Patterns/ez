@@ -30,6 +30,7 @@ import ./relock.bend as AR
 import ../ws/relock.bend as Rel
 import ../ws/rounds.bend as Rd
 import ../ws/opened.bend as O
+import ../versions/said.bend as Said
 
 # the planner's step: its questions answered and the loop gone round again,
 # or its plan run
@@ -37,7 +38,7 @@ def loop.step(
   st: AR.Next,
   +lib: String,
   line: Net.Line,
-  ws: Rel.Ws,
+  +ws: Rel.Ws,
   at: Rd.At,
   go: Rd.At -> IO(Unit)
 ) -> IO(Unit):
@@ -55,7 +56,9 @@ def loop.step(
         rs : List<&2, W.Reply> <- Run.answer.all(lib, line, asks)
         go(Rd.more.lock(at, rs))
     case AR.Planned{pl}:
-      Run.exec.plan(lib, pl)
+      do IO<Unit>:
+        was : Maybe<&2, String> <- F.read(Said.path(ws))
+        Run.exec.plan(lib, Said.added(ws, at, F.text_of(was), pl))
 
 # the rounds the loop may take. The add asks at most three rounds for a git
 # target and two for a name; the lock after it asks a round per level of the
