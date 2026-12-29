@@ -276,33 +276,34 @@ def world.sift(world: W.World) -> W.World:
 def table(+led: M.Read, js: List<&2, W.Judged>) -> List<&2, L.Name>:
   List.append(&2, L.Name, L.ledger.names(led), W.names.of(js))
 
-# how many imports one verdict queues: a package's, or none
-def fuel.verdict(verdict: W.Verdict, ns: List<&2, L.Name>) -> Nat:
+# how many hashes one verdict can queue: two for each import of a package,
+# which may be read as a hash and as a name, or none
+def fuel.verdict(verdict: W.Verdict) -> Nat:
   match verdict:
     case W.Ok{_fs, ss}:
-      List.length(&2, String, L.kids.in(ns, ss))
+      Nat.mul(2n, List.length(&2, String, L.imports(ss)))
     case W.No{_why}:
       0n
     case W.Named{_names}:
       0n
 
-# how many imports every verdict queues between them
-def fuel.judged(js: List<&2, W.Judged>, +ns: List<&2, L.Name>) -> Nat:
+# how many hashes every verdict can queue between them
+def fuel.judged(js: List<&2, W.Judged>) -> Nat:
   match js:
     case []:
       0n
     case W.Judged{_h, v} <> t:
-      Nat.add(fuel.verdict(v, ns), fuel.judged(t, ns))
+      Nat.add(fuel.verdict(v), fuel.judged(t))
 
 # how many steps the walk may take: one for each hash the queue starts with,
-# one for each import a verdict can queue, since a hash is resolved at most
+# one for each hash a verdict can queue, since a hash is resolved at most
 # once, and one more to spare. That is a step for every hash the walk can
 # queue, and it is a function of the walk's inputs rather than a fixed
 # number, as the add walk's is: a proof about inputs it does not know leaves it unevaluated,
 # where bend 2.0.33 and 2.0.34 compare a fixed fuel's walk one stack frame a
 # step and overflow the checker past about 10000.
-def walk.fuel(queue: List<&2, String>, ns: List<&2, L.Name>, js: List<&2, W.Judged>) -> Nat:
-  Nat.add(1n, Nat.add(List.length(&2, String, queue), fuel.judged(js, ns)))
+def walk.fuel(queue: List<&2, String>, js: List<&2, W.Judged>) -> Nat:
+  Nat.add(1n, Nat.add(List.length(&2, String, queue), fuel.judged(js)))
 
 # the hashes a walk starts from: every package the committed sources import
 # by hash, every one they import by a name the table resolves, and the
@@ -319,7 +320,7 @@ def walk.of(+led: M.Read, listing: W.Listing, +ns: List<&2, L.Name>, +js: List<&
       Walk{[], [], [], why}
     case W.Listed{+fs}:
       +qu = queue(led, fs, ns)
-      walk(walk.fuel(qu, ns, js), L.ledger.read(led), ns, js, Walk{qu, [], [], ""})
+      walk(walk.fuel(qu, js), L.ledger.read(led), ns, js, Walk{qu, [], [], ""})
 
 # the committed sources a listing holds, none when git could not list them
 def listing.files(listing: W.Listing) -> List<&2, W.Source>:
@@ -369,7 +370,7 @@ type Reach is Data:
 
 # the walk from one package: every package a build of it needs
 def reach.of(+ns: List<&2, L.Name>, +js: List<&2, W.Judged>, +hash: String) -> Walk:
-  walk(walk.fuel([hash], ns, js), [], ns, js, Walk{[hash], [], [], ""})
+  walk(walk.fuel([hash], js), [], ns, js, Walk{[hash], [], [], ""})
 
 # every hub tool, so
 def reaches(+ns: List<&2, L.Name>, +js: List<&2, W.Judged>, nvs: List<&2, String>) -> List<&2, Reach>:

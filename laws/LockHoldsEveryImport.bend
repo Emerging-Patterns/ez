@@ -7,7 +7,13 @@
 #
 # What a package imports is read from the texts its answer holds, which are
 # checked against its hash when they are judged (laws/LockedHubTreeRead.bend).
+# Every one of those texts is read: an import in any file's header, by hash
+# (`package_hash_import_followed`) or by a name the lock resolves
+# (`package_name_import_followed`), is among the packages the lock holds the
+# package to import. That a header gives the imports bend would load is
+# laws/HeaderReadAsScanned.bend's, and trusted beyond it.
 import Base
+import ../src/pkg/pkg.bend as K
 import ../src/ledger/manifest.bend as M
 import ../src/lock/lock.bend as L
 import ../src/lock/world.bend as W
@@ -48,3 +54,30 @@ law lock_holds_imports:
   for +hash: String
   for imports: {L.seen.holds(imported(P.table(led, js), js, pack), hash) == True{} : Bool}
   {L.has(held(led, fs, js), hash) == True{} : Bool}
+
+# LAW: what a package imports is read from every one of its files: a package
+# imported by hash in the header of any of them is one it imports
+law package_hash_import_followed:
+  for +ns: List<&2, L.Name>
+  for +before: List<&2, String>
+  for +src: String
+  for +after: List<&2, String>
+  for +spec: String
+  for there: {L.seen.holds(K.header(src), spec) == True{} : Bool}
+  for hub: {K.is_hub(spec) == True{} : Bool}
+  {L.seen.holds(L.kids.in(ns, List.append(&2, String, before, src <> after)), L.spec.hash(spec)) == True{}
+    : Bool}
+
+# LAW: and so is the package of a name imported in the header of any of them,
+# when the lock resolves the name
+law package_name_import_followed:
+  for +ns: List<&2, L.Name>
+  for +before: List<&2, String>
+  for +src: String
+  for +after: List<&2, String>
+  for +spec: String
+  for there: {L.seen.holds(K.header(src), spec) == True{} : Bool}
+  for named: {String.is_empty(K.named.of(spec)) == False{} : Bool}
+  for known: {String.is_empty(L.name.find(ns, K.named.of(spec))) == False{} : Bool}
+  {L.seen.holds(L.kids.in(ns, List.append(&2, String, before, src <> after)),
+    L.name.find(ns, K.named.of(spec))) == True{} : Bool}
