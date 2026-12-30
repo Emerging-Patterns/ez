@@ -238,6 +238,22 @@ tag = "parse-v1.2.0"
 entry = "libs/parse/main.bend"
 ```
 
+### Packages that come along
+
+A package can import other packages of its own repository. They come along with
+it, so `ez add acme/web` is enough, and ez.toml names only `web`
+(`laws/MembersComeAlong.bend`).
+
+- When the hub does not serve a hash that a git package imports, `ez lock`
+  looks for it in that package's repository, at the same commit, and checks
+  the files against the hash. A hash no package there has is refused.
+- The lock records what came along as `[deps.<hash>]`, and `ez fetch` and nix
+  lay it as they do every git package. `ez tree` shows it by its directory,
+  under what imports it.
+- It moves with the package that brought it, and leaves the lock once no
+  dependency is at its commit.
+- To import one of them yourself, add it: `ez add acme/web --package parse`.
+
 ### Entry
 
 With no entry, `ez add` reads `[package] entry` from that revision's

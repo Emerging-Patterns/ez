@@ -6,6 +6,7 @@
 # out of the same text. Each is kept beside the answer with the proof that it
 # is the answer's own, so a wrong one cannot be written down.
 import Base
+import ../ledger/manifest.bend as M
 import ../toml/toml.bend as T
 import ./book.bend as Book
 import ./lock.bend as L
@@ -20,6 +21,11 @@ type Held is Data:
 # a lock's text, parsed
 def hold(+text: String) -> Held:
   Held{text, T.sects(T.parse(text)), {==}}
+
+# the dependencies its tables record
+def held.deps(held: Held) -> List<&2, M.Dep>:
+  Held{_text, tables, _parsed} = held
+  M.deps(tables)
 
 # one question's answer. `Lock` is the lock being rewritten, with the names it
 # records. `Read` is a package, `texts` its texts that import a package.

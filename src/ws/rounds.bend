@@ -6,12 +6,20 @@
 # files. The rounds keep what is decided instead: once the package is
 # answered, the add is planned, once, and what is left is the lock, which
 # goes round on the World that add leaves. Each round takes the step
-# `add.next` takes, and the last runs the plan it runs.
+# `add.next` takes, and the last runs the plan it runs. `ez remove` goes round
+# the same way, from the start, since it asks nothing before the lock.
+#
+# The lock a command goes round on may take packages along with a git
+# dependency (lock/along.bend): it begins with those the lock being rewritten
+# took (`along`), and goes on with another World once it took one (`onto`).
 import Base
 import ../lock/plan.bend as LP
 import ../lock/world.bend as LW
 import ../lock/up.bend as Up
+import ../lock/along.bend as Al
 import ../relock/relock.bend as R
+import ../remove/plan.bend as RP
+import ../remove/relock.bend as RR
 import ../add/world.bend as A
 import ../add/plan.bend as AP
 import ../add/hub.bend as H
@@ -46,6 +54,30 @@ def heard(lk: Rel.Lock, rs: List<&2, LW.Reply>) -> Rel.Lock:
   match lk:
     case Rel.Lock{back, world}:
       Rel.Lock{back, LW.more(world, rs, [])}
+    case Rel.Stop{why}:
+      Rel.Stop{why}
+
+# the World the lock goes round on, none when there is no lock to make
+def reads(lk: Rel.Lock) -> Maybe<&2, LW.World>:
+  match lk:
+    case Rel.Lock{_back, world}:
+      Some{world}
+    case Rel.Stop{_why}:
+      None{}
+
+# the lock, which goes on with this World
+def onto(lk: Rel.Lock, world: LW.World) -> Rel.Lock:
+  match lk:
+    case Rel.Lock{back, _world}:
+      Rel.Lock{back, world}
+    case Rel.Stop{why}:
+      Rel.Stop{why}
+
+# the lock with the packages the one being rewritten took along
+def along(lk: Rel.Lock, pool: List<&2, Al.Came>) -> Rel.Lock:
+  match lk:
+    case Rel.Lock{back, world}:
+      Rel.Lock{back, Al.begin(world, pool)}
     case Rel.Stop{why}:
       Rel.Stop{why}
 
@@ -200,3 +232,107 @@ def more.lock(at: At, rs: List<&2, LW.Reply>) -> At:
       Open{world, next}
     case Locking{edit, moves, hash, lk}:
       Locking{edit, moves, hash, heard(lk, rs)}
+
+# the World its lock goes round on, none while its package is asked for
+def at.reads(at: At) -> Maybe<&2, LW.World>:
+  match at:
+    case Open{_world, _next}:
+      None{}
+    case Locking{_edit, _moves, _hash, lk}:
+      reads(lk)
+
+# where it stands once its lock goes on with this World
+def at.onto(at: At, world: LW.World) -> At:
+  match at:
+    case Open{was, next}:
+      Open{was, next}
+    case Locking{edit, moves, hash, lk}:
+      Locking{edit, moves, hash, onto(lk, world)}
+
+# where it stands with the packages the lock being rewritten took along
+def at.along(at: At, pool: List<&2, Al.Came>) -> At:
+  match at:
+    case Open{was, next}:
+      Open{was, next}
+    case Locking{edit, moves, hash, lk}:
+      Locking{edit, moves, hash, along(lk, pool)}
+
+# ---------------------------------------------------------------------------
+# `ez remove`
+
+# where a remove stands: it is refused, or its own half is planned, and what
+# is left is the lock after it
+type Left is Data:
+  Refused{plan: LP.Plan}
+  Relocking{edit: LP.Plan, lock: Rel.Lock}
+
+# the remove's own plan, as it is run from where it runs
+def left.edit(ws: Rel.Ws, rw: RP.World) -> LP.Plan:
+  match ws:
+    case Rel.Own{}:
+      RP.plan(rw)
+    case Rel.Inside{+root}:
+      Rel.remove.edit(root, rw)
+
+# the lock it makes, wherever it runs
+def left.lock(ws: Rel.Ws, +world: RR.World) -> Rel.Lock:
+  match ws:
+    case Rel.Own{}:
+      Rel.Lock{U.Alone{}, RR.lock.world(world)}
+    case Rel.Inside{+root}:
+      Rel.remove.lock(root, world)
+
+def left.at(refused: Bool, +ws: Rel.Ws, +world: RR.World) -> Left:
+  match refused:
+    case True{}:
+      Refused{Rel.remove.planned(ws, world)}
+    case False{}:
+      Relocking{left.edit(ws, RR.remove(world)), left.lock(ws, world)}
+
+# where a remove stands on its World
+def left(+ws: Rel.Ws, +world: RR.World) -> Left:
+  left.at(R.refuses(RP.plan(RR.remove(world))), ws, world)
+
+# the remove and the lock after it as one plan
+def left.joined(ws: Rel.Ws, edit: LP.Plan, lk: Rel.Lock) -> LP.Plan:
+  R.join(edit, placed(ws, Rel.lock.plan(lk)), [], RR.tail())
+
+# what the interpreter does next for a remove that stands here
+def left.round(+ws: Rel.Ws, at: Left) -> RR.Next:
+  match at:
+    case Refused{pl}:
+      RR.Planned{pl}
+    case Relocking{+edit, +lk}:
+      RR.next.asks(R.asks(Rel.lock.step(lk)), _u => left.joined(ws, edit, lk))
+
+# where it stands once the lock's questions are answered
+def left.more(at: Left, rs: List<&2, LW.Reply>) -> Left:
+  match at:
+    case Refused{pl}:
+      Refused{pl}
+    case Relocking{edit, lk}:
+      Relocking{edit, heard(lk, rs)}
+
+# the World its lock goes round on, none when it is refused
+def left.reads(at: Left) -> Maybe<&2, LW.World>:
+  match at:
+    case Refused{_plan}:
+      None{}
+    case Relocking{_edit, lk}:
+      reads(lk)
+
+# where it stands once its lock goes on with this World
+def left.onto(at: Left, world: LW.World) -> Left:
+  match at:
+    case Refused{pl}:
+      Refused{pl}
+    case Relocking{edit, lk}:
+      Relocking{edit, onto(lk, world)}
+
+# where it stands with the packages the lock being rewritten took along
+def left.along(at: Left, pool: List<&2, Al.Came>) -> Left:
+  match at:
+    case Refused{pl}:
+      Refused{pl}
+    case Relocking{edit, lk}:
+      Relocking{edit, along(lk, pool)}

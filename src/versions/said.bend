@@ -12,13 +12,14 @@
 import Base
 import ../doctor/kept.bend as Kept
 import ../doctor/world.bend as DW
+import ../lock/along.bend as Al
 import ../lock/book.bend as Book
 import ../lock/heard.bend as H
 import ../lock/lock.bend as L
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
 import ../pkg/path.bend as Path
-import ../remove/relock.bend as RR
+import ../relock/relock.bend as R
 import ../ws/relock.bend as Rel
 import ../ws/rounds.bend as Rd
 import ../ws/up.bend as U
@@ -42,6 +43,27 @@ def lock(held: Maybe<&2, H.Held>, back: U.Back, +world: W.World, pl: P.Plan) -> 
 def locked(held: Maybe<&2, H.Held>, +back: U.Back, +world: W.World, pl: P.Plan) -> P.Plan:
   +now = U.ran(back, pl, world)
   V.with(now, lock(held, back, world, now))
+
+# after an upgrade that took a package along, over the World it leaves, which
+# its lock was made on (lock/along.bend)
+def left(held: Maybe<&2, H.Held>, +only: String, +now: W.World, pl: P.Plan) -> List<&2, String>:
+  V.left.wrote(P.put.plan(pl, P.lockfile()), held.text(held), now, only)
+
+# the plan `ez lock` runs once it can take nothing more along, by what the
+# lock is of
+def ended(
+  from: Al.From,
+  held: Maybe<&2, H.Held>,
+  +back: U.Back,
+  +world: W.World,
+  +pl: P.Plan
+) -> P.Plan:
+  match from:
+    case Al.Plain{}:
+      locked(held, back, world, pl)
+    case Al.Upgraded{uback, +uworld}:
+      +now = Al.plan.of(R.refuses(pl), Al.Upgraded{uback, uworld}, world, pl)
+      V.with(now, left(held, W.args.only(uworld), world, now))
 
 # where the lock `ez add` and `ez remove` write is: beside ez.toml, or, in a
 # workspace, at its root
@@ -72,21 +94,17 @@ def add(at: Rd.At, ws: Rel.Ws, was: String, pl: P.Plan) -> List<&2, String>:
 def added(ws: Rel.Ws, at: Rd.At, was: String, +pl: P.Plan) -> P.Plan:
   V.with(pl, add(at, ws, was, pl))
 
-# the lock `ez remove` makes, wherever it runs
-def remove.lock(ws: Rel.Ws, +world: RR.World) -> Rel.Lock:
-  match ws:
-    case Rel.Own{}:
-      Rel.Lock{U.Alone{}, RR.lock.world(world)}
-    case Rel.Inside{+root}:
-      Rel.remove.lock(root, world)
-
-# after `ez remove`
-def remove(+ws: Rel.Ws, +world: RR.World, was: String, pl: P.Plan) -> List<&2, String>:
-  relock(remove.lock(ws, world), was, path(ws), pl)
+# after `ez remove`, from where it stands when its plan is made
+def remove(at: Rd.Left, ws: Rel.Ws, was: String, pl: P.Plan) -> List<&2, String>:
+  match at:
+    case Rd.Refused{_plan}:
+      []
+    case Rd.Relocking{_edit, lk}:
+      relock(lk, was, path(ws), pl)
 
 # the plan `ez remove` runs, over a lock that holds `was`
-def removed(+ws: Rel.Ws, +world: RR.World, was: String, +pl: P.Plan) -> P.Plan:
-  V.with(pl, remove(ws, world, was, pl))
+def removed(ws: Rel.Ws, at: Rd.Left, was: String, +pl: P.Plan) -> P.Plan:
+  V.with(pl, remove(at, ws, was, pl))
 
 # ---------------------------------------------------------------------------
 # `ez doctor`

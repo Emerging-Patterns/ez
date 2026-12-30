@@ -104,6 +104,16 @@ def lacks(fs: List<&2, TW.Seen>) -> List<&2, String>:
 def git.at(+url: String, +rev: String, +tag: String) -> String:
   url ++ " " ++ Bool.pick(String, String.is_empty(tag), Say.brief(rev), tag)
 
+# a git package nobody named, which came along with one of its repository
+# (lock/along.bend): its directory there, and where that is
+def git.name(+root: String, +at: String) -> String:
+  Bool.pick(String, String.eq(root, "."), at, root ++ " (" ++ at ++ ")")
+
+# a git package's name in a ledger: the section's, and where the package comes
+# from. One that came along is recorded under its hash, which is no name.
+def dep.git(along: Bool, +name: String, +root: String, +at: String) -> String:
+  Bool.pick(String, along, git.name(root, at), name ++ " (" ++ at ++ ")")
+
 # a ledger's name for a package that has no hub name: the section's, and
 # where the package comes from
 def dep.names(+dep: M.Dep) -> List<&2, L.Name>:
@@ -111,8 +121,8 @@ def dep.names(+dep: M.Dep) -> List<&2, L.Name>:
   match src:
     case M.Hub{_nv}:
       L.ledger.name(dep)
-    case M.Git{url, rev, tag, _root, _nar, _vend}:
-      [L.Name{name ++ " (" ++ git.at(url, rev, tag) ++ ")", hash}]
+    case M.Git{url, rev, tag, root, _nar, _vend}:
+      [L.Name{dep.git(String.eq(name, hash), name, root, git.at(url, rev, tag)), hash}]
     case M.Member{path, _nv}:
       [L.Name{name ++ " (" ++ path ++ ")", hash}]
 
@@ -142,12 +152,12 @@ def tools.names(ts: List<&2, M.Cli>) -> List<&2, L.Name>:
     case h <> t:
       List.append(&2, L.Name, tool.names(h), tools.names(t))
 
-# a locked package's repo, for one that comes from git
+# where a locked package is, for one that comes from git
 def pack.names(pack: L.Pack) -> List<&2, L.Name>:
   L.Pack{hash, src, _fs} = pack
   match src:
-    case L.Git{url, rev, _entry, _root, _nar, tag}:
-      [L.Name{git.at(url, rev, tag), hash}]
+    case L.Git{url, rev, _entry, root, _nar, tag}:
+      [L.Name{git.name(root, git.at(url, rev, tag)), hash}]
     case _:
       []
 

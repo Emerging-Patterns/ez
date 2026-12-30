@@ -127,6 +127,7 @@ import ./proofs/LookupFindsFirstDependency.bend as PLookupFindsFirstDependency
 import ./proofs/LostNameReadFromImports.bend as PLostNameReadFromImports
 import ./proofs/ManifestIgnoresFileOrder.bend as PManifestIgnoresFileOrder
 import ./proofs/MatchingNarHashPasses.bend as PMatchingNarHashPasses
+import ./proofs/MembersComeAlong.bend as PMembersComeAlong
 import ./proofs/MemberWalkedAsAdded.bend as PMemberWalkedAsAdded
 import ./proofs/MishashedBodyRefused.bend as PMishashedBodyRefused
 import ./proofs/MissingFileIsMiss.bend as PMissingFileIsMiss

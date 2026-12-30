@@ -5,7 +5,9 @@
 # what it was read from, with the proof that it is that reading, so a wrong
 # one cannot be written down.
 import Base
+import ../ledger/manifest.bend as M
 import ../toml/toml.bend as T
+import ../lock/along.bend as Al
 import ../lock/book.bend as Book
 import ../lock/heard.bend as H
 import ../lock/lock.bend as L
@@ -15,11 +17,12 @@ import ../ws/doctor.bend as WD
 import ./plan.bend as DP
 import ./world.bend as DW
 
-# the lock's text, None when there is none, what it turned out to be, and the
-# names it records
+# the lock's text, None when there is none, what it turned out to be, the
+# names it records, and the packages it took along
 type Lock is Data:
-  Lock{text: Maybe<&2, String>, locked: DP.Locked, names: List<&2, L.Name>,
-    is_locked: {DP.locked.of(text) == locked : DP.Locked}, is_names: {DP.lock.names(text) == names : List<&2, L.Name>}}
+  Lock{text: Maybe<&2, String>, locked: DP.Locked, names: List<&2, L.Name>, came: List<&2, Al.Came>,
+    is_locked: {DP.locked.of(text) == locked : DP.Locked}, is_names: {DP.lock.names(text) == names : List<&2, L.Name>},
+    is_came: {DP.lock.came(text) == came : List<&2, Al.Came>}}
 
 # one question's answer. `Tree` is a package BEND_LIB held, and `texts` are
 # its texts that import a package.
@@ -34,26 +37,32 @@ type World is Data:
 
 # a lock's text and its one parse
 def lock.parsed(+text: String, +toml: T.Toml, +parsed: {T.parse(text) == toml : T.Toml}) -> Lock:
-  Lock{Some{text}, DP.locked.parsed(toml), L.names.valid(L.names(T.sects(toml))),
+  Lock{Some{text}, DP.locked.parsed(toml), L.names.valid(L.names(T.sects(toml))), Al.held(M.deps(T.sects(toml))),
     Equal.cong(T.Toml, DP.Locked, t => DP.locked.parsed(t), T.parse(text), toml, parsed),
-    Equal.cong(T.Toml, List<&2, L.Name>, t => L.names.valid(L.names(T.sects(t))), T.parse(text), toml, parsed)}
+    Equal.cong(T.Toml, List<&2, L.Name>, t => L.names.valid(L.names(T.sects(t))), T.parse(text), toml, parsed),
+    Equal.cong(T.Toml, List<&2, Al.Came>, t => Al.held(M.deps(T.sects(t))), T.parse(text), toml, parsed)}
 
 # a lock, read
 def lock.of(got: Maybe<&2, String>) -> Lock:
   match got:
     case None{}:
-      Lock{None{}, DP.Unlocked{}, [], {==}, {==}}
+      Lock{None{}, DP.Unlocked{}, [], [], {==}, {==}, {==}}
     case Some{+text}:
       lock.parsed(text, T.parse(text), {==})
 
 def lock.text(lock: Lock) -> Maybe<&2, String>:
-  Lock{text, _locked, _names, _is_locked, _is_names} = lock
+  Lock{text, _locked, _names, _came, _is_locked, _is_names, _is_came} = lock
   text
 
 # the names it records
 def lock.names(lock: Lock) -> List<&2, L.Name>:
-  Lock{_text, _locked, names, _is_locked, _is_names} = lock
+  Lock{_text, _locked, names, _came, _is_locked, _is_names, _is_came} = lock
   names
+
+# the packages it took along
+def lock.came(lock: Lock) -> List<&2, Al.Came>:
+  Lock{_text, _locked, _names, came, _is_locked, _is_names, _is_came} = lock
+  came
 
 # a tree's answer, its texts sifted
 def of.tree(answer: DW.Answer, +ask: W.Ask) -> Reply:
@@ -145,7 +154,7 @@ def trees(ks: List<&2, Reply>) -> List<&2, H.Heard>:
 
 # the lock as the answer to the lock's own question
 def lock.heard(lock: Lock) -> H.Heard:
-  Lock{text, _locked, names, _is_locked, is_names} = lock
+  Lock{text, _locked, names, _came, _is_locked, is_names, _is_came} = lock
   match text:
     case None{}:
       H.lock(W.Lock{}, H.hold(""))
@@ -153,8 +162,8 @@ def lock.heard(lock: Lock) -> H.Heard:
       H.Lock{W.Lock{}, t, names, is_names}
 
 # that World, over the sources git listed
-def relock(ledger: Maybe<&2, Book.Book>, lock: Lock, +ks: List<&2, Reply>, fs: List<&2, W.Source>) -> H.World:
-  H.World{W.Args{False{}, "", ""}, ledger, W.Listed{P.sift(fs)},
+def relock(ledger: Maybe<&2, Book.Book>, +lock: Lock, +ks: List<&2, Reply>, fs: List<&2, W.Source>) -> H.World:
+  H.World{W.Args{False{}, "", ""}, Al.ledger(ledger, lock.came(lock)), W.Listed{P.sift(fs)},
     List.append(&2, H.Heard, trees(ks), lock.heard(lock) <> H.all(DP.held(replies(ks)))), []}
 
 # ---------------------------------------------------------------------------
@@ -248,7 +257,7 @@ def trees.of(
 # the questions still open (`DP.wants`)
 def wants(kw: World) -> List<&2, DW.Ask>:
   World{+cc, +lib, +ledger, +lock, +ks} = kw
-  Lock{+text, locked, names, _is_locked, _is_names} = lock
+  Lock{+text, locked, names, _came, _is_locked, _is_names, _is_came} = lock
   DP.open(List.append(&2, DW.Ask, DP.asks.lines(DP.ledger.seen(DW.read.of(ledger)), cc, lib, locked, names),
     trees.of(text, ledger, lock, ks)), replies(ks))
 
@@ -256,7 +265,7 @@ def wants(kw: World) -> List<&2, DW.Ask>:
 # reports of the imports (`DP.head.notes`)
 def head(kw: World) -> List<&2, DP.Note>:
   World{+cc, +lib, +ledger, +lock, +ks} = kw
-  Lock{+text, +locked, +names, _is_locked, _is_names} = lock
+  Lock{+text, +locked, +names, _came, _is_locked, _is_names, _is_came} = lock
   DP.head.lines(DP.ledger.seen(DW.read.of(ledger)), cc, lib, locked, names, replies(ks),
     fresh.notes(text, ledger, lock, ks))
 

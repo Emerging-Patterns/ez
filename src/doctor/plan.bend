@@ -55,6 +55,7 @@ import ../toml/toml.bend as T
 import ./world.bend as DW
 import ../lock/plan.bend as P
 import ../lock/world.bend as W
+import ../lock/along.bend as Al
 import ../lock/book.bend as Book
 import ../lock/lock.bend as L
 import ../ledger/manifest.bend as M
@@ -622,19 +623,28 @@ def held(rs: List<&2, DW.Reply>) -> List<&2, W.Reply>:
     case DW.Reply{ask, answer} <> t:
       name.reply(ask, answer, held(t))
 
+# the packages the lock took along with a git dependency (lock/along.bend),
+# none when there is no lock
+def lock.came(lock: Maybe<&2, String>) -> List<&2, Al.Came>:
+  match lock:
+    case None{}:
+      []
+    case Some{text}:
+      Al.held.text(text)
+
 # the World doctor puts to the lock planner: a plain lock over the ledger
-# as it is, the sources as git listed them, the lock as it is, which
+# as it is, with what the lock took along, as `ez lock` begins, the sources as git listed them, the lock as it is, which
 # answers the lock's question about the names it records, every tree
 # BEND_LIB held, and every name's file it held, never the network. The
 # directory a lock runs in only anchors the questions it asks, which doctor
 # answers by hash from BEND_LIB, so it is left empty.
 def relock.all(
   ledger: Maybe<&2, Book.Book>,
-  lock: Maybe<&2, String>,
+  +lock: Maybe<&2, String>,
   listing: W.Listing,
   +rs: List<&2, DW.Reply>
 ) -> W.World:
-  W.World{W.Args{False{}, "", ""}, ledger, listing,
+  W.World{W.Args{False{}, "", ""}, Al.ledger(ledger, lock.came(lock)), listing,
     List.append(&2, W.Reply, trees(rs), W.Reply{W.Lock{}, W.Locked{lock.text(lock)}} <> held(rs)),
     []}
 

@@ -264,7 +264,10 @@ What the ledger's `[deps.<name>]` resolved to: its `hash`, its `entry`, and its
 `hub` name or its `git`, `rev`, `tag`, `root` and `narHash`. This is where a
 dependency's hash and commit are recorded, and ez.toml does not repeat them.
 Every dependency of the ledger has one, whether or not a file imports it yet
-(`laws/LockRecordsItsPins.bend`). A workspace member has none, since its
+(`laws/LockRecordsItsPins.bend`). So does a package that came along with a git
+dependency of its repository (`laws/MembersComeAlong.bend`): it is under its
+hash, `[deps.0x…]`, with the keys of a git dependency, and ez.toml has no
+section for it. A workspace member has none, since its
 package is the committed tree, and `vendor` is not repeated here. In a
 workspace these are the dependencies of every member, a relative `git` path
 written from the root.

@@ -1916,8 +1916,8 @@ def Laws.lock_runs_its_plan(held, back, world, pl):
 def Laws.add_runs_its_plan(ws, at, was, pl):
   with_is(pl, Said.add(at, ws, was, pl))
 
-def Laws.remove_runs_its_plan(ws, world, was, pl):
-  with_is(pl, Said.remove(ws, world, was, pl))
+def Laws.remove_runs_its_plan(ws, at, was, pl):
+  with_is(pl, Said.remove(at, ws, was, pl))
 
 def Laws.doctor_runs_its_plan(kw, pl):
   with_is(pl, Said.doctor(kw))

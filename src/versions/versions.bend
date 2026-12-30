@@ -762,10 +762,15 @@ def upgrade.of(world: W.World) -> Maybe<&2, String>:
 # the note over a lock's text, of the packages the project can do something
 # about. Of the others a command that has other work would say on every change
 # to the lock what nobody there can change; `ez doctor` names them.
-def told(+text: String, +world: W.World) -> List<&2, String>:
+def told.of(+text: String, +world: W.World, +upgrade: Maybe<&2, String>) -> List<&2, String>:
   +led = P.ledger.next(world)
   +ns = names(led, text)
-  lines(movable(doubles(versions(ns, files(world), _u => judged(world)), led, ns, upgrade.of(world))), naming(led, ns))
+  lines(movable(doubles(versions(ns, files(world), _u => judged(world)), led, ns, upgrade)), naming(led, ns))
+
+# the note over the lock's text, with the commands an upgrade of this World
+# leaves
+def told(+text: String, +world: W.World) -> List<&2, String>:
+  told.of(text, world, upgrade.of(world))
 
 # nothing when the lock is written as it was, so `ez lock` over a project
 # nothing changed in says nothing, as it always did
@@ -788,3 +793,12 @@ def noted.wrote(wrote: P.Wrote, was: String, +world: W.World) -> List<&2, String
 # is made on this World and the lock there holds `was`, "" when there is none
 def noted(was: String, +path: String, +world: W.World, pl: P.Plan) -> List<&2, String>:
   noted.wrote(P.put.plan(pl, path), was, world)
+
+# the note over a lock that was written, for an upgrade that went on as the
+# plain lock of this World
+def left.wrote(wrote: P.Wrote, was: String, +world: W.World, +only: String) -> List<&2, String>:
+  match wrote:
+    case P.Kept{}:
+      []
+    case P.Put{+text}:
+      noted.changed(String.eq(text, was), _u => told.of(text, world, Some{only}))

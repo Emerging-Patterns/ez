@@ -5,6 +5,7 @@ import ../src/check/str.bend as Str
 import ../src/pkg/pkg.bend as K
 import ../src/lock/front.bend as Front
 import ../src/lock/world.bend as W
+import ../src/lock/along.bend as Al
 import ../src/lock/book.bend as Book
 import ../src/lock/lock.bend as L
 import ../src/lock/plan.bend as P
@@ -714,6 +715,11 @@ def sifted_named(ps):
       Equal.sym(List<&2, String>, P.roots.named(P.sift(Laws.wholes(ps))), P.roots.named(Laws.wholes(ps)),
         Sift.sift_named(Laws.wholes(ps)))))
 
+# the ledger the lock check is made over: ez.toml, with what the lock took
+# along
+def begun(ledger: Maybe<&2, Book.Book>, lock: Maybe<&2, String>) -> Maybe<&2, Book.Book>:
+  Al.ledger(ledger, DP.lock.came(lock))
+
 # the World the lock check puts to the lock planner, over some answers
 def checking(ledger: Maybe<&2, Book.Book>, fs: List<&2, W.Source>, rs: List<&2, W.Reply>) -> W.World:
   M1.plain("", "", ledger, P.sift(fs), rs, [])
@@ -737,10 +743,11 @@ def asked_same(got, ledger, lock, rs):
           {==}
         case Laws.Read{_a, +ps}:
           +as = answers(lock, rs)
-          +w1 = checking(ledger, Laws.reads(ps), as)
-          +w2 = checking(ledger, Laws.wholes(ps), as)
+          +led = begun(ledger, lock)
+          +w1 = checking(led, Laws.reads(ps), as)
+          +w2 = checking(led, Laws.wholes(ps), as)
           Equal.cong(P.Open, List<&2, DW.Ask>, open => DP.trees.open(open), P.open(w1), P.open(w2),
-            M1.opens_plain("", "", ledger, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), as, [],
+            M1.opens_plain("", "", led, P.sift(Laws.reads(ps)), P.sift(Laws.wholes(ps)), as, [],
               sifted_roots(ps), sifted_named(ps)))
 
 # LAW: so the doctor's questions are the same
@@ -782,7 +789,7 @@ def trees_heard_same(got, ledger, lock, ts):
               {==}
             case W.Listed{+fs}:
               Equal.cong(List<&2, W.Reply>, List<&2, DW.Ask>,
-                rs => DP.trees.world(checking(ledger, fs, rs)),
+                rs => DP.trees.world(checking(begun(ledger, lock), fs, rs)),
                 answers(lock, Laws.told(True{}, ts)), answers(lock, Laws.told(False{}, ts)),
                 answers_same(lock, ts))
 
@@ -940,8 +947,8 @@ law check_is:
   for +lock: Maybe<&2, String>
   for +rs: List<&2, DW.Reply>
   for +text: String
-  {DP.fresh.heard(got, DW.World{cc, lib, ledger, lock, rs}, text) == check(got, ledger, answers(lock, rs), text)
-    : List<&2, DP.Note>}
+  {DP.fresh.heard(got, DW.World{cc, lib, ledger, lock, rs}, text)
+    == check(got, begun(ledger, lock), answers(lock, rs), text) : List<&2, DP.Note>}
 
 def check_is(got, _cc, _lib, _ledger, _lock, _rs, _text):
   match got:
@@ -1008,24 +1015,25 @@ def checked_same(lock, cc, lib, ledger, held, ts):
     case None{}:
       {==}
     case Some{+text}:
+      +led = begun(ledger, held)
       +g1 = DW.heard(Laws.told(True{}, ts), DW.Sources{})
       +g2 = DW.heard(Laws.told(False{}, ts), DW.Sources{})
       %Equal.sym(List<&2, DP.Note>,
         DP.fresh.heard(g1, DW.World{cc, lib, ledger, held, Laws.told(True{}, ts)}, text),
-        check(g1, ledger, answers(held, Laws.told(True{}, ts)), text),
+        check(g1, led, answers(held, Laws.told(True{}, ts)), text),
         check_is(g1, cc, lib, ledger, held, Laws.told(True{}, ts), text))
         : {_ == DP.fresh.heard(g2, DW.World{cc, lib, ledger, held, Laws.told(False{}, ts)}, text)
           : List<&2, DP.Note>}
       %Equal.sym(List<&2, DP.Note>,
         DP.fresh.heard(g2, DW.World{cc, lib, ledger, held, Laws.told(False{}, ts)}, text),
-        check(g2, ledger, answers(held, Laws.told(False{}, ts)), text),
+        check(g2, led, answers(held, Laws.told(False{}, ts)), text),
         check_is(g2, cc, lib, ledger, held, Laws.told(False{}, ts), text))
-        : {check(g1, ledger, answers(held, Laws.told(True{}, ts)), text) == _ : List<&2, DP.Note>}
+        : {check(g1, led, answers(held, Laws.told(True{}, ts)), text) == _ : List<&2, DP.Note>}
       %answers_same(held, ts)
-        : {check(g1, ledger, answers(held, Laws.told(True{}, ts)), text) == check(g2, ledger, _, text)
+        : {check(g1, led, answers(held, Laws.told(True{}, ts)), text) == check(g2, led, _, text)
           : List<&2, DP.Note>}
-      heard_same(List<&2, DP.Note>, got => check(got, ledger, answers(held, Laws.told(True{}, ts)), text), ts,
-        DW.Sources{}, got => check_same(got, ledger, answers(held, Laws.told(True{}, ts)), text))
+      heard_same(List<&2, DP.Note>, got => check(got, led, answers(held, Laws.told(True{}, ts)), text), ts,
+        DW.Sources{}, got => check_same(got, led, answers(held, Laws.told(True{}, ts)), text))
 
 # LAW: and so is the report
 law plan_same:
