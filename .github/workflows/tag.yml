@@ -3,8 +3,8 @@
 # Pushing a v* tag by itself does not open a GitHub Release.
 #
 # How to cut a release by hand
-#   1. Land the version on master in flake.nix (`version = "X.Y.Z"` on the ez package).
-#   2. Actions → Tag → Run workflow, from master:
+#   1. Land the version on main in flake.nix (`version = "X.Y.Z"` on the ez package).
+#   2. Actions → Tag → Run workflow, from main:
 #        - leave version empty and bump=none → tag what flake.nix says
 #        - version=X.Y.Z → tag that (fails if flake.nix differs)
 #        - bump=patch|minor|major → rewrite flake.nix, commit, tag the new X.Y.Z
