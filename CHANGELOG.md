@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.54.0](https://github.com/Emerging-Patterns/ez/compare/v1.53.0...v1.54.0) (2026-12-30)
+
+
+### Features
+
+* a package brings the ones of its repository it imports along ([#267](https://github.com/Emerging-Patterns/ez/issues/267)) ([9346bf0](https://github.com/Emerging-Patterns/ez/commit/9346bf0fc8dd7ad034baa646f6a16d070c8e98e9))
+* ez add takes a package of a repository by name ([#266](https://github.com/Emerging-Patterns/ez/issues/266)) ([d7a6065](https://github.com/Emerging-Patterns/ez/commit/d7a6065c5e735b078569459baa7f78fe078737bb))
+* ez names a package that came along from two commits of a repository ([#268](https://github.com/Emerging-Patterns/ez/issues/268)) ([172c228](https://github.com/Emerging-Patterns/ez/commit/172c22806fd1c2a80396e55110c1386ae1e4675c))
+
+
+### Bug Fixes
+
+* a workspace member's hash covers the files ez add takes ([#265](https://github.com/Emerging-Patterns/ez/issues/265)) ([bd0fa6c](https://github.com/Emerging-Patterns/ez/commit/bd0fa6c5d624713920e24161d5a9b813b83f66eb))
+
 ## [1.53.0](https://github.com/Emerging-Patterns/ez/compare/v1.52.0...v1.53.0) (2026-12-29)
 
 
