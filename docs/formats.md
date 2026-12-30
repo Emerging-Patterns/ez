@@ -2,8 +2,8 @@
 
 This page defines the two files ez keeps in a project: what each key means,
 and what a tool that rewrites them must keep. It describes lock version 2.
-The [guide](guide.md) says which command writes what; [SPEC.md](../SPEC.md)
-holds the requirements cited here.
+The [guide](guide.md) says which command writes what; [LAWS.bend](../LAWS.bend)
+holds the guarantees.
 
 ## The two files
 
@@ -16,7 +16,7 @@ This is how uv and cargo split the two: ez.toml says what was asked for, and the
 lock says what it resolved to. A tool that needs a dependency's hash or commit
 reads the lock.
 
-Plain `ez lock` never writes ez.toml and moves no pin (EZ-DOC-5). It resolves a
+Plain `ez lock` never writes ez.toml and moves no pin. It resolves a
 section that neither file holds a pin for, and writes that pin to the lock.
 
 ## Hashes
@@ -36,7 +36,7 @@ section that neither file holds a pin for, and writes that pin to the lock.
   --sri` reports it (`sha256-…`).
 - **Name.** A hub `<name>@<version>`, matching
   `[a-z][a-z0-9-]{0,63}@N.N.N.N` where each `N` is a decimal with no leading
-  zero. A name the hub has answered names the same hash forever (EZ-TRUST-6).
+  zero. A name the hub has answered names the same hash forever.
 
 ## The TOML ez reads and writes
 
@@ -45,7 +45,7 @@ Both files are a subset of TOML that eztoml reads and writes:
 - Every value is a basic string with no `"`, no `\` and no newline, except
   the booleans `vendor` and `workspace`, written bare, and `[workspace]`
   `members` and `exclude`, which are arrays of such strings. ez refuses to
-  write a value that breaks this, and writes nothing (EZ-LED-4).
+  write a value that breaks this, and writes nothing.
 - A key with an empty value is not written. An absent key and an empty one
   mean the same thing.
 - Paths use `/` on every system.
@@ -95,8 +95,7 @@ A root ledger with no `[package]` table is a virtual workspace root.
 | `members` | directories relative to the root, each a path or `<dir>/*` for every directory directly under `<dir>` |
 | `exclude` | directories taken back out |
 
-A member's own ez.toml must not have a `[workspace]` table. See the
-[workspaces design](rfc/ez-workspaces.md).
+A member's own ez.toml must not have a `[workspace]` table.
 
 ### `[deps.<name>]`
 
@@ -130,7 +129,7 @@ to a commit.
 | `tag` | the tag that was asked for, which `ez lock --upgrade` re-resolves; absent for a commit pin |
 | `rev` | the full commit, when there is no `tag` |
 | `entry` | the file the package starts from, when a person chose one, on `ez add`'s command line or here; without it, the package's own |
-| `vendor` | `true` when the package is committed under `.ez/lib` (EZ-VEN-1) |
+| `vendor` | `true` when the package is committed under `.ez/lib` |
 
 **Workspace member.** `workspace = true`, and no `hash` and no other source
 key. The section's name is the member's `[package] name`, and its package
@@ -147,7 +146,7 @@ it.
 ### `[tools.<name>]`
 
 A pinned CLI. It is not a dependency: it has no `hash`, and the project's own
-files do not import it (EZ-LED-5). It is pinned by one of:
+files do not import it. It is pinned by one of:
 
 | Key | Meaning |
 | :--- | :--- |
@@ -212,8 +211,7 @@ hub = "bolt@1.90.0.0"
 The tables come in this order: `[lock]`, the packages in hash order, `[names]`,
 `[closures]`, then the dependencies and the tools, each in ledger order. Each
 package's files are in path order. The
-text depends only on what was resolved, not on the order it was found in
-(EZ-DOC-2), and a fresh clone locks to the same bytes (EZ-DOC-3).
+text depends only on what was resolved, not on the order it was found in, and a fresh clone locks to the same bytes.
 
 ### `[lock]`
 
@@ -249,8 +247,7 @@ table and checks it against the hash.
 
 Every `<name>@<version>` the lock resolved, with the `0x` hash it names, in
 name order. Absent when nothing was imported by name. `ez fetch` lays each
-one as `BEND_LIB/names/<name>@<version>`, holding the hash and a newline
-(EZ-HUB-4).
+one as `BEND_LIB/names/<name>@<version>`, holding the hash and a newline.
 
 ### `[closures]`
 

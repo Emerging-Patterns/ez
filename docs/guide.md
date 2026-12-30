@@ -2,22 +2,20 @@
 
 This is the reference for ez's commands. The [README](../README.md) has the
 install steps and a quickstart; [LAWS.bend](../LAWS.bend) lists what ez
-guarantees, one file under `laws/` for each. Requirement IDs such as
-(EZ-VEN-1) below point at the rows of [SPEC.md](SPEC.md), the table those
-files replaced.
+guarantees, one file under `laws/` for each.
 
 Every subcommand needs `bend` and `git` on PATH. `ez help` or `ez --help`
 prints the command list, and `ez help test` or `ez test --help` the flags of
 one command. `ez --version` or `ez -V` prints which ez this is, with the short
 commit it was built from when nix built it. The Bend runtime takes its own options only between `+RTS` and
 `-RTS` (`ez +RTS --threads 4 -RTS lock`), or from the `BENDRTS` variable;
-every other word is ez's, so `ez --threads 4` is an unknown flag (EZ-OUT-1).
+every other word is ez's, so `ez --threads 4` is an unknown flag.
 Everything after a `--RTS` reaches ez untouched, `+RTS` included, which is how
 `ez tool run` hands runtime options to the program it starts.
 
 Every command exits 0 on success and 1 on any failure ez detects, except
-`ez run` and `ez tool run`, which exit with the program's status (EZ-OUT-1).
-A command that refuses writes nothing (EZ-OUT-2).
+`ez run` and `ez tool run`, which exit with the program's status.
+A command that refuses writes nothing.
 
 - [init](#init)
 - [The ledger](#the-ledger)
@@ -60,13 +58,13 @@ hello
   `src/`, so this is the line the hub shows once the package is published
   (see [Publish](#publish)). With no `--description` the line is
   `# <name>: TODO describe <name>`, to be edited before then. A description
-  is one line; one holding a newline is refused (EZ-INIT-1).
+  is one line; one holding a newline is refused.
 - `src/lib.bend` is written only with an entry at the project's top, where
   `./src/lib.bend` finds it, and only when nothing is there yet. An entry in
   a directory of its own, such as `ez init app src/main.bend`, is written
-  alone (EZ-INIT-2).
+  alone.
 - An entry or a `src/lib.bend` that is already there is never written over,
-  and neither gets the description then (EZ-INIT-2).
+  and neither gets the description then.
 - The layout is a default for new projects, not a rule: any entry the ledger
   names works, and `ez doctor` does not check where files are.
 - It never writes over a project. In a directory that already has an
@@ -74,7 +72,7 @@ hello
 - It is the only command that makes a ledger. In a directory with no
   `ez.toml`, `ez add`, `ez remove`, `ez fetch` and `ez lock` (with or without
   `--upgrade`) exit 1 and write nothing, and `ez check`, `ez build` and
-  `ez run` exit 1 and start nothing (EZ-LED-6).
+  `ez run` exit 1 and start nothing.
 - It refuses a name or entry that a ledger cannot carry (see below), and a
   description holding a newline, and then writes nothing.
 
@@ -134,7 +132,7 @@ name (see [Adding a dependency](#adding-a-dependency)).
 ### What ez will write
 
 `ez init`, `ez add`, `ez remove` and `ez lock --upgrade` write only a ledger
-that reads back as what they meant to write (EZ-LED-4). Each refuses, with
+that reads back as what they meant to write. Each refuses, with
 exit 1 and nothing written, a ledger where:
 
 - a name or value holds `"`, `\` or a newline;
@@ -149,7 +147,7 @@ read, so they only meet values you typed or edited in.
 
 `ez add <target> [ref] [entry.bend] [--rename NAME]` vendors a git package and
 records it in the ledger. On success it prints the import line for the
-entry's path inside the package, the line `ez publish` prints (EZ-RES-2).
+entry's path inside the package, the line `ez publish` prints.
 `ez add <name>[@<version>] [entry.bend]` records a hub package by its name
 instead (see "Named imports" below). With no version it takes the newest:
 
@@ -159,7 +157,7 @@ ez add ezjson                        # records ezjson@1.5.0.0
 
 ### Targets
 
-`ez add` and the tool commands read a target the same way (EZ-RES-3):
+`ez add` and the tool commands read a target the same way:
 
 - A target with `://` in it, or starting `git@`, is a git URL and is kept.
 - A target starting `/`, `./`, `../` or `~/` is a path.
@@ -184,11 +182,11 @@ is the directory ez runs in, since every command reads `ez.toml` from there.
 An absolute one stays absolute, and a leading `~/` is expanded. `ez add`,
 `ez lock`, `ez fetch` and `ez lock --upgrade` all read a relative `git` from
 the project, so a project and a sibling repo moved together still lock to the
-same bytes (EZ-LED-8).
+same bytes.
 
 ### Refs
 
-With no ref, `ez add` pins (EZ-RES-1):
+With no ref, `ez add` pins:
 
 1. the greatest semver-ish release tag on the remote (`v1.9.0` beats
    `v2.0.0-rc1`);
@@ -240,8 +238,8 @@ run `ez lock`.
 
 ### Naming
 
-The dependency is named the way cargo names one, never after its entry
-(EZ-LED-7). The first rule that applies wins:
+The dependency is named the way cargo names one, never after its entry.
+The first rule that applies wins:
 
 1. `--rename NAME`, like `cargo add --rename`, records it under `NAME`,
    which must be a TOML bare key. See "Two versions of one package" below.
@@ -317,7 +315,7 @@ hash, as in `expected : 0x61e6b2a4961c50f70b76d00c308ec16e/src/http.Request`.
 
 ### The lock
 
-`ez add` writes `ez.lock.toml` too, as `uv add` does (EZ-DOC-6). Once the
+`ez add` writes `ez.lock.toml` too, as `uv add` does. Once the
 dependency is recorded it runs a plain `ez lock` over the ledger it writes, and
 writes the lock last, in the same command. A plain lock moves no pin, so every
 other dependency and tool keeps the pin it had, and only what the add changed
@@ -328,7 +326,7 @@ add fetched is not fetched again. So a nix build from the lock (`mkPackage`,
 `ez lock` reads only the `.bend` files `git ls-files` lists, so the lock pins
 the new package at once, but lists its files only when a listed file imports
 it. When none does, because the file that imports it is untracked or not
-written yet, `ez add` says so (EZ-DOC-7):
+written yet, `ez add` says so:
 
 ```text
 ez: no .bend file git lists imports 0x… yet, so ez.lock.toml does not list its files. Import it, `git add` the file, and run `ez lock`.
@@ -410,7 +408,7 @@ hash. A name the ledger does not have stops `ez remove` with exit 1, and it
 writes nothing, as `cargo remove` does.
 
 Like `ez add`, `ez remove` then writes the lock a plain `ez lock` writes over
-the ledger it leaves, in the same command (EZ-DOC-6). A listed `.bend` file
+the ledger it leaves, in the same command. A listed `.bend` file
 that still imports the dependency makes that lock refuse, and the remove with
 it, writing nothing: drop the import first.
 
@@ -419,7 +417,7 @@ it, writing nothing: drop the import first.
 `ez lock` resolves every import and writes `ez.lock.toml`. Its output is a
 function of the ledger and the committed tree, so someone who has just cloned
 your repo can run `ez lock` and get your lock back to the byte, without
-re-running `ez add` (EZ-DOC-3).
+re-running `ez add`.
 
 A dependency may be declared by hand with only what it asks for. `ez lock`
 finds the rest and writes it to the lock, and ez.toml stays as you wrote it:
@@ -483,7 +481,7 @@ What it reads:
 It takes the hub imports of every listed file and follows no local import, so
 an untracked file never reaches the lock, even one a tracked file imports. It
 does not record the bend that ran it, and without `--upgrade` it never writes
-`ez.toml` (EZ-DOC-5).
+`ez.toml`.
 
 Checks:
 
@@ -548,12 +546,12 @@ names the command that fills it, `ez lock --upgrade --package bolt`.
 `ez lock --upgrade` moves hub dependencies and hub tools to their newest
 versions, re-pins git ones, then writes the lock. `--package NAME`
 limits that to one dependency or one tool, and every other ledger entry keeps
-its version, rev, tag and hash (EZ-RES-6).
+its version, rev, tag and hash.
 
-- A `tag` is re-resolved (EZ-RES-8).
+- A `tag` is re-resolved.
 - A dependency with only a `rev` moves to the default branch tip when the
   pinned commit is an ancestor of it, and stays a commit pin. Otherwise the
-  upgrade refuses (EZ-RES-5).
+  upgrade refuses.
 - A hub dependency moves to the version the hub calls newest, and every import
   line that names it moves with it. To take another version, use
   `ez add <name>@<version>` (see [Adding a dependency](#adding-a-dependency)).
@@ -582,7 +580,7 @@ When a hash moves:
   its old tree is removed, and the `.gitignore` allowlist follows it. Any
   other moved tree is left under `BEND_LIB`.
 - An import line that starts `import <old>/`, at column 0, is rewritten to
-  start `import <new>/`, and no other line changes (EZ-VEN-2, EZ-VEN-3).
+  start `import <new>/`, and no other line changes.
 
 A tag that moved changes the lock and the import lines, and ez.toml still names
 the tag. A dependency pinned by its commit alone has the new `rev` written into
@@ -597,7 +595,7 @@ lock after it that stops, writes nothing at all.
 `ez fetch` fills `BEND_LIB` from the lock, as `uv sync --frozen` does. Before
 it lays anything it checks every file against the lock's sum, every package
 against its name, and every git checkout against the `narHash` the lock
-records (EZ-FETCH-1). It refuses with exit 1, writing nothing, when there is
+records. It refuses with exit 1, writing nothing, when there is
 no `ez.toml` or no lock, or when any check fails; a refused fetch lays no
 tree, and removes none already under `BEND_LIB`.
 
@@ -618,7 +616,7 @@ when the hash moved and no other dependency names it.
 
 ### The .gitignore allowlist
 
-The allowlist is derived from the ledger (EZ-VEN-1). After `ez add`,
+The allowlist is derived from the ledger. After `ez add`,
 `ez remove` or `ez lock --upgrade`:
 
 - the `!.ez/lib/<hash>` lines of `.gitignore` are exactly the hashes of the
@@ -646,7 +644,7 @@ the three.
   binary. The program reads ez's stdin and prints straight to the terminal as
   it goes, gets every word after `run`, and its status is the status of the
   command. The entry is the one `ez.toml` names, or `main.bend` when it names
-  none (EZ-TOOL-9). The words go to `bend <entry>`, which takes the first `--`
+  none. The words go to `bend <entry>`, which takes the first `--`
   and refuses a word that starts with `-` before it, so a program's flags go
   after one: `ez run -- --verbose`.
 
@@ -700,7 +698,7 @@ tag = "v0.4.0"
 entry = "bolt/main.bend"
 ```
 
-A tool has no `hash` and is never a dependency (EZ-LED-5). `ez lock` records
+A tool has no `hash` and is never a dependency. `ez lock` records
 what the pin resolves to in the lock: for a hub name, the package and
 everything it imports; for a repository, the commit its `tag` or `rev` names
 and that checkout's `narHash`. `ez lock --upgrade` moves a `tag` (see
@@ -712,7 +710,7 @@ installed, as `cargo install a b` does.
 
 ### What a target builds
 
-A target resolves to a commit (EZ-TOOL-4) or to a hub package:
+A target resolves to a commit or to a hub package:
 
 - A name that matches a `[tools.*]` pin resolves to what `ez.lock.toml` has for
   it. If the section was edited since the lock was made, the command stops and
@@ -731,11 +729,11 @@ A target resolves to a commit (EZ-TOOL-4) or to a hub package:
 - A path resolves to a clean `HEAD`. A worktree with uncommitted or untracked
   changes (untracked files count whatever the repository's own settings
   hide), or a path that is not the top of a checkout, has no commit and is
-  built every time (EZ-TOOL-3).
+  built every time.
 
 The built file is the pin's `bin`, then the pin's `entry`, then the file
 `--entry` names, then the checkout's `bin`, then its `entry`, then
-`main.bend` (EZ-TOOL-7). So `--entry` picks another file of an ez project, as
+`main.bend`. So `--entry` picks another file of an ez project, as
 cargo's `--bin` does, but does not move a pin, which the project decided. A
 built file that is not in the checkout is refused before anything is
 written, with a message that names it and suggests `--entry`. A hub package
@@ -762,7 +760,7 @@ or `~/.cache/ez/tool/<slug>` when that is unset.
 
 - The slug of a URL or of `owner/repo` drops a trailing `.git`. A URL with no
   host, `file:///srv/repo`, is cached as `file://localhost/srv/repo` is. A
-  slug that is empty, absolute, or climbs with `..` is refused (EZ-TOOL-8).
+  slug that is empty, absolute, or climbs with `..` is refused.
 - A hub package's slug is its hub and its name, `hub.bend-lang.com/bolt@1.90.0.0`,
   and it is kept by its hash where a remote is kept by its commit. The lock ez
   makes for one no pin has is `<slug>/ez.lock.toml`, so the hub is asked about
@@ -770,7 +768,7 @@ or `~/.cache/ez/tool/<slug>` when that is unset.
 - A remote's checkout is kept per commit, under `<slug>/<rev>/src`, and
   reused while its `rev` record names that commit.
 - Every binary is kept under `<slug>/bin/<record>/`, named by its `key`: that
-  commit, the built file and `bend version` (EZ-TOOL-2). So a pin's `bin` or
+  commit, the built file and `bend version`. So a pin's `bin` or
   `entry`, a free run of the same repository at another commit, and a new
   bend each build their own binary, and none rebuilds another's.
 
@@ -779,7 +777,7 @@ or `~/.cache/ez/tool/<slug>` when that is unset.
 `ez tool run` builds the binary and runs it, as `cargo run` does. It says on
 stderr what it resolves and builds, and a build that fails shows bend's output
 there too. Then the built program reads ez's stdin and prints straight to the
-terminal as it goes, and its status is the status of the command (EZ-TOOL-5).
+terminal as it goes, and its status is the status of the command.
 
 `ezx <target> [-- args..]` is `ez tool run`. The nix install provides it; to
 make one yourself, see the [README](../README.md#install).
@@ -798,7 +796,7 @@ name, the last segment of its URL or path with `.git` dropped, when that is
 `main`. For a hub package it is the name before the `@`. A name that is not a
 TOML bare key is refused.
 
-The link goes in the first of these that is set and nonempty (EZ-TOOL-1):
+The link goes in the first of these that is set and nonempty:
 
 1. `$EZ_TOOL_BIN/<name>`
 2. `$XDG_BIN_HOME/<name>`
@@ -809,8 +807,7 @@ and upgrade refuse before anything is built.
 
 `ez tool upgrade` reads that commit again, builds it when no binary is kept
 for its record, and writes the link again. A binary already built for that
-record is left in place. Neither install nor upgrade runs the binary
-(EZ-TOOL-6).
+record is left in place. Neither install nor upgrade runs the binary.
 
 A target, ledger, fetch, build or link that fails exits 1, and a command that
 refuses writes nothing: no checkout, no binary, no link.
@@ -874,13 +871,13 @@ names another hash. A name is a pin, so a plain `ez lock` never moves it:
 made before the upload is made first:
 
 1. there is a ledger that parses, and it names the entry, and the name it
-   publishes under, if any, is one bend takes (EZ-PUB-3);
+   publishes under, if any, is one bend takes;
 2. `git status --porcelain --untracked-files=normal` names no path, and git
-   could answer it (EZ-PUB-1);
+   could answer it;
 3. the walk from the entry makes a package;
 4. git tracks every file of that package, unchanged (`git ls-files -v` tag
    `H`), so an ignored file is refused too;
-5. every hub package the package imports is on the hub (EZ-PUB-5).
+5. every hub package the package imports is on the hub.
 
 For the last check ez reads the hub imports of the package's files, each
 `0x<hash>/...` and each `<name>@<version>/...`, and asks the hub the ledger
@@ -917,15 +914,13 @@ entry's first line unless a file it imports sorts before it: an entry
 `main.bend` importing `lib/util.bend` is described by the first line of
 `lib/util.bend`. The line comes as bend starts, not as a question: to change
 it, stop bend while it mines its proof of work, edit the file, commit, and
-publish again. A publish refused before the upload prints only why
-(EZ-PUB-4).
+publish again. A publish refused before the upload prints only why.
 
 bend cannot report a package's hash without
 uploading it, so its answer is checked after: ez succeeds only when bend exits
 0, a line of its output is exactly a `0x` name, and every such line equals
 ez's own hash. It then prints that hash and the import line for the entry's
-path inside the package. Any other answer exits 1, with no import line
-(EZ-PUB-2).
+path inside the package. Any other answer exits 1, with no import line.
 
 `bend --publish` reads the hub from `BEND_HUB` itself, while ez checks the
 imports against the hub the ledger names. Both are
@@ -1007,7 +1002,7 @@ at more than one version: see "Two versions of one package" above.
 ## Doctor
 
 `ez doctor` reports on the toolchain and the project, and never writes to
-your source (EZ-VEN-4). It reports:
+your source. It reports:
 
 - which `ez` is reporting, as `ez --version` prints it, and the versions of
   `bend`, the C compiler (`$CC` when it is set, else `cc`) and `git`;
@@ -1018,9 +1013,9 @@ your source (EZ-VEN-4). It reports:
   `BEND_LIB`, and compares the text with `ez.lock.toml` byte for byte, as
   `cargo --locked` and `uv lock --check` do. A lock that is stale, one
   `ez lock` would refuse to write, or one it cannot judge because a package
-  is missing from `BEND_LIB`, fails the command (EZ-VEN-6);
+  is missing from `BEND_LIB`, fails the command;
 - drift: every hash an import line names that the ledger does not, and every
-  ledger dependency no import line names (EZ-VEN-5). It never rewrites your
+  ledger dependency no import line names. It never rewrites your
   source to fix it;
 - each package the project holds at more than one version, with what imports
   each. This is a note and no problem: see "Two versions of one package"
@@ -1050,12 +1045,12 @@ exclude = ["libs/scratch"]
   with none only holds the workspace and the lock.
 - An entry with an empty, `.`, `..` or misplaced `*` segment, a plain path
   with no committed ez.toml, a member with its own `[workspace]` table, and
-  two members with one `[package] name` are refused (EZ-WS-1).
+  two members with one `[package] name` are refused.
 
 Run in a directory, ez takes as its root the nearest directory at or above
 it, up to the top of the git checkout, whose `[workspace]` names it as a
-member. With none, the directory is a project of its own, as before
-(EZ-WS-2). From any member:
+member. With none, the directory is a project of its own, as before.
+From any member:
 
 | Command | Acts on |
 | :-- | :-- |
@@ -1071,7 +1066,7 @@ The lock is planned from every member's ledger joined: the root's
 `[package]`, then every dependency and tool of the root and each member. Two
 declarations of one name that differ, a member naming another hub than the
 root's, and one git source pinned at two commits or tags are refused, naming
-both (EZ-WS-3, EZ-WS-4). `ez add` in a member, of a source the workspace
+both. `ez add` in a member, of a source the workspace
 already pins, takes that pin when you give no ref.
 
 With another ref, or another version of a hub package, `ez add` moves the
@@ -1090,7 +1085,7 @@ ezsys: imports now name ezsys@0.2.0.0
 
 `ez add` and `ez remove` in a member, or at the root, write the ledger they
 act on and then the root's lock, as a plain `ez lock` at the root would
-write it, in one plan, and never a lock in the member (EZ-WS-10). When that
+write it, in one plan, and never a lock in the member. When that
 lock refuses, they write nothing. A ledger written at the root keeps its
 `[workspace]` table.
 
@@ -1107,7 +1102,7 @@ workspace = true
 It records no hash and no source: the member's hash is the walk of its
 committed files from its entry, which `ez lock` works out each time and
 records in the lock as `kind = "member"`, laying the walked tree under
-`BEND_LIB/<hash>` (EZ-WS-5). A section that names no member, names its own
+`BEND_LIB/<hash>`. A section that names no member, names its own
 member, or gives a hash, an entry or a source is refused.
 
 How you import a member depends on whether it has a published name, as for a
@@ -1118,21 +1113,21 @@ package from outside:
   with or without a section. `ez lock` resolves the name to the member's
   hash, records it under `[names]`, and never asks the hub or the old lock
   about it. Edit the member and run `ez lock`, and the name moves to the new
-  hash with no source rewritten (EZ-WS-6). The import is the same once the
+  hash with no source rewritten. The import is the same once the
   member is published.
 - A member with neither is imported by its `0x` hash. Editing it moves its
   hash and leaves the import lines naming the old one, so a plain `ez lock`
   refuses, naming the file, the member and `ez lock --upgrade --package
   <name>`, and writes nothing. That upgrade rewrites the lines, and carries
   on to every member imported by hash whose files it rewrote, until no line
-  names an old hash (EZ-WS-7).
+  names an old hash.
 
 `ez fetch` lays a member from the committed tree, and only when its walk
 hashes to what the lock records; a member edited since the lock was written
-is refused by name and nothing is laid (EZ-WS-8). `ez doctor` gives each
+is refused by name and nothing is laid. `ez doctor` gives each
 member its own drift report, its import lines against its own ledger, judges
 the root lock over every member's ledger, and reports a member whose files
-walk to another hash than the lock records (EZ-WS-9). In nix,
+walk to another hash than the lock records. In nix,
 `ez.bendLib ./ez.lock.toml` lays a member's files from the workspace the
 lock sits in, each checked against its sum.
 
