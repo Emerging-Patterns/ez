@@ -128,7 +128,7 @@ to a commit.
 | `git` | the repository URL, or a local path as it was given |
 | `tag` | the tag that was asked for, which `ez lock --upgrade` re-resolves; absent for a commit pin |
 | `rev` | the full commit, when there is no `tag` |
-| `entry` | the file the package starts from, when a person chose one, on `ez add`'s command line or here; without it, the package's own |
+| `entry` | the file the package starts from, when a person chose one, on `ez add`'s command line or here, or when the package is in a directory of its repository; without it, the entry of the package at the top |
 | `vendor` | `true` when the package is committed under `.ez/lib` |
 
 **Workspace member.** `workspace = true`, and no `hash` and no other source
@@ -287,7 +287,7 @@ A tool that writes ez.toml keeps:
   pin, and dropping one key of it changes what it asks for.
 - **`tag`.** `ez lock --upgrade` re-resolves it. A dependency with no `tag`
   is a commit pin, and its `rev` is what it asks for.
-- **`entry`.** It is there because a person chose the file.
+- **`entry`.** It is there because a person chose the file, or the package.
 - **`vendor`.** The `.gitignore` allowlist is made from it.
 - **`hub` as `<name>@<version>`.**
 - **`[deps]` as direct dependencies only.**

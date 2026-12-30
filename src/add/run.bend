@@ -10,8 +10,10 @@
 # goes on from where they leave the add, until nothing is left to ask. Then it
 # runs the planner's plan with the lock's effect runner (`Run.exec.plan`),
 # which exits 1 with the reason when the plan refuses. A hub package given
-# with no version has its version picked first (add/newest.bend). It decides nothing; that it
-# reads and executes faithfully is trusted in ez/app.bend.
+# with no version has its version picked first (add/newest.bend), and a
+# repository's package is settled before the add of it is planned
+# (add/package.bend). It decides nothing; that it reads and executes
+# faithfully is trusted in ez/app.bend.
 import Base
 import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
@@ -24,6 +26,7 @@ import ../relock/run.bend as Pins
 import ../hub/get.bend as Net
 import ../lock/plan.bend as LP
 import ./newest.bend as N
+import ./package.bend as P
 import ./world.bend as A
 import ../ws/run.bend as WsRun
 import ./relock.bend as AR
@@ -82,10 +85,54 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
     case 1n+f:
       loop.step(Rd.round(ws, at), lib, line, ws, at, now => loop(f, lib, line, ws, now))
 
-# the loop for an add of this target, with the ref a workspace gives it
-def run.started(+lib: String, +line: Net.Line, +ws: Rel.Ws, ls: W.Listing, +aw: A.World, +to: String) -> IO(Unit):
-  loop(rounds(), lib, line, ws,
-    Rd.settle(ws, AR.World{A.aimed(aw, to, O.ref(ws, A.home(aw), to, A.ref(aw))), ls, []}))
+# the package stage's step (add/package.bend): its questions answered and the
+# stage gone round again, or the World the add goes on with
+def packaged.step(
+  st: P.Step,
+  +lib: String,
+  line: Net.Line,
+  +aw: A.World,
+  again: A.World -> IO(A.World)
+) -> IO(A.World):
+  match st:
+    case P.Go{world}:
+      IO.pure(A.World, world)
+    case P.Ask{asks}:
+      do IO<A.World>:
+        rs : List<&2, Up.Reply> <- Run.answer.ups(lib, line, asks)
+        again(A.more(aw, rs))
+    case P.Stop{why}:
+      IO.die(A.World, 1, why)
+
+# the package stage, under the fuel the add's loop has
+def packaged(  # noqa: L001 IO driver: the package stage's loop
+  fuel: Nat,
+  +lib: String,
+  +line: Net.Line,
+  +name: String,
+  +aw: A.World
+) -> IO(A.World):
+  match fuel:
+    case 0n:
+      IO.die(A.World, 1, "ez: ez add kept asking questions")
+    case 1n+f:
+      packaged.step(P.step(name, aw), lib, line, aw, now => packaged(f, lib, line, name, now))
+
+# the loop for an add of this target, with the ref a workspace gives it, of
+# the package `--package` names, "" for none
+def run.started(
+  +lib: String,
+  +line: Net.Line,
+  +ws: Rel.Ws,
+  +ls: W.Listing,
+  +aw: A.World,
+  +name: String,
+  +to: String
+) -> IO(Unit):
+  do IO<Unit>:
+    now : A.World <- packaged(rounds(), lib, line, name,
+      A.aimed(aw, to, O.ref(ws, A.home(aw), to, A.ref(aw))))
+    loop(rounds(), lib, line, ws, Rd.settle(ws, AR.World{now, ls, []}))
 
 # whether anything by this name is where ez runs, asked only of a word that
 # can name a hub package
@@ -122,12 +169,14 @@ def run.first(st: N.Step, +lib: String, line: Net.Line, +aw: A.World, go: String
     case N.Stop{why}:
       run.settled(N.Stop{why}, lib, go)
 
-# `ez add <target> [ref] [entry.bend] [--rename NAME]`
-def run(  # noqa: L001 IO entry of the command
+# `ez add <target> [ref] [entry.bend] [--rename NAME] [--package NAME]`, of
+# one package
+def run.one(
   +target: String,
   +ref: String,
   +entry: String,
-  +rename: String
+  +rename: String,
+  +name: String
 ) -> IO(Unit):
   do IO<Unit>:
     +lib : String <- Run.bend.lib()
@@ -142,7 +191,36 @@ def run(  # noqa: L001 IO entry of the command
     +pins : L.Pins <- Pins.pins(lib, line, String.trim(R.text(pwd)), ws, led, ls)
     +all : Rel.Ws <- IO.pure(Rel.Ws, O.ws(ws, pins))
     near : Bool <- run.here(N.bare(target), target)
-    +aw : A.World <- IO.pure(A.World, A.World{A.Args{target, ref, entry, rename}, String.trim(R.text(pwd)),
+    +aw : A.World <- IO.pure(A.World, A.World{A.Args{target, ref, entry, rename, ""}, String.trim(R.text(pwd)),
       home, O.own(led, pins), F.text_of(ig), [], []})
     run.first(N.step(near, O.member.named(all, target), O.pins.deps(all), aw), lib, line, aw, to =>
-      run.started(lib, line, all, ls, aw, to))
+      run.started(lib, line, all, ls, aw, name, to))
+
+# the packages `--package` names, added one after another. A refusal ends ez,
+# so the ones after it are not added, and the ones before it are.
+def run.names(names: List<&2, String>, +target: String, +ref: String, +entry: String, +rename: String) -> IO(Unit):
+  match names:
+    case []:
+      IO.pure(Unit, Unit{})
+    case +hd <> tl:
+      do IO<Unit>:
+        run.one(target, ref, entry, rename, hd)
+        run.names(tl, target, ref, entry, rename)
+
+# the packages a line asks for, added, or the reason it asks for none
+def run.wanted(wanted: P.Wanted, +target: String, +ref: String, +entry: String, +rename: String) -> IO(Unit):
+  match wanted:
+    case P.Each{names}:
+      run.names(names, target, ref, entry, rename)
+    case P.Refused{why}:
+      IO.die(Unit, 1, why)
+
+# `ez add`: each package `--package` names, or the one the line gives with none
+def run(  # noqa: L001 IO entry of the command
+  +target: String,
+  +ref: String,
+  +entry: String,
+  +rename: String,
+  +names: List<&2, String>
+) -> IO(Unit):
+  run.wanted(P.wanted(names, rename), target, ref, entry, rename)

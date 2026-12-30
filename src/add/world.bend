@@ -24,9 +24,11 @@ import ../ez/target.bend as Tgt
 import ../ez/named.bend as Named
 
 # what `ez add <target> [ref] [entry.bend] [--rename NAME]` was given, each
-# "" when it was not
+# "" when it was not, and `own`, the name the package goes by in ez.toml when
+# its repository holds several (add/package.bend), "" when that is left to
+# add/plan.bend
 type Args is Data:
-  Args{target: String, ref: String, entry: String, rename: String}
+  Args{target: String, ref: String, entry: String, rename: String, own: String}
 
 # everything `ez add` reads
 type World is Data:
@@ -47,20 +49,24 @@ def args(world: World) -> Args:
   a
 
 def args.target(given: Args) -> String:
-  Args{t, _ref, _entry, _rename} = given
+  Args{t, _ref, _entry, _rename, _own} = given
   t
 
 def args.ref(given: Args) -> String:
-  Args{_t, r, _entry, _rename} = given
+  Args{_t, r, _entry, _rename, _own} = given
   r
 
 def args.entry(given: Args) -> String:
-  Args{_t, _ref, e, _rename} = given
+  Args{_t, _ref, e, _rename, _own} = given
   e
 
 def args.rename(given: Args) -> String:
-  Args{_t, _ref, _entry, r} = given
+  Args{_t, _ref, _entry, r, _own} = given
   r
+
+def args.own(given: Args) -> String:
+  Args{_t, _ref, _entry, _rename, o} = given
+  o
 
 # the target asked for
 def target(world: World) -> String:
@@ -76,6 +82,15 @@ def entry.arg(world: World) -> String:
 # the `--rename` asked for, "" for none
 def rename(world: World) -> String:
   args.rename(args(world))
+
+# the name the package goes by when its repository holds several, "" for none
+def own(world: World) -> String:
+  args.own(args(world))
+
+# the name the dependency is to be recorded under, whatever the ledger and the
+# checkout say: `--rename`, else the one its package goes by, "" for neither
+def key(+world: World) -> String:
+  Bool.pick(String, String.is_empty(rename(world)), own(world), rename(world))
 
 # the directory ez runs in, which is the project root
 def here(world: World) -> String:
@@ -184,8 +199,15 @@ def hub(world: World) -> String:
 # the World with another target and ref asked for
 def aimed(world: World, target: String, ref: String) -> World:
   World{given, here, home, ledger, ignore, replies, hubs} = world
-  Args{_t, _r, entry, rename} = given
-  World{Args{target, ref, entry, rename}, here, home, ledger, ignore, replies, hubs}
+  Args{_t, _r, entry, rename, own} = given
+  World{Args{target, ref, entry, rename, own}, here, home, ledger, ignore, replies, hubs}
+
+# the World with a package settled: the entry it is walked from and the name
+# it goes by
+def settled(world: World, entry: String, own: String) -> World:
+  World{given, here, home, ledger, ignore, replies, hubs} = world
+  Args{target, ref, _entry, rename, _own} = given
+  World{Args{target, ref, entry, rename, own}, here, home, ledger, ignore, replies, hubs}
 
 # the World with more of git's answers in it
 def more(world: World, rs: List<&2, Up.Reply>) -> World:

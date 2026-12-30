@@ -36,13 +36,15 @@ import ../ws/run.bend as WsRun
 def dispatch.init(+matched: Shake.Matched) -> IO(Unit):
   Cmd.init(L.get(matched, "name"), L.get(matched, "entry"), L.get(matched, "description"))
 
-# `ez add`: the target, ref, entry and rename the line bound, in the member
+# `ez add`: the target, ref, entry, rename and packages the line bound, in the
+# member
 def dispatch.add(+matched: Shake.Matched) -> IO(Unit):
   +target = L.get(matched, "target")
   +ref = L.get(matched, "ref")
   +entry = L.get(matched, "entry")
   +rename = L.get(matched, "rename")
-  WsRun.in.member(_u => Cmd.add(target, ref, entry, rename))
+  +names = Shake.get_all(matched, "package")
+  WsRun.in.member(_u => Cmd.add(target, ref, entry, rename, names))
 
 # `ez remove`: the name the line bound, in the member
 def dispatch.remove(+matched: Shake.Matched) -> IO(Unit):

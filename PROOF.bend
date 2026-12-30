@@ -14,6 +14,7 @@ import ./proofs/AddNotesUnlockedPackage.bend as PAddNotesUnlockedPackage
 import ./proofs/AddPinsChosenRef.bend as PAddPinsChosenRef
 import ./proofs/AddRemoveRelock.bend as PAddRemoveRelock
 import ./proofs/AddRoundsPlanOnce.bend as PAddRoundsPlanOnce
+import ./proofs/AddTakesOnePackage.bend as PAddTakesOnePackage
 import ./proofs/AskReadsWithItsPin.bend as PAskReadsWithItsPin
 import ./proofs/BareNameAddsNewest.bend as PBareNameAddsNewest
 import ./proofs/BareTreeReadByLock.bend as PBareTreeReadByLock

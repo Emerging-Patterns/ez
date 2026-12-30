@@ -69,6 +69,9 @@ def spec.add() -> Shake.Sub:
       Shake.pos("entry", "entry file", False{}, None{}, []),
       Shake.opt("rename", None{}, Some{"rename"},
         "record it under this name, replacing what ez.toml has there; a new name keeps the rest",
+        False{}, None{}, []),
+      Shake.many("package", None{}, Some{"package"},
+        "the package of the repository to record, by its name; may be given more than once",
         False{}, None{}, [])
     ], [])
 
