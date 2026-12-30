@@ -113,12 +113,12 @@ def Laws.lock_root_plain(at, _rel, _was, _found, listing, lock, book, fs, rs, sp
     : {Rel.lock.plan(Rel.lock.read(_, at, book, fs, listing, lock, rs))
       == UUp.plan(UUp.Back{book, spec, fs, lock}, W.World{W.Args{False{}, "", at},
         Some{Book.alone(Rend.show(mm))}, listing,
-        List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs), []}) : P.Plan}
+        List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.tree(fs, J.files(listing))), rs), []}) : P.Plan}
   %Equal.sym(J.Joint, J.joint(book, fs, J.files(listing)), J.Joint{mm}, jj)
     : {Rel.lock.plan(Rel.lock.joint(_, at, book, spec, fs, listing, lock, rs))
       == UUp.plan(UUp.Back{book, spec, fs, lock}, W.World{W.Args{False{}, "", at},
         Some{Book.alone(Rend.show(mm))}, listing,
-        List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs), []}) : P.Plan}
+        List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.tree(fs, J.files(listing))), rs), []}) : P.Plan}
   {==}
 
 def Laws.lock_root_clash(at, _rel, _was, _found, listing, lock, book, fs, rs, spec, why, ws, jj):

@@ -60,10 +60,10 @@ def answer.held(+at: String) -> IO(FW.Answer):
     m : Maybe<&2, String> <- F.read(at)
     return FW.Held{m}
 
-# the files git lists
+# the files git lists that a member's package may hold
 def answer.seen() -> IO(FW.Answer):
   do IO<FW.Answer>:
-    l : W.Listing <- Run.read.listing()
+    l : W.Listing <- Run.read.packaged()
     return FW.Seen{l}
 
 # one question, answered in the lock interpreter's two steps: what the hub is

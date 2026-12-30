@@ -328,9 +328,10 @@ def sources(fs: List<&2, K.Source>) -> List<&2, LW.Source>:
 # them, so the lock walks the members as the rewrite leaves them
 def world.moved(
   +jj: J.Joint,
+  +fs: List<&2, J.Found>,
   +files: List<&2, K.Source>,
   world: LW.World
 ) -> LW.World:
   LW.World{args, +ledger, _listing, replies, ups} = world
   LW.World{args, J.joint.book(jj, ledger), LW.Listed{sources(files)},
-    List.append(&2, LW.Reply, replies, J.seeds(jj, files)), ups}
+    List.append(&2, LW.Reply, replies, J.seeds(jj, J.tree(fs, files))), ups}

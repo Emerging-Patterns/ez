@@ -946,6 +946,12 @@ def beside(+path: String) -> String:
 def readme(+entry: String) -> String:
   P.join(P.dir(entry), "README.md")
 
+# the files besides `.bend` ones that a walk may take, as the patterns `git
+# ls-files` reads: a LICENSE and a README.md in any directory, and the foreign
+# bodies, which are `.c` and `.js` files
+def along.paths() -> List<&2, String>:
+  [":(glob)**/LICENSE", ":(glob)**/README.md", "*.c", "*.js"]
+
 # the LICENSE beside a published file, when the tree holds one, named beside
 # the file's own name in the package
 def license.put(got: Look, +raw: String) -> List<&2, Hit>:

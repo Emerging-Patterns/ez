@@ -37,24 +37,25 @@ def Laws.plain_lock_keeps_members(w, e, pre):
 # one lock
 
 def Laws.joint_lone(book, fs, files, ev):
-  Equal.cong(WWorkspace.Read, J.Joint, rd => J.joint.spec(rd, book, fs, files), WWorkspace.spec.of(Book.text(book)),
-      WWorkspace.Lone{}, ev)
+  Equal.cong(WWorkspace.Read, J.Joint, rd => J.joint.spec(rd, book, fs, J.tree(fs, files)),
+    WWorkspace.spec.of(Book.text(book)), WWorkspace.Lone{}, ev)
 
 def Laws.lone_locks_own(_own):
   {==}
 
 def Laws.joint_bad_table(book, fs, files, why, ev):
-  Equal.cong(WWorkspace.Read, J.Joint, rd => J.joint.spec(rd, book, fs, files), WWorkspace.spec.of(Book.text(book)),
-      WWorkspace.Bad{why}, ev)
+  Equal.cong(WWorkspace.Read, J.Joint, rd => J.joint.spec(rd, book, fs, J.tree(fs, files)),
+    WWorkspace.spec.of(Book.text(book)), WWorkspace.Bad{why}, ev)
 
 def Laws.joint_refused_members(book, fs, files, spec, why, ev, em):
   Equal.trans(J.Joint,
-    J.joint.spec(WWorkspace.spec.of(Book.text(book)), book, fs, files),
-    J.joint.members(WWorkspace.members(spec, WWorkspace.root.of(Book.text(book)), J.ledgers(fs)), book, fs, files),
+    J.joint.spec(WWorkspace.spec.of(Book.text(book)), book, fs, J.tree(fs, files)),
+    J.joint.members(WWorkspace.members(spec, WWorkspace.root.of(Book.text(book)), J.ledgers(fs)), book, fs,
+      J.tree(fs, files)),
     J.Clash{why},
-    Equal.cong(WWorkspace.Read, J.Joint, rd => J.joint.spec(rd, book, fs, files), WWorkspace.spec.of(Book.text(book)),
-        WWorkspace.Root{spec}, ev),
-    Equal.cong(WWorkspace.Members, J.Joint, mm => J.joint.members(mm, book, fs, files),
+    Equal.cong(WWorkspace.Read, J.Joint, rd => J.joint.spec(rd, book, fs, J.tree(fs, files)),
+    WWorkspace.spec.of(Book.text(book)),   WWorkspace.Root{spec}, ev),
+    Equal.cong(WWorkspace.Members, J.Joint, mm => J.joint.members(mm, book, fs, J.tree(fs, files)),
       WWorkspace.members(spec, WWorkspace.root.of(Book.text(book)), J.ledgers(fs)), WWorkspace.Refused{why}, em))
 
 def Laws.combine_when_ok(root, ms, ev):

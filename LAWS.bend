@@ -150,6 +150,7 @@ import ./laws/LookupFindsFirstDependency.bend as LookupFindsFirstDependency
 import ./laws/LostNameReadFromImports.bend as LostNameReadFromImports
 import ./laws/ManifestIgnoresFileOrder.bend as ManifestIgnoresFileOrder
 import ./laws/MatchingNarHashPasses.bend as MatchingNarHashPasses
+import ./laws/MemberWalkedAsAdded.bend as MemberWalkedAsAdded
 import ./laws/MishashedBodyRefused.bend as MishashedBodyRefused
 import ./laws/MissingFileIsMiss.bend as MissingFileIsMiss
 import ./laws/MissingHashReportedFirst.bend as MissingHashReportedFirst

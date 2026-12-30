@@ -216,7 +216,7 @@ law lock_root_plain:
   {Rel.lock.plan(Rel.lock.of(Rel.Ledgers{book, fs}, Rel.Rooted{at, rel, was, found, listing, lock}, rs))
     == UUp.plan(UUp.Back{book, spec, fs, lock}, W.World{W.Args{False{}, "", at},
         Some{Book.alone(Rend.show(mm))}, listing,
-        List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs), []}) : P.Plan}
+        List.append(&2, W.Reply, J.seeds(J.Joint{mm}, J.tree(fs, J.files(listing))), rs), []}) : P.Plan}
 
 # LAW: and when those ledgers cannot be joined it refuses with why, with no
 # effect

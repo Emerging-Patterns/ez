@@ -94,6 +94,14 @@ def read.listing() -> IO(W.Listing):
       "--", "*.bend"])
     listed(R.ok(out), R.text(out))
 
+# every file git tracks under the current directory that a package's walk may
+# take, with its text: the `.bend` files, and those taken along beside them
+def read.packaged() -> IO(W.Listing):
+  do IO<W.Listing>:
+    +out : String <- R.exec(List.append(&2, String,
+      ["git", "-c", "core.quotepath=off", "ls-files", "--", "*.bend"], K.along.paths()))
+    listed(R.ok(out), R.text(out))
+
 # a source's front when it holds the whole header, or what a longer read gives
 def front.or(ended: Bool, front: String, longer: Unit -> IO(String)) -> IO(String):
   match ended:
