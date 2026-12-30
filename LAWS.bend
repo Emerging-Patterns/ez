@@ -142,6 +142,7 @@ import ./laws/LockKeepsWhatItFetched.bend as LockKeepsWhatItFetched
 import ./laws/LockLaysItsNames.bend as LockLaysItsNames
 import ./laws/LockNamesDoubledPackages.bend as LockNamesDoubledPackages
 import ./laws/LockNamesHub.bend as LockNamesHub
+import ./laws/LockNamesPackagesOfTwoCommits.bend as LockNamesPackagesOfTwoCommits
 import ./laws/LockPinsReadBack.bend as LockPinsReadBack
 import ./laws/LockReadsSourceFronts.bend as LockReadsSourceFronts
 import ./laws/LockRecordsItsPins.bend as LockRecordsItsPins

@@ -26,6 +26,10 @@
 # or it imports two itself, which is somebody's choice, nor when only packages
 # ez.toml does not name are behind.
 #
+# After it the same commands say the note of
+# laws/LockNamesPackagesOfTwoCommits.bend, in the same places: `ez doctor` all
+# of it, and the others what the project can move.
+#
 # It is a note: the command's plan runs as it is, with the note said after it,
 # so every file is written as it would be and the command ends as it would.
 # Where the lines go and what they say is wording and no guarantee.
@@ -53,6 +57,7 @@ import ../src/relock/relock.bend as R
 import ../src/ws/relock.bend as Rel
 import ../src/ws/rounds.bend as Rd
 import ../src/ws/up.bend as U
+import ../src/versions/beside.bend as B
 import ../src/versions/versions.bend as V
 import ../src/versions/said.bend as Said
 import ./LockHoldsEveryImport.bend as Held
@@ -370,8 +375,9 @@ law new_lock_said:
   for +ns: List<&2, L.Name>
   for names: {V.known(L.ledger.names(P.ledger.next(world)), L.names.read(text)) == ns : List<&2, L.Name>}
   {V.noted(was, path, world, pl)
-    == V.lines(V.movable(V.doubles(V.versions(ns, V.files(world), _u => V.judged(world)), P.ledger.next(world), ns,
-      V.upgrade.of(world))), V.naming(P.ledger.next(world), ns)) : List<&2, String>}
+    == List.append(&2, String, V.lines(V.movable(V.doubles(V.versions(ns, V.files(world), _u => V.judged(world)),
+      P.ledger.next(world), ns, V.upgrade.of(world))), V.naming(P.ledger.next(world), ns)),
+      B.lines(B.movable(B.all(V.deps(P.ledger.next(world)))))) : List<&2, String>}
 
 # LAW: `ez doctor` says it for all of them
 law doctor_says_all:
@@ -384,8 +390,9 @@ law doctor_says_all:
   for +ns: List<&2, L.Name>
   for names: {V.known(L.ledger.names(DW.read.of(ledger)), locked) == ns : List<&2, L.Name>}
   {Said.relocked(locked, H.World{args, ledger, fs, hs, ups})
-    == V.lines(V.doubles(V.versions(ns, P.listing.files(fs), _u => H.scan(hs)), DW.read.of(ledger), ns, None{}),
-      V.naming(DW.read.of(ledger), ns)) : List<&2, String>}
+    == List.append(&2, String, V.lines(V.doubles(V.versions(ns, P.listing.files(fs), _u => H.scan(hs)),
+      DW.read.of(ledger), ns, None{}), V.naming(DW.read.of(ledger), ns)), B.lines(B.all(V.deps(DW.read.of(ledger)))))
+    : List<&2, String>}
 
 # LAW: all of them is every package with a version among those there at more
 # than one, and no other
