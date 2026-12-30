@@ -23,6 +23,7 @@ import ../relock/relock.bend as R
 import ../ws/relock.bend as Rel
 import ../ws/rounds.bend as Rd
 import ../ws/up.bend as U
+import ./beside.bend as B
 import ./versions.bend as V
 
 # the text of the lock being rewritten, "" when it was not read
@@ -115,7 +116,9 @@ def relocked(locked: List<&2, L.Name>, hw: H.World) -> List<&2, String>:
   H.World{_args, ledger, listing, hs, _ups} = hw
   +led = DW.read.of(ledger)
   +ns = V.known(L.ledger.names(led), locked)
-  V.lines(V.doubles(V.versions(ns, P.listing.files(listing), _u => H.scan(hs)), led, ns, None{}), V.naming(led, ns))
+  List.append(&2, String,
+    V.lines(V.doubles(V.versions(ns, P.listing.files(listing), _u => H.scan(hs)), led, ns, None{}), V.naming(led, ns)),
+    B.lines(B.all(V.deps(led))))
 
 # over the sources git listed
 def doctor.listing(

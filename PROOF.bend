@@ -118,6 +118,7 @@ import ./proofs/LockKeepsWhatItFetched.bend as PLockKeepsWhatItFetched
 import ./proofs/LockLaysItsNames.bend as PLockLaysItsNames
 import ./proofs/LockNamesDoubledPackages.bend as PLockNamesDoubledPackages
 import ./proofs/LockNamesHub.bend as PLockNamesHub
+import ./proofs/LockNamesPackagesOfTwoCommits.bend as PLockNamesPackagesOfTwoCommits
 import ./proofs/LockPinsReadBack.bend as PLockPinsReadBack
 import ./proofs/LockReadsSourceFronts.bend as PLockReadsSourceFronts
 import ./proofs/LockRecordsItsPins.bend as PLockRecordsItsPins

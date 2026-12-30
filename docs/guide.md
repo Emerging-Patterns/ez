@@ -254,6 +254,21 @@ it, so `ez add acme/web` is enough, and ez.toml names only `web`
   dependency is at its commit.
 - To import one of them yourself, add it: `ez add acme/web --package parse`.
 
+Two packages of one repository can be taken at different tags. When a package
+both bring along differs between the two, the lock has it twice, and ez says so
+with the commands that leave one
+(`laws/LockNamesPackagesOfTwoCommits.bend`):
+
+```text
+libs/parse of https://github.com/acme/web: locked at 2 versions, whose types do not mix
+  at v1.4.0, with web
+  at print-v1.2.0, with print
+  to have one: `ez add https://github.com/acme/web v1.4.0 --package print`, or `ez add https://github.com/acme/web print-v1.2.0 --package web`
+```
+
+Like the note under [Two versions of one package](#two-versions-of-one-package),
+`ez doctor` says it every time, and the other commands when the lock changes.
+
 ### Entry
 
 With no entry, `ez add` reads `[package] entry` from that revision's
@@ -365,9 +380,10 @@ hash, as in `expected : 0x61e6b2a4961c50f70b76d00c308ec16e/src/http.Request`.
   a package that only the libraries of your libraries disagree on.
 - Only the project's own program counts. A tool in ez.toml is built on its
   own, so a version only a tool imports is not mentioned.
-- Only packages with a hub name count. ez does not guess that two packages it
-  knows by hash alone, or two from git, are versions of one. `ez tree` shows
-  everything each package imports.
+- Only packages with a hub name count, and those that [came
+  along](#packages-that-come-along) with a git dependency. ez does not guess
+  that two packages it knows by hash alone, or two you added from git, are
+  versions of one. `ez tree` shows everything each package imports.
 
 ### The lock
 

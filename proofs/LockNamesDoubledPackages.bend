@@ -13,6 +13,7 @@ import ../src/lock/world.bend as W
 import ../src/relock/relock.bend as R
 import ../src/tree/plan.bend as TP
 import ../src/ws/up.bend as U
+import ../src/versions/beside.bend as B
 import ../src/versions/versions.bend as V
 import ../src/versions/said.bend as Said
 import ../laws/LockHoldsEveryImport.bend as Held
@@ -1242,8 +1243,8 @@ def Laws.no_lock_quiet(was, path, world, pl, kept):
 def Laws.new_lock_said(was, path, world, pl, text, wrote, other, ns, names):
   +led = P.ledger.next(world)
   %names : {V.noted(was, path, world, pl)
-    == V.lines(V.movable(V.doubles(V.versions(_, V.files(world), _u => V.judged(world)), led, _,
-      V.upgrade.of(world))), V.naming(led, _)) : List<&2, String>}
+    == List.append(&2, String, V.lines(V.movable(V.doubles(V.versions(_, V.files(world), _u => V.judged(world)), led, _,
+      V.upgrade.of(world))), V.naming(led, _)), B.lines(B.movable(B.all(V.deps(led))))) : List<&2, String>}
   %Equal.sym(P.Wrote, P.put.plan(pl, path), P.Put{text}, wrote)
     : {V.noted.wrote(_, was, world) == V.told(text, world) : List<&2, String>}
   %Equal.sym(Bool, String.eq(text, was), False{}, other)
@@ -1253,8 +1254,8 @@ def Laws.new_lock_said(was, path, world, pl, text, wrote, other, ns, names):
 def Laws.doctor_says_all(locked, args, ledger, fs, hs, ups, ns, names):
   +led = DW.read.of(ledger)
   %names : {Said.relocked(locked, H.World{args, ledger, fs, hs, ups})
-    == V.lines(V.doubles(V.versions(_, P.listing.files(fs), _u => H.scan(hs)), led, _, None{}), V.naming(led, _))
-      : List<&2, String>}
+    == List.append(&2, String, V.lines(V.doubles(V.versions(_, P.listing.files(fs), _u => H.scan(hs)), led, _, None{}),
+      V.naming(led, _)), B.lines(B.all(V.deps(led)))) : List<&2, String>}
   {==}
 
 # ---------------------------------------------------------------------------

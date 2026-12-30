@@ -28,6 +28,7 @@ import ../lock/lock.bend as L
 import ../lock/world.bend as W
 import ../lock/plan.bend as P
 import ../tree/plan.bend as TP
+import ./beside.bend as B
 
 # one version of a package the program holds more of: its name and hash,
 # whether the project's own sources import it, and which of the program's
@@ -765,7 +766,9 @@ def upgrade.of(world: W.World) -> Maybe<&2, String>:
 def told.of(+text: String, +world: W.World, +upgrade: Maybe<&2, String>) -> List<&2, String>:
   +led = P.ledger.next(world)
   +ns = names(led, text)
-  lines(movable(doubles(versions(ns, files(world), _u => judged(world)), led, ns, upgrade)), naming(led, ns))
+  List.append(&2, String,
+    lines(movable(doubles(versions(ns, files(world), _u => judged(world)), led, ns, upgrade)), naming(led, ns)),
+    B.lines(B.movable(B.all(deps(led)))))
 
 # the note over the lock's text, with the commands an upgrade of this World
 # leaves
