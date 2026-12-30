@@ -135,6 +135,7 @@
             };
             fresh = ez.mkFresh { src = self; after = [ ezBin ]; };
             ez = ezBin;
+            example = ez.mkPackage { inherit bend; src = ./examples/flake; };
             # bend-lib.nix lays the lock's `[names]`, so a dependency that imports
             # another package by its hub name builds in the sandbox
             named = import ./nix/tests/named.nix {
@@ -178,5 +179,9 @@
       apps = each "apps";
       checks = each "checks";
       devShells = each "devShells";
+      templates.default = {
+        path = ./examples/flake;
+        description = "A Bend 2 project managed with ez";
+      };
     };
 }
