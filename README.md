@@ -53,14 +53,6 @@ Put `bin/ez.bin` on your `PATH` as `ez`. Optionally add `ezx` alongside it:
 printf '%s\n' '#!/bin/sh' 'exec ez tool run "$@"' > ezx && chmod +x ezx
 ```
 
-### With ez
-
-Easily install the ledger library with `ez`:
-
-```bash
-ez add Emerging-Patterns/ez
-```
-
 ### With Nix
 
 Provides `ez` and `ezx`:
