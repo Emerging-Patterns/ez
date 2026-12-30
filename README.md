@@ -13,12 +13,14 @@ Requires Bend 2.0.40+, `clang`, and `git`.
 Build `ez` from the Bend hub (published as `ezx`). Create `t.bend`:
 
 <!-- x-release-please-start-version -->
+
 ```bend
 import ezx@1.53.0.0/main.bend as Ez
 
 def main() -> IO(Unit):
   Ez.main()
 ```
+
 <!-- x-release-please-end -->
 
 Build it (`bend` fetches `ez` and its dependencies on first build):
@@ -30,7 +32,9 @@ bend t.bend -o ez
 ```
 
 <!-- x-release-please-start-version -->
-Or pin by content hash using <https://hub.bend-lang.com/name/ezx@1.53.0.0>.
+
+Or pin by content hash using [https://hub.bend-lang.com/name/ezx@1.53.0.0](https://hub.bend-lang.com/name/ezx@1.53.0.0).
+
 <!-- x-release-please-end -->
 
 Or build from a clone:
@@ -90,9 +94,47 @@ Run `ez help` for available commands and `ez help <cmd>` for flags.
 
 ### With Nix
 
-Build an `ez` project in a flake:
+A working `flake.nix` for an `ez` project (providing `nix build`, `nix flake check`, and `nix develop`):
 
 ```nix
-inputs.ez.url = "github:Emerging-Patterns/ez";
-pkg = inputs.ez.lib.${system}.mkPackage { inherit bend; src = self; };
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    ez = {
+      url = "github:Emerging-Patterns/ez";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = { self, nixpkgs, ez }:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
+      eachSystem = f: nixpkgs.lib.genAttrs systems (system: f system);
+    in {
+      packages = eachSystem (system: {
+        default = ez.lib.${system}.mkPackage {
+          bend = ez.packages.${system}.bend;
+          src = self;
+        };
+      });
+
+      checks = eachSystem (system: {
+        proofs = ez.lib.${system}.mkProofs {
+          ez = ez.packages.${system}.default;
+          src = self;
+        };
+      });
+
+      devShells = eachSystem (system: {
+        default = ez.lib.${system}.mkShell {
+          src = self;
+          packages = [
+            ez.packages.${system}.default
+            ez.packages.${system}.bend
+            ez.lib.${system}.bend-cc
+          ];
+        };
+      });
+    };
+}
 ```
