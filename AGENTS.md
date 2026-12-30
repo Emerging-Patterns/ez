@@ -4,7 +4,7 @@ How to work in this repository. It is written for coding agents, and it holds fo
 
 ## What ez is
 
-ez is a project manager for Bend 2, written in Bend. Each command is a pure planner (`src/<cmd>/plan.bend`) over a World (`src/<cmd>/world.bend`), run by a thin interpreter (`src/<cmd>/run.bend`). What ez guarantees is one file per guarantee under `laws/`, imported by the root `LAWS.bend` and proved by the file of the same name under `proofs/`, which the root `PROOF.bend` imports. `docs/SPEC.md` is the requirement table those files replaced, kept as a record the RFCs' IDs point into. The design and its history are in `docs/rfc/ez-spec.md`. The user guide is `docs/guide.md`.
+ez is a project manager for Bend 2, written in Bend. Each command is a pure planner (`src/<cmd>/plan.bend`) over a World (`src/<cmd>/world.bend`), run by a thin interpreter (`src/<cmd>/run.bend`). What ez guarantees is one file per guarantee under `laws/`, imported by the root `LAWS.bend` and proved by the file of the same name under `proofs/`, which the root `PROOF.bend` imports. The user guide is `docs/guide.md`.
 
 The top-level `main.bend` is ez's program and the entry the hub publishes as `ezx`; it calls `src/ez/app.bend`. Every module lives under `src/`, so the package bend publishes is `main.bend`, the LICENSE beside it and what it imports under `src/`, and `main.bend`'s first line is the hub's description. No file the program reaches may import `LAWS.bend`, `PROOF.bend`, `laws/`, `proofs/`, `src/check/` or `tests/`.
 
@@ -28,14 +28,13 @@ CI runs `nix flake check`, which runs the proof gate and bolt's lint at the lock
 - **Show a behavior change on the binary.** Reproduce the old behavior with the old build, then show the new one.
 - **Never publish to the hub**, not even to test: no real `ez publish` or `bend --publish`. Use `BEND_HUB=http://127.0.0.1:1`, a local fake hub, or a fake `bend`.
 - **Never lower bolt levels** or add suppressions to get green.
-- **When stuck on a design choice,** compare with cargo or uv and pick the pragmatic option. Record the choice in the RFC.
+- **When stuck on a design choice,** compare with cargo or uv and pick the pragmatic option. Record the choice in the PR description and the relevant law file.
 
 ## Docs
 
-- Law file prose and the RFC are written in plain prose. The RFC uses we-voice.
+- Law file prose is written in plain prose.
 - No em dashes anywhere.
 - The README stays short. Reference detail goes in `docs/guide.md`.
-- A user-visible change gets a paragraph in the RFC's "Decided behavior changes" and a row in its rollout table. A closed gap comes out of "Known gaps".
 
 ## Commits and pull requests
 

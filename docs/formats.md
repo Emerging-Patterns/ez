@@ -2,8 +2,8 @@
 
 This page defines the two files ez keeps in a project: what each key means,
 and what a tool that rewrites them must keep. It describes lock version 2.
-The [guide](guide.md) says which command writes what; [SPEC.md](../SPEC.md)
-holds the requirements cited here.
+The [guide](guide.md) says which command writes what; [LAWS.bend](../LAWS.bend)
+holds the guarantees.
 
 ## The two files
 
@@ -95,8 +95,7 @@ A root ledger with no `[package]` table is a virtual workspace root.
 | `members` | directories relative to the root, each a path or `<dir>/*` for every directory directly under `<dir>` |
 | `exclude` | directories taken back out |
 
-A member's own ez.toml must not have a `[workspace]` table. See the
-[workspaces design](rfc/ez-workspaces.md).
+A member's own ez.toml must not have a `[workspace]` table.
 
 ### `[deps.<name>]`
 
