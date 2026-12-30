@@ -1102,7 +1102,11 @@ workspace = true
 It records no hash and no source: the member's hash is the walk of its
 committed files from its entry, which `ez lock` works out each time and
 records in the lock as `kind = "member"`, laying the walked tree under
-`BEND_LIB/<hash>`. A section that names no member, names its own
+`BEND_LIB/<hash>`. The walk takes along what `ez add` and `ez publish` take:
+every `LICENSE` beside a file of the package, the `README.md` beside the
+entry, and the foreign bodies. So the hash is the one a program outside the
+workspace gets when it adds the member from the repository
+(`laws/MemberWalkedAsAdded.bend`). A section that names no member, names its own
 member, or gives a hash, an entry or a source is refused.
 
 How you import a member depends on whether it has a published name, as for a
@@ -1124,7 +1128,10 @@ package from outside:
 
 `ez fetch` lays a member from the committed tree, and only when its walk
 hashes to what the lock records; a member edited since the lock was written
-is refused by name and nothing is laid. `ez doctor` gives each
+is refused by name and nothing is laid. The `LICENSE` and the `README.md`
+count as files of the member here, so a lock from an ez that left them out
+(1.53.0 and before) is written again once: with `ez lock`, or with `ez lock
+--upgrade --package <name>` when files import the member by its hash. `ez doctor` gives each
 member its own drift report, its import lines against its own ledger, judges
 the root lock over every member's ledger, and reports a member whose files
 walk to another hash than the lock records. In nix,

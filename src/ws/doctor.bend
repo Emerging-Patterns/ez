@@ -194,29 +194,36 @@ def member.moved(mb: J.Member, +files: List<&2, K.Source>, +locked: List<&2, Mv.
   M.Manifest{_n, ee, _b, _h, _pa, _pv, _ds, _ts} = mm
   moved.walked(K.of(J.entry.at(dir, ee), files), locked)
 
-# every member's report: its drift, then whether it moved
+# every member's report: its drift, over the `.bend` files, `fs`, then whether
+# it moved, over every file its walk may take, `files`
 def members.notes(
   xs: List<&2, J.Member>,
   +dirs: List<&2, List<&2, String>>,
   +nvs: List<&2, String>,
   +fs: List<&2, LW.Source>,
+  +files: List<&2, K.Source>,
   +locked: List<&2, Mv.Held>
 ) -> List<&2, DP.Note>:
   match xs:
     case []:
       []
     case +hd <> tl:
-      rest = members.notes(tl, dirs, nvs, fs, locked)
+      rest = members.notes(tl, dirs, nvs, fs, files, locked)
       List.append(&2, DP.Note, member.drift(hd, dirs, nvs, fs),
-        List.append(&2, DP.Note, member.moved(hd, J.files.of(fs), locked), rest))
+        List.append(&2, DP.Note, member.moved(hd, files, locked), rest))
 
 # the members' reports, once they were resolved
-def resolved.notes(rd: J.Read, +fs: List<&2, LW.Source>, +locked: List<&2, Mv.Held>) -> List<&2, DP.Note>:
+def resolved.notes(
+  rd: J.Read,
+  +fs: List<&2, LW.Source>,
+  +files: List<&2, K.Source>,
+  +locked: List<&2, Mv.Held>
+) -> List<&2, DP.Note>:
   match rd:
     case J.Unread{why}:
       [DP.Note{True{}, "workspace: " ++ why}]
     case J.Read{+xs}:
-      members.notes(xs, dirs.of(xs), nvs.of(xs), fs, locked)
+      members.notes(xs, dirs.of(xs), nvs.of(xs), fs, files, locked)
 
 # the members' reports over the sources as git listed them
 def listing.notes(
@@ -227,7 +234,7 @@ def listing.notes(
 ) -> List<&2, DP.Note>:
   match listing:
     case LW.Listed{+fs}:
-      resolved.notes(J.resolved(book, found, J.files.of(fs)), fs, Mv.locked(lock))
+      resolved.notes(J.resolved(book, found, J.files.of(fs)), fs, J.tree(found, J.files.of(fs)), Mv.locked(lock))
     case LW.Unlisted{_why}:
       [DP.Note{True{}, "imports: git could not list the .bend files it tracks here"}]
 

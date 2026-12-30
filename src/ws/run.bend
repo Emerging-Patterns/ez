@@ -125,7 +125,13 @@ def at.root(go: Unit -> IO(Unit)) -> IO(Unit):
 # ---------------------------------------------------------------------------
 # the ledger `ez lock` is planned from
 
-# every listed ez.toml, read
+# the command that lists every ez.toml git tracks, and every file besides the
+# `.bend` ones that a member's walk may take along
+def ledgers.args(git: List<&2, String>) -> List<&2, String>:
+  List.append(&2, String, git, List.append(&2, String,
+    ["-c", "core.quotepath=off", "ls-files", "--", ":(glob)**/ez.toml"], K.along.paths()))
+
+# every file so listed, read
 def read.found(ps: List<&2, String>, +pn: L.Pins) -> IO(List<&2, J.Found>):
   match ps:
     case []:
@@ -157,7 +163,7 @@ def joint.at(
       IO.die(Planned, 1, why)
     case J.Joint{+mm}:
       IO.pure(Planned, Planned{Some{Book.alone(Rend.show(mm))}, U.Back{book, spec, fs, lock},
-        J.seeds(J.Joint{mm}, files)})
+        J.seeds(J.Joint{mm}, J.tree(fs, files))})
 
 # a workspace root's ledger joined with every member's, once git listed them
 def joint.listed(
@@ -181,7 +187,7 @@ def joint.listed(
 # a workspace root's ledger joined with every member's
 def joint.go(+book: Book.Book, +spec: W.Spec, +files: List<&2, K.Source>) -> IO(Planned):
   do IO<Planned>:
-    +out : String <- Sn.exec(["git", "-c", "core.quotepath=off", "ls-files", "--", ":(glob)**/ez.toml"])
+    +out : String <- Sn.exec(ledgers.args(["git"]))
     joint.listed(Sn.ok(out), book, spec, Sn.text(out), files)
 
 # what one ledger's text says: no workspace, read as it is; a workspace root,
@@ -261,7 +267,7 @@ def in.member(go: Unit -> IO(Unit)) -> IO(Unit):
     +env : String <- env.lib()
     in.searched(st, env, go)
 
-# every listed ez.toml under a directory, read
+# every file so listed under a directory, read
 def read.under(+dir: String, ps: List<&2, String>, +pn: L.Pins) -> IO(List<&2, J.Found>):
   match ps:
     case []:
@@ -322,8 +328,7 @@ def rooted(+at: String, rel: List<&2, String>) -> IO(Rel.Rooted):  # noqa: L001 
     mm : Maybe<&2, String> <- F.read(at ++ "/ez.toml")
     +lk : Maybe<&2, String> <- F.read(at ++ "/ez.lock.toml")
     +pn : L.Pins <- IO.pure(L.Pins, Book.pins.read(F.text_of(lk)))
-    +out : String <- Sn.exec(["git", "-C", at, "-c", "core.quotepath=off", "ls-files", "--",
-      ":(glob)**/ez.toml"])
+    +out : String <- Sn.exec(ledgers.args(["git", "-C", at]))
     fs : List<&2, J.Found> <- read.under(at, Args.nonempty(String.lines(Sn.text(out))), pn)
     ls : LW.Listing <- listing.at(at)
     return Rel.Rooted{at, rel, Book.Book{F.text_of(mm), "", pn}, fs, ls, F.text_of(lk)}
@@ -383,7 +388,7 @@ def book.here() -> IO(Maybe<&2, Book.Book>):
 # a workspace root's ledger and every member's, read for the doctor
 def doctor.root(+book: Book.Book) -> IO(Doc.Doctored):
   do IO<Doc.Doctored>:
-    +out : String <- Sn.exec(["git", "-c", "core.quotepath=off", "ls-files", "--", ":(glob)**/ez.toml"])
+    +out : String <- Sn.exec(ledgers.args(["git"]))
     +fs : List<&2, J.Found> <- read.found(Args.nonempty(String.lines(Sn.text(out))), Book.held(book))
     +bend : String <- Sn.exec(["git", "-c", "core.quotepath=off", "ls-files", "--", "*.bend"])
     files : List<&2, K.Source> <- files.under(".", Args.nonempty(String.lines(Sn.text(bend))))

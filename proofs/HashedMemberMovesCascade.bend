@@ -127,6 +127,7 @@ def Laws.up_plans_moved(text, _spec, fs, lock, world, ev):
       == Mv.world.moved(
         J.joint(text, fs, Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(text, fs, UUp.files.of(world), lock,
           W.args.only(world)))), UUp.files.of(world))),
+        fs,
         Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(text, fs, UUp.files.of(world), lock, W.args.only(world)))),
           UUp.files.of(world)),
         world) : W.World}

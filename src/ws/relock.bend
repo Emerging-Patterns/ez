@@ -286,7 +286,7 @@ def lock.joint(
     case J.Joint{+mm}:
       Lock{U.Back{book, spec, fs, lock},
         world(at, Some{Book.alone(Rend.show(mm))}, listing,
-          List.append(&2, LW.Reply, J.seeds(J.Joint{mm}, J.files(listing)), rs))}
+          List.append(&2, LW.Reply, J.seeds(J.Joint{mm}, J.tree(fs, J.files(listing))), rs))}
 
 # the lock, once the root's ledger is read
 def lock.read(

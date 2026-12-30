@@ -114,7 +114,7 @@ def joint_heard(jj, at, book, spec, fs, listing, lock, xs, rs):
     case J.Clash{_why}:
       {==}
     case J.Joint{+mm}:
-      +seeds = J.seeds(J.Joint{mm}, J.files(listing))
+      +seeds = J.seeds(J.Joint{mm}, J.tree(fs, J.files(listing)))
       %Str.list_append_assoc(W.Reply, seeds, xs, rs)
         : {Rd.heard(Rel.lock.joint(J.Joint{mm}, at, book, spec, fs, listing, lock, xs), rs)
           == Rel.Lock{U.Back{book, spec, fs, lock},

@@ -319,7 +319,7 @@ def files.of(world: LW.World) -> List<&2, K.Source>:
 def up.moves(+ms: List<&2, Mv.Shift>, +book: Book.Book, +fs: List<&2, J.Found>, +world: LW.World) -> Up:
   +files = files.of(world)
   +moved = Mv.rewrite(Mv.swaps(ms), files)
-  Up{Mv.world.moved(J.joint(book, fs, moved), moved, world), Mv.edits(Mv.swaps(ms), files)}
+  Up{Mv.world.moved(J.joint(book, fs, moved), fs, moved, world), Mv.edits(Mv.swaps(ms), files)}
 
 # an upgrade at a workspace root: every member it moves (ws/moved.bend), its
 # import lines rewritten, until none moves further

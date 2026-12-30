@@ -31,9 +31,12 @@ import ../lock/book.bend as Book
 import ../pub/plan.bend as PP
 import ./workspace.bend as W
 
-# one ez.toml git lists under the root, other than the root's own: its path
-# from the root, and what it is read from: its text, its directory and the
-# root lock's pins
+# one file git lists under the root that is no `.bend` file: an ez.toml other
+# than the root's own, with its path from the root and what it is read from,
+# its text, its directory and the root lock's pins; or a file a package's walk
+# takes along, a LICENSE, a README.md or a foreign body, with its path and its
+# text. Every reader of ledgers takes a path that is no ez.toml for no ledger
+# (`W.ledger.of`).
 type Found is Data:
   Found{path: String, book: Book.Book}
 
@@ -743,6 +746,20 @@ def seeds(jj: Joint, +files: List<&2, K.Source>) -> List<&2, LW.Reply>:
     case Joint{mm}:
       seeds.of(deps.of(mm), files)
 
+# every file git lists that is no `.bend` file, as the walk takes it
+def along(fs: List<&2, Found>) -> List<&2, K.Source>:
+  match fs:
+    case []:
+      []
+    case Found{path, book} <> tl:
+      K.Source{path, Book.text(book)} <> along(tl)
+
+# the committed files a member's package is walked over: the `.bend` files,
+# and the files the walk takes along beside them
+# (laws/MemberWalkedAsAdded.bend)
+def tree(fs: List<&2, Found>, files: List<&2, K.Source>) -> List<&2, K.Source>:
+  List.append(&2, K.Source, files, along(fs))
+
 # the committed files a listing names, as the walk takes them
 def files.of(ls: List<&2, LW.Source>) -> List<&2, K.Source>:
   match ls:
@@ -909,15 +926,15 @@ def resolved.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>, +files: Li
 # against every member, as the joint ledger resolves them before it joins
 # them; none for a project of its own
 def resolved(+book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
-  resolved.spec(W.spec.of(Book.text(book)), book, fs, files)
+  resolved.spec(W.spec.of(Book.text(book)), book, fs, tree(fs, files))
 
 # what a project is locked from: its own ledger when it is no workspace root,
 # the joint ledger of the root and every member when it is one, or why there
 # is none. `book` is the root's ez.toml, `fs` every other ez.toml git lists
-# under it, and `files` the committed `.bend` files a member's package is
-# walked over.
+# under it and the files a package's walk takes along, and `files` the
+# committed `.bend` files. A member's package is walked over both.
 def joint(+book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Joint:
-  joint.spec(W.spec.of(Book.text(book)), book, fs, files)
+  joint.spec(W.spec.of(Book.text(book)), book, fs, tree(fs, files))
 
 # the ledger the lock planner reads: the joint ledger, rendered, which holds
 # every pin
