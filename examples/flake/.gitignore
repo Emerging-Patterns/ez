@@ -1,0 +1,6 @@
+# written by ez
+.ez/*
+!.ez/lib
+.ez/lib/*
+bin/myapp.out
+result
