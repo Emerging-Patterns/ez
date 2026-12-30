@@ -1,5 +1,6 @@
 # proofs of laws/DoctorReadsOnce.bend
 import Base
+import ../src/lock/along.bend as Al
 import ../src/lock/book.bend as Book
 import ../src/lock/heard.bend as H
 import ../src/lock/lock.bend as L
@@ -184,12 +185,22 @@ law lock_heard:
 
 def lock_heard(lock):
   match lock:
-    case Kept.Lock{text, _locked, _names, _is_locked, _is_names}:
+    case Kept.Lock{text, _locked, _names, _came, _is_locked, _is_names, _is_came}:
       match text:
         case None{}:
           {==}
         case Some{_t}:
           {==}
+
+# LAW: and what it took along is what its text says it did
+law lock_came:
+  for lock: Kept.Lock
+  {DP.lock.came(Kept.lock.text(lock)) == Kept.lock.came(lock) : List<&2, Al.Came>}
+
+def lock_came(lock):
+  match lock:
+    case Kept.Lock{_text, _locked, _names, _came, _is_locked, _is_names, is_came}:
+      is_came
 
 # LAW: so the lock planner is put to the same World
 law relock_same:
@@ -204,8 +215,12 @@ def relock_same(ledger, lock, ks, fs):
   +rs = Kept.replies(ks)
   +mine : List<&2, H.Heard> = Kept.lock.heard(lock) <> H.all(DP.held(rs))
   +asked : W.Reply = W.Reply{W.Lock{}, W.Locked{DP.lock.text(Kept.lock.text(lock))}}
+  %Equal.sym(List<&2, Al.Came>, DP.lock.came(Kept.lock.text(lock)), Kept.lock.came(lock), lock_came(lock))
+    : {H.world(Kept.relock(ledger, lock, ks, fs))
+      == W.World{W.Args{False{}, "", ""}, Al.ledger(ledger, _), W.Listed{P.sift(fs)},
+        List.append(&2, W.Reply, DP.trees(rs), asked <> DP.held(rs)), []} : W.World}
   Equal.cong(List<&2, W.Reply>, W.World,
-    xs => W.World{W.Args{False{}, "", ""}, ledger, W.Listed{P.sift(fs)}, xs, []},
+    xs => W.World{W.Args{False{}, "", ""}, Al.ledger(ledger, Kept.lock.came(lock)), W.Listed{P.sift(fs)}, xs, []},
     H.replies(List.append(&2, H.Heard, Kept.trees(ks), mine)),
     List.append(&2, W.Reply, DP.trees(rs), asked <> DP.held(rs)),
     (%Equal.sym(List<&2, W.Reply>, H.replies(List.append(&2, H.Heard, Kept.trees(ks), mine)),
@@ -379,10 +394,10 @@ law wants_same:
 
 def wants_same(cc, lib, ledger, lock, ks):
   match lock:
-    case Kept.Lock{+text, +locked, +names, +is_locked, +is_names}:
+    case Kept.Lock{+text, +locked, +names, +came, +is_locked, +is_names, +is_came}:
       +rs = Kept.replies(ks)
       +led = DP.ledger.seen(DW.read.of(ledger))
-      +lk : Kept.Lock = Kept.Lock{text, locked, names, is_locked, is_names}
+      +lk : Kept.Lock = Kept.Lock{text, locked, names, came, is_locked, is_names, is_came}
       %Equal.sym(DP.Locked, DP.locked.of(text), locked, is_locked)
         : {Kept.wants(Kept.World{cc, lib, ledger, lk, ks})
           == DP.open(List.append(&2, DW.Ask, DP.asks.lines(led, cc, lib, _, DP.lock.names(text)),
@@ -408,10 +423,10 @@ law head_same:
 
 def head_same(cc, lib, ledger, lock, ks):
   match lock:
-    case Kept.Lock{+text, +locked, +names, +is_locked, +is_names}:
+    case Kept.Lock{+text, +locked, +names, +came, +is_locked, +is_names, +is_came}:
       +rs = Kept.replies(ks)
       +led = DP.ledger.seen(DW.read.of(ledger))
-      +lk : Kept.Lock = Kept.Lock{text, locked, names, is_locked, is_names}
+      +lk : Kept.Lock = Kept.Lock{text, locked, names, came, is_locked, is_names, is_came}
       %Equal.sym(DP.Locked, DP.locked.of(text), locked, is_locked)
         : {Kept.head(Kept.World{cc, lib, ledger, lk, ks})
           == DP.head.lines(led, cc, lib, _, DP.lock.names(text), rs, DP.fresh.notes(text, dw(cc, lib, ledger, lk, ks)))

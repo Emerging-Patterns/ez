@@ -7,7 +7,8 @@
 # text; `Run.answer.all`: for a hub package's name, what the hub says the name
 # names, and the package's manifest and files, and for the lock that follows
 # the add, each package and name it reads, as `ez lock` answers them), and
-# goes on from where they leave the add, until nothing is left to ask. Then it
+# goes on from where they leave the add, until nothing is left to ask and the
+# lock lacks no package a git dependency brings (lock/along.bend). Then it
 # runs the planner's plan with the lock's effect runner (`Run.exec.plan`),
 # which exits 1 with the reason when the plan refuses. A hub package given
 # with no version has its version picked first (add/newest.bend), and a
@@ -18,6 +19,7 @@ import Base
 import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
 import ../lock/run.bend as Run
+import ../lock/along.bend as Al
 import ../lock/up.bend as Up
 import ../lock/world.bend as W
 import ../lock/book.bend as Book
@@ -35,33 +37,60 @@ import ../ws/rounds.bend as Rd
 import ../ws/opened.bend as O
 import ../versions/said.bend as Said
 
-# the planner's step: its questions answered and the loop gone round again,
-# or its plan run
-def loop.step(
-  st: AR.Next,
+# where the loop stands: the add, and what is known of the packages that may
+# come along with a git dependency
+type Stands is Data:  # noqa: L001 carried between the IO driver's steps
+  Stands{at: Rd.At, known: Al.Known}
+
+# the add's end: its plan run, or the loop gone on with another World
+def loop.end(
+  mv: Al.Moved,
   +lib: String,
-  line: Net.Line,
   +ws: Rel.Ws,
   at: Rd.At,
-  go: Rd.At -> IO(Unit)
+  pl: LP.Plan,
+  go: Stands -> IO(Unit)
 ) -> IO(Unit):
-  match st:
-    case AR.AskGit{asks}:
-      do IO<Unit>:
-        rs : List<&2, Up.Reply> <- Run.answer.ups(lib, line, asks)
-        go(Rd.more.git(ws, at, rs))
-    case AR.AskHub{asks}:
-      do IO<Unit>:
-        rs : List<&2, W.Reply> <- Run.answer.all(lib, line, asks)
-        go(Rd.more.hub(ws, at, rs))
-    case AR.AskLock{asks}:
-      do IO<Unit>:
-        rs : List<&2, W.Reply> <- Run.answer.all(lib, line, asks)
-        go(Rd.more.lock(at, rs))
-    case AR.Planned{pl}:
+  match mv:
+    case Al.Stays{}:
       do IO<Unit>:
         was : Maybe<&2, String> <- F.read(Said.path(ws))
         Run.exec.plan(lib, Said.added(ws, at, F.text_of(was), pl))
+    case Al.Moves{world, known}:
+      go(Stands{Rd.at.onto(at, world), known})
+
+# the planner's step: its questions answered and the loop gone round again,
+# or its plan, which is run once the lock lacks nothing it can take along. The
+# lock begins with the packages the one being rewritten took along.
+def loop.step(
+  st: AR.Next,
+  +lib: String,
+  +line: Net.Line,
+  +ws: Rel.Ws,
+  now: Stands,
+  go: Stands -> IO(Unit)
+) -> IO(Unit):
+  match st:
+    case AR.AskGit{asks}:
+      Stands{at, +known} = now
+      do IO<Unit>:
+        rs : List<&2, Up.Reply> <- Run.answer.ups(lib, line, asks)
+        go(Stands{Rd.at.along(Rd.more.git(ws, at, rs), Al.known.pool(known)), known})
+    case AR.AskHub{asks}:
+      Stands{at, +known} = now
+      do IO<Unit>:
+        rs : List<&2, W.Reply> <- Run.answer.all(lib, line, asks)
+        go(Stands{Rd.at.along(Rd.more.hub(ws, at, rs), Al.known.pool(known)), known})
+    case AR.AskLock{asks}:
+      Stands{at, known} = now
+      do IO<Unit>:
+        rs : List<&2, W.Reply> <- Run.answer.all(lib, line, asks)
+        go(Stands{Rd.more.lock(at, rs), known})
+    case AR.Planned{+pl}:
+      Stands{+at, known} = now
+      do IO<Unit>:
+        mv : Al.Moved <- Run.along.read(Rd.at.reads(at), lib, line, pl, known)
+        loop.end(mv, lib, ws, at, pl, go)
 
 # the rounds the loop may take. The add asks at most three rounds for a git
 # target and two for a name; the lock after it asks a round per level of the
@@ -70,6 +99,11 @@ def loop.step(
 def rounds() -> Nat:  # noqa: L001 the IO loop's fuel
   100000n
 
+# the planner's step where the loop stands
+def stands.step(+ws: Rel.Ws, now: Stands) -> AR.Next:
+  Stands{at, _known} = now
+  Rd.round(ws, at)
+
 # the loop, under fuel. Every round adds an answer, since the planner never
 # asks what the World answers already, so the fuel is only a guard.
 def loop(  # noqa: L001 IO driver: the interpreter's loop
@@ -77,13 +111,13 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
   +lib: String,
   +line: Net.Line,
   +ws: Rel.Ws,
-  +at: Rd.At
+  +now: Stands
 ) -> IO(Unit):
   match fuel:
     case 0n:
       IO.die(Unit, 1, "ez: ez add kept asking questions")
     case 1n+f:
-      loop.step(Rd.round(ws, at), lib, line, ws, at, now => loop(f, lib, line, ws, now))
+      loop.step(stands.step(ws, now), lib, line, ws, now, to => loop(f, lib, line, ws, to))
 
 # the package stage's step (add/package.bend): its questions answered and the
 # stage gone round again, or the World the add goes on with
@@ -132,7 +166,10 @@ def run.started(
   do IO<Unit>:
     now : A.World <- packaged(rounds(), lib, line, name,
       A.aimed(aw, to, O.ref(ws, A.home(aw), to, A.ref(aw))))
-    loop(rounds(), lib, line, ws, Rd.settle(ws, AR.World{now, ls, []}))
+    was : Maybe<&2, String> <- F.read(Said.path(ws))
+    +known : Al.Known <- IO.pure(Al.Known, Al.Known{Al.held.text(F.text_of(was)), []})
+    loop(rounds(), lib, line, ws,
+      Stands{Rd.at.along(Rd.settle(ws, AR.World{now, ls, []}), Al.known.pool(known)), known})
 
 # whether anything by this name is where ez runs, asked only of a word that
 # can name a hub package

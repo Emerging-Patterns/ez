@@ -18,6 +18,7 @@
 import Base
 import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
+import ../relock/relock.bend as Relock
 import ../hub/hub.bend as Web
 import ../hub/get.bend as Net
 import ../git/git.bend as Git
@@ -29,6 +30,7 @@ import ../share/say.bend as Say
 import ../share/spin.bend as Spin
 import ./lock.bend as L
 import ./world.bend as W
+import ./along.bend as Al
 import ./book.bend as Book
 import ./up.bend as Up
 import ./plan.bend as Plan
@@ -950,6 +952,73 @@ def exec.plan(+lib: String, pl: Plan.Plan) -> IO(Unit):
 # ---------------------------------------------------------------------------
 # the loop
 
+# the checkouts a lock that would end looks in for the packages it lacks, read
+def along.step(
+  nx: Al.Next,
+  +lib: String,
+  +line: Net.Line,
+  +world: W.World,
+  +known: Al.Known
+) -> IO(Al.Moved):
+  match nx:
+    case Al.Ends{}:
+      IO.pure(Al.Moved, Al.Stays{})
+    case Al.Onward{now}:
+      IO.pure(Al.Moved, Al.Moves{now, known})
+    case Al.Search{+srcs}:
+      do IO<Al.Moved>:
+        us : List<&2, Up.Reply> <- answer.queries(lib, line, Plan.queries(W.args.here(world), Al.asks(srcs)))
+        +now : Al.Known <- IO.pure(Al.Known, Al.more(known, srcs, us))
+        return Al.moved(Al.next(world, now), now)
+
+# where a lock that ends on this plan goes: it ends, or it goes on with the
+# packages of its git dependencies' checkouts that it lacks
+# (lock/along.bend)
+def along(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez/app.bend)
+  +lib: String,
+  +line: Net.Line,
+  +pl: Plan.Plan,
+  +world: W.World,
+  +known: Al.Known
+) -> IO(Al.Moved):
+  along.step(Al.after(Relock.refuses(pl), world, known), lib, line, world, known)
+
+# the same for a command that makes a lock after its own work, whose lock
+# goes round on this World, none when it makes none
+def along.read(
+  got: Maybe<&2, W.World>,
+  +lib: String,
+  +line: Net.Line,
+  +pl: Plan.Plan,
+  +known: Al.Known
+) -> IO(Al.Moved):
+  match got:
+    case None{}:
+      IO.pure(Al.Moved, Al.Stays{})
+    case Some{+world}:
+      along(lib, line, pl, world, known)
+
+# where the loop stands: the World it goes round on, what is known of the
+# packages that may come along, and what the lock is of
+type At is Data:  # noqa: L001 carried between the IO driver's steps
+  At{back: WsUp.Back, hw: H.World, known: Al.Known, from: Al.From}
+
+# the lock's end: its plan, or the loop gone on with another World
+def loop.end(
+  mv: Al.Moved,
+  +held: Maybe<&2, H.Held>,
+  +at: At,
+  pl: Plan.Plan,
+  go: At -> IO(Plan.Plan)
+) -> IO(Plan.Plan):
+  match mv:
+    case Al.Stays{}:
+      At{back, hw, _known, from} = at
+      IO.pure(Plan.Plan, Said.ended(from, held, back, H.world(hw), pl))
+    case Al.Moves{world, now}:
+      At{back, +hw, _known, from} = at
+      go(At{WsUp.Alone{}, H.start(world), now, Al.from(W.args.upgrade(H.world(hw)), from, back, H.world(hw))})
+
 # the planner's step: its questions answered and the loop gone round again,
 # or its plan, which is the caller's to run
 def loop.step(
@@ -957,19 +1026,22 @@ def loop.step(
   +lib: String,
   +line: Net.Line,
   +held: Maybe<&2, H.Held>,
-  back: WsUp.Back,
-  hw: H.World,
-  go: H.World -> IO(Plan.Plan)
+  at: At,
+  go: At -> IO(Plan.Plan)
 ) -> IO(Plan.Plan):
   match st:
     case Plan.Asking{asks, ups, names}:
+      At{back, hw, known, from} = at
       do IO<Plan.Plan>:
         rs : List<&2, H.Heard> <- answer.round(lib, line, held, asks)
         us : List<&2, Up.Reply> <- answer.queries(lib, line, ups)
         ns : List<&2, H.Heard> <- answer.round(lib, line, held, names)
-        go(H.more(hw, List.append(&2, H.Heard, rs, ns), us))
-    case Plan.Run{pl}:
-      IO.pure(Plan.Plan, Said.locked(held, back, H.world(hw), pl))
+        go(At{back, H.more(hw, List.append(&2, H.Heard, rs, ns), us), known, from})
+    case Plan.Run{+pl}:
+      At{+back, +hw, +known, +from} = at
+      do IO<Plan.Plan>:
+        mv : Al.Moved <- along(lib, line, pl, WsUp.plans.on(back, H.world(hw)), known)
+        loop.end(mv, held, At{back, hw, known, from}, pl, go)
 
 # the rounds the loop may take. Each round's questions come from the last
 # round's answers (a package's imports are known once git has answered for
@@ -980,6 +1052,11 @@ def loop.step(
 def rounds() -> Nat:  # noqa: L001 the IO loop's fuel
   100000n
 
+# the loop's step where it stands
+def at.step(at: At) -> Plan.Step:
+  At{back, hw, _known, _from} = at
+  WsUp.step.heard(back, hw)
+
 # the loop, under fuel. Every round adds at least one answer, since the
 # planner never asks what the World answers already.
 def loop(  # noqa: L001 IO driver: the interpreter's loop
@@ -987,14 +1064,13 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
   +lib: String,
   +line: Net.Line,
   +held: Maybe<&2, H.Held>,
-  +back: WsUp.Back,
-  +hw: H.World
+  +at: At
 ) -> IO(Plan.Plan):
   match fuel:
     case 0n:
       IO.die(Plan.Plan, 1, "ez: the lock kept asking questions")
     case 1n+f:
-      loop.step(WsUp.step.heard(back, hw), lib, line, held, back, hw, w => loop(f, lib, line, held, back, w))
+      loop.step(at.step(at), lib, line, held, at, now => loop(f, lib, line, held, now))
 
 # a member's package as the lock reads it: from BEND_LIB when a tree is laid
 # there under its hash, as a git package's is (`git.seen`), and fresh from
@@ -1034,8 +1110,9 @@ def settle(  # noqa: L001 IO: answers the planner's questions (trusted in src/ez
 def loop.from(bg: WsUp.Begin, +lib: String, +line: Net.Line) -> IO(Plan.Plan):
   WsUp.Begin{back, world} = bg
   do IO<Plan.Plan>:
-    held : H.Held <- held.read()
-    loop(rounds(), lib, line, Some{held}, back, H.start(world))
+    +held : H.Held <- held.read()
+    +known : Al.Known <- IO.pure(Al.Known, Al.known(H.held.deps(held)))
+    loop(rounds(), lib, line, Some{held}, At{back, H.start(Al.begin(world, Al.known.pool(known))), known, Al.Plain{}})
 
 # the loop, on the ledger the lock is planned from, with the workspace's
 # members already answered

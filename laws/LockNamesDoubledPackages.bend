@@ -50,7 +50,6 @@ import ../src/lock/lock.bend as L
 import ../src/lock/plan.bend as P
 import ../src/lock/world.bend as W
 import ../src/relock/relock.bend as R
-import ../src/remove/relock.bend as RR
 import ../src/ws/relock.bend as Rel
 import ../src/ws/rounds.bend as Rd
 import ../src/ws/up.bend as U
@@ -469,12 +468,12 @@ law add_runs_its_plan:
 # LAW: and `ez remove`
 law remove_runs_its_plan:
   for +ws: Rel.Ws
-  for +world: RR.World
+  for +at: Rd.Left
   for +was: String
   for +pl: P.Plan
-  {Said.removed(ws, world, was, pl)
-    == P.Plan{List.append(&2, P.Effect, P.effects(pl), P.says.of(Said.remove(ws, world, was, pl), [])),
-      R.outcome(pl)} : P.Plan}
+  {Said.removed(ws, at, was, pl)
+    == P.Plan{List.append(&2, P.Effect, P.effects(pl), P.says.of(Said.remove(at, ws, was, pl), [])), R.outcome(pl)}
+    : P.Plan}
 
 # LAW: and `ez doctor`
 law doctor_runs_its_plan:

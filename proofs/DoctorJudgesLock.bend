@@ -5,6 +5,7 @@ import ../src/lock/plan.bend as P
 import ../src/ledger/manifest.bend as M
 import ../src/doctor/world.bend as DW
 import ../src/doctor/plan.bend as DP
+import ../src/lock/along.bend as Al
 import ../src/lock/world.bend as W
 import ../laws/DoctorJudgesLock.bend as Laws
 import ../laws/PlainLockReadsImporters.bend as Sift
@@ -23,7 +24,7 @@ import ./lemmas/LeanWalk.bend as N
 # is one note computed.
 
 def Laws.doctor_plans_every_source(w, fs):
-  Sift.sifted_steps_same("", "", DW.ledger(w), W.Listed{fs},
+  Sift.sifted_steps_same("", "", Al.ledger(DW.ledger(w), DP.lock.came(DW.lock(w))), W.Listed{fs},
     List.append(&2, W.Reply, DP.trees(DW.replies(w)),
       W.Reply{W.Lock{}, W.Locked{DP.lock.text(DW.lock(w))}} <> DP.held(DW.replies(w))), [])
 
