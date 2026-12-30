@@ -1,3 +1,5 @@
+![ez](https://raw.githubusercontent.com/Emerging-Patterns/.github/main/assets/banners/ez.png)
+
 # ez
 
 Project manager for [Bend 2](https://github.com/bendlang/bend): initialize projects, manage and lock dependencies, build, run, test, prove, and install Bend tools.
