@@ -31,12 +31,6 @@ bend t.bend -o ez
 ./ez --help
 ```
 
-<!-- x-release-please-start-version -->
-
-Or pin by content hash using [https://hub.bend-lang.com/name/ezx@1.53.0.0](https://hub.bend-lang.com/name/ezx@1.53.0.0).
-
-<!-- x-release-please-end -->
-
 Or build from a clone:
 
 ```bash
