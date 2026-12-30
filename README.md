@@ -6,8 +6,6 @@ See [docs/guide.md](docs/guide.md) for detailed documentation.
 
 ## Install
 
-Requires Bend 2.0.40+, `clang`, and `git`.
-
 ### Bend (without ez)
 
 Build `ez` from the Bend hub (published as `ezx`). Create `t.bend`:
@@ -26,7 +24,6 @@ def main() -> IO(Unit):
 Build it (`bend` fetches `ez` and its dependencies on first build):
 
 ```bash
-curl -fsSL https://bend-lang.com/install.sh | sh
 bend t.bend -o ez
 ./ez --help
 ```
