@@ -171,9 +171,16 @@ def init(+asked: String, +file: String, +desc: String) -> IO(Unit):  # noqa: L00
 # add/plan.bend. The target is an `owner/repo`, a git url, or a path, the same
 # shapes `ez tool run` takes, or a hub package's `<name>@<version>`
 # (add/hub.bend). A missing ref is resolved, and a missing entry is read from
-# the checkout, or from the package the hub serves.
-def add(+target: String, +ref: String, +entry: String, +rename: String) -> IO(Unit):  # noqa: L001 IO driver
-  AddRun.run(target, ref, entry, rename)
+# the checkout, or from the package the hub serves. `names` are the packages
+# of the repository to take, none for the one at its top.
+def add(  # noqa: L001 IO driver
+  +target: String,
+  +ref: String,
+  +entry: String,
+  +rename: String,
+  +names: List<&2, String>
+) -> IO(Unit):
+  AddRun.run(target, ref, entry, rename, names)
 
 # `ez remove <name>`, planned by remove/plan.bend
 def remove(+name: String) -> IO(Unit):  # noqa: L001 IO driver

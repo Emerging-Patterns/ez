@@ -38,6 +38,7 @@ import ./laws/AddNotesUnlockedPackage.bend as AddNotesUnlockedPackage
 import ./laws/AddPinsChosenRef.bend as AddPinsChosenRef
 import ./laws/AddRemoveRelock.bend as AddRemoveRelock
 import ./laws/AddRoundsPlanOnce.bend as AddRoundsPlanOnce
+import ./laws/AddTakesOnePackage.bend as AddTakesOnePackage
 import ./laws/AskReadsWithItsPin.bend as AskReadsWithItsPin
 import ./laws/BareNameAddsNewest.bend as BareNameAddsNewest
 import ./laws/BareTreeReadByLock.bend as BareTreeReadByLock

@@ -1,11 +1,13 @@
 # A dependency's ledger name is `--rename` when given, which must be a TOML
 # bare key; otherwise the name the ledger already records for that source;
 # otherwise the target's `[package] name` when it is a TOML bare key;
-# otherwise the repository's name; otherwise the directory's name. A hub
-# package added by its `<name>@<version>` is named by `--rename` when given;
-# otherwise by the name the ledger already records for a dependency added by
-# the same name part, so another version replaces it; otherwise by the name
-# part. A name the ledger gives a different source is refused, unless
+# otherwise the repository's name; otherwise the directory's name. A package
+# of a repository that holds several is settled first, with the name it goes
+# by (laws/AddTakesOnePackage.bend). A hub package added by its
+# `<name>@<version>` is named by `--rename` when given; otherwise by the name
+# the ledger already records for a dependency added by the same name part, so
+# another version replaces it; otherwise by the name part. A name the ledger
+# gives a different source is refused, unless
 # `--rename` asks for that very name: then the add takes that one's place, a
 # commit a hub version's and a hub version a commit's among them. An entry for
 # a workspace member keeps its name, whatever `--rename` says.
@@ -26,18 +28,19 @@ import ../src/add/hub.bend as H
 import ../src/ez/named.bend as Named
 
 # LAW: the dependency is recorded under the name `Named.as` gives, over the
-# ledger, the source, `--rename`, and the checkout's own `[package] name`
+# ledger, the source, `--rename` or the name its package goes by, and the
+# checkout's own `[package] name`
 law add_records_named:
   for +w: A.World
   for ok: {AP.refuses(w) == False{} : Bool}
   {M.dep.name(AP.added(w))
-    == Named.as(A.deps(w), A.url(w), A.rename(w), AP.pkg(w), A.fresh(w)) : String}
+    == Named.as(A.deps(w), A.url(w), A.key(w), AP.pkg(w), A.fresh(w)) : String}
 
 # LAW: and whenever `Named.why.as` objects to that name, `ez add` refuses
 law add_refuses_named:
   for +w: A.World
   for why: {False{} == String.is_empty(Named.why.as(A.deps(w), AP.name(w), A.url(w),
-    AP.rev(w), AP.entry(w), A.rename(w))) : Bool}
+    AP.rev(w), AP.entry(w), A.key(w))) : Bool}
   {AP.refuses(w) == True{} : Bool}
 
 # LAW: the key is `--rename` when given, else the key the ledger gives a

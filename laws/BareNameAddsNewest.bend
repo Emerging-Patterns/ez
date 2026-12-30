@@ -137,5 +137,5 @@ law answer_never_strays:
 law aimed_only_retargets:
   for +w: A.World
   for +t: String
-  {A.aimed(w, t, A.ref(w)) == A.World{A.Args{t, A.ref(w), A.entry.arg(w), A.rename(w)}, A.here(w), A.home(w),
-    A.ledger(w), A.ignore(w), A.replies(w), A.hubs(w)} : A.World}
+  {A.aimed(w, t, A.ref(w)) == A.World{A.Args{t, A.ref(w), A.entry.arg(w), A.rename(w), A.own(w)}, A.here(w),
+    A.home(w), A.ledger(w), A.ignore(w), A.replies(w), A.hubs(w)} : A.World}

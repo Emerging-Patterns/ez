@@ -246,5 +246,5 @@ def Laws.aimed_only_retargets(w, _t):
   match w:
     case A.World{given, _here, _home, _ledger, _ignore, _replies, _hubs}:
       match given:
-        case A.Args{_target, _ref, _entry, _rename}:
+        case A.Args{_target, _ref, _entry, _rename, _own}:
           {==}

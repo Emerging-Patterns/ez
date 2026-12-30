@@ -314,19 +314,19 @@ def walked(+world: A.World) -> K.Walked:
 
 # the name the dependency is recorded under (laws/DependencyNameChosen.bend)
 def name(+world: A.World) -> String:
-  Named.as(A.deps(world), A.url(world), A.rename(world), pkg(world), A.fresh(world))
+  Named.as(A.deps(world), A.url(world), A.key(world), pkg(world), A.fresh(world))
 
 # why that name cannot be recorded, "" when it can
 def why(+world: A.World) -> String:
-  Named.why.as(A.deps(world), name(world), A.url(world), rev(world), entry(world), A.rename(world))
+  Named.why.as(A.deps(world), name(world), A.url(world), rev(world), entry(world), A.key(world))
 
 # ---------------------------------------------------------------------------
 # what is decided before the walk
 
-# whether the ledger alone decides the name: a `--rename` was given, or the
-# ledger already records this source
+# whether the ledger alone decides the name: a `--rename` was given, the
+# package's name is settled, or the ledger already records this source
 def decided(+world: A.World) -> Bool:
-  Bool.or(Bool.not(String.is_empty(A.rename(world))),
+  Bool.or(Bool.not(String.is_empty(A.key(world))),
     Bool.not(String.is_empty(Named.had(A.deps(world), A.url(world), ""))))
 
 # why the name is refused before anything is asked, "" when it is not. A
@@ -337,8 +337,8 @@ def decided(+world: A.World) -> Bool:
 def early(+world: A.World) -> String:
   Bool.pick(String, decided(world),
     Named.why.as(A.deps(world),
-      Named.as(A.deps(world), A.url(world), A.rename(world), "", A.fresh(world)),
-      A.url(world), "", "", A.rename(world)),
+      Named.as(A.deps(world), A.url(world), A.key(world), "", A.fresh(world)),
+      A.url(world), "", "", A.key(world)),
     "")
 
 # where the World stands before the walk: every answer it needs is in, a

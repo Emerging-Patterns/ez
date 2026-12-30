@@ -145,9 +145,9 @@ read, so they only meet values you typed or edited in.
 
 ## Adding a dependency
 
-`ez add <target> [ref] [entry.bend] [--rename NAME]` vendors a git package and
-records it in the ledger. On success it prints the import line for the
-entry's path inside the package, the line `ez publish` prints.
+`ez add <target> [ref] [entry.bend] [--rename NAME] [--package NAME]` vendors a
+git package and records it in the ledger. On success it prints the import line
+for the entry's path inside the package, the line `ez publish` prints.
 `ez add <name>[@<version>] [entry.bend]` records a hub package by its name
 instead (see "Named imports" below). With no version it takes the newest:
 
@@ -200,6 +200,44 @@ never resolves to `feature/main`. A 40-hex ref is used as the commit without
 asking the remote. The tag or branch is recorded as `tag`, which
 `ez lock --upgrade` re-resolves.
 
+### A package of a repository
+
+A repository can hold several packages: the one its own `ez.toml` names, and
+one in each directory whose `ez.toml` has a `[package] name`, such as the
+members of a [workspace](#workspaces). `ez add` takes the one at the top.
+`--package` takes others, by their names, and may be given more than once:
+
+```bash
+ez add acme/web                                   # the package at the top
+ez add acme/web --package parse                   # the one named parse
+ez add acme/web --package parse --package print   # two of them
+```
+
+- With no ref, a package named so is taken at the newest of its own tags, its
+  name, a dash and a version: `parse-v1.2.0`. The newest is chosen as under
+  [Refs](#refs). A package with no such tag is taken where an add with no
+  `--package` would be, so `--package web` takes `v1.4.0`.
+- With a ref, it is taken there: `ez add acme/web v1.4.0 --package parse`.
+- Each package has a section of its own in ez.toml, under its own name. Adding
+  it again moves it to its newest tag, and leaves the others as they are.
+- A name the repository does not have is refused, with the names it has. So is
+  a repository with no package at its top, when no `--package` is given.
+- In a workspace a repository has one commit, so with no ref a package takes
+  the one a member already records (see [Workspaces](#workspaces)).
+- Packages are added one after another. The first refusal stops the command,
+  and the ones added before it stay.
+- `--package` does not go with an entry file, which says itself which package
+  it is of, nor with a hub package. `--rename` goes with one `--package`.
+
+ez.toml records the package by its entry (`laws/AddTakesOnePackage.bend`):
+
+```toml
+[deps.parse]
+git = "https://github.com/acme/web"
+tag = "parse-v1.2.0"
+entry = "libs/parse/main.bend"
+```
+
 ### Entry
 
 With no entry, `ez add` reads `[package] entry` from that revision's
@@ -243,17 +281,19 @@ The first rule that applies wins:
 
 1. `--rename NAME`, like `cargo add --rename`, records it under `NAME`,
    which must be a TOML bare key. See "Two versions of one package" below.
-2. A source the ledger already records keeps the name it has there, so adding
+2. A package the ledger already records keeps the name it has there, so adding
    it again replaces that entry.
 3. A target that is an ez project is named by the `[package] name` of its
    `ez.toml` at the fetched rev, when that is a TOML bare key (letters,
    digits, `-`, `_`). A name that is not one falls through rather than being
-   refused.
-4. `owner/repo` or a URL is named by the repository (`[deps.repo]`, any
+   refused. An entry in a directory with a package of its own is named by the
+   nearest such `ez.toml` above it.
+4. A package under the top of its repository is named by its directory.
+5. `owner/repo` or a URL is named by the repository (`[deps.repo]`, any
    `.git` dropped).
-5. A path is named by its directory.
+6. A path is named by its directory.
 
-A name the ledger gives to another source stops `ez add` with exit 1 and
+A name the ledger gives to another package stops `ez add` with exit 1 and
 leaves the ledger as it was, unless `--rename` asks for that very name. Then
 the add takes that entry's place (see "Trying an unreleased version"). An
 entry for a workspace member is never replaced.
@@ -548,7 +588,8 @@ versions, re-pins git ones, then writes the lock. `--package NAME`
 limits that to one dependency or one tool, and every other ledger entry keeps
 its version, rev, tag and hash.
 
-- A `tag` is re-resolved.
+- A `tag` is re-resolved. To take a newer one, add the package again: `ez add
+  acme/web`, or `ez add acme/web --package parse`.
 - A dependency with only a `rev` moves to the default branch tip when the
   pinned commit is an ancestor of it, and stays a commit pin. Otherwise the
   upgrade refuses.
@@ -1137,6 +1178,11 @@ the root lock over every member's ledger, and reports a member whose files
 walk to another hash than the lock records. In nix,
 `ez.bendLib ./ez.lock.toml` lays a member's files from the workspace the
 lock sits in, each checked against its sum.
+
+A program outside the workspace adds a member by its name, `ez add acme/web
+--package parse` (see [A package of a
+repository](#a-package-of-a-repository)). To release a member on its own, tag
+the commit `parse-v1.2.0`.
 
 `ez init` under a workspace root makes a project of its own and does not add
 it to `members`, and a member cannot be a `[tools.*]` pin.
