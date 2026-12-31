@@ -135,13 +135,14 @@ name (see [Adding a dependency](#adding-a-dependency)).
 that reads back as what they meant to write. Each refuses, with
 exit 1 and nothing written, a ledger where:
 
-- a name or value holds `"`, `\` or a newline;
+- a name or value holds `"`, `\` or a control character other than a tab;
 - a dependency was resolved to no hash;
 - a git source names no repo or no root.
 
-So `ez init 'my"app'` refuses, and so does `ez remove` on a hand-edited
-`entry = "src\main.bend"`. The last two cases cannot come from a ledger ez
-read, so they only meet values you typed or edited in.
+So `ez init 'my"app'` refuses. A hand-edited ledger that holds such a value, as
+in `entry = 'src\main.bend'` or `version = "1\r"`, is refused when it is read:
+every command that reads it says which key it is. The other two cases cannot
+come from a ledger ez read, so they only meet values you typed or edited in.
 
 ## Adding a dependency
 

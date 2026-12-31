@@ -42,10 +42,15 @@ section that neither file holds a pin for, and writes that pin to the lock.
 
 Both files are a subset of TOML that eztoml reads and writes:
 
-- Every value is a basic string with no `"`, no `\` and no newline, except
-  the booleans `vendor` and `workspace`, written bare, and `[workspace]`
-  `members` and `exclude`, which are arrays of such strings. ez refuses to
-  write a value that breaks this, and writes nothing.
+- Every value is a basic string with no `"`, no `\` and no control character
+  but a tab (U+0000 to U+001F, and U+007F, so no newline), except the booleans
+  `vendor` and `workspace`, written bare, and `[workspace]` `members` and
+  `exclude`, which are arrays of such strings. ez refuses to write a value that
+  breaks this, and writes nothing.
+- A value you write by hand can hold one all the same, in a literal string
+  (`'a"b'`) or as an escape (`"\\"`, `"\r"`). Every command that reads
+  ez.toml refuses such a value in a key ez reads, or in `[workspace]` `members`
+  or `exclude`, and says which key it is.
 - A key with an empty value is not written. An absent key and an empty one
   mean the same thing.
 - Paths use `/` on every system.

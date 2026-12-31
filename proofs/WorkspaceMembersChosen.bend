@@ -410,7 +410,7 @@ def table.ok(
   Equal.cong(String, WWorkspace.Read, w => WWorkspace.table.shared(String.is_empty(w), w, rows),
     WWorkspace.shared.why(rows), "", ok)
 
-def Laws.table_reads(rows, ms, xs, em, ex, ok):
+def Laws.table_reads(rows, ms, xs, em, ex, ok, cm, cx):
   %Equal.sym(WWorkspace.Read, WWorkspace.table(rows), WWorkspace.table.go(WWorkspace.array(rows, "members"),
       WWorkspace.array(rows, "exclude"), WWorkspace.shared.rows(rows)), table.ok(rows, ok))
     : {_ == WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms), WWorkspace.paths.of(xs),
@@ -421,6 +421,14 @@ def Laws.table_reads(rows, ms, xs, em, ex, ok):
         WWorkspace.shared.rows(rows)}} : WWorkspace.Read}
   %Equal.sym(Maybe<&2, List<&2, String>>, WWorkspace.array(rows, "exclude"), Some{xs}, ex)
     : {WWorkspace.table.go(Some{ms}, _, WWorkspace.shared.rows(rows))
+      == WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms), WWorkspace.paths.of(xs),
+        WWorkspace.shared.rows(rows)}} : WWorkspace.Read}
+  %Equal.sym(Bool, WWorkspace.clean.all(ms), True{}, cm)
+    : {WWorkspace.table.clean(_, WWorkspace.clean.all(xs), ms, xs, WWorkspace.shared.rows(rows))
+      == WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms), WWorkspace.paths.of(xs),
+        WWorkspace.shared.rows(rows)}} : WWorkspace.Read}
+  %Equal.sym(Bool, WWorkspace.clean.all(xs), True{}, cx)
+    : {WWorkspace.table.clean(True{}, _, ms, xs, WWorkspace.shared.rows(rows))
       == WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms), WWorkspace.paths.of(xs),
         WWorkspace.shared.rows(rows)}} : WWorkspace.Read}
   {==}

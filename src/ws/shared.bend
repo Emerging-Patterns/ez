@@ -167,10 +167,10 @@ def bad.of(src: M.Source, +head: String, +hash: String, +entry: String) -> Strin
       Bool.pick(String, Bool.and(String.is_empty(nv), String.is_empty(hash)),
         head ++ "names no hub package and no git repository",
         Bool.pick(String, Bool.and(Rend.clean(nv), Bool.and(Rend.clean(hash), Rend.clean(entry))), "",
-          head ++ "holds a quote, a backslash or a newline"))
+          head ++ "holds a quote, a backslash or a control character"))
     case M.Git{url, rev, tag, root, nar, vend}:
       Bool.pick(String, Bool.and(Rend.source.ok(M.Git{url, rev, tag, M.root.or(root), nar, vend}), Rend.clean(entry)),
-        "", head ++ "holds a quote, a backslash or a newline")
+        "", head ++ "holds a quote, a backslash or a control character")
 
 # a name that is no bare key cannot head a table ez writes; any other entry
 # is judged by what it holds

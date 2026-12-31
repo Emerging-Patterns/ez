@@ -22,7 +22,7 @@ def read_clean(
   +stray: String,
   +ss: List<&2, T.Sect>,
   +mm: M.Manifest,
-  ev: {M.read.go(String.is_empty(S.first(bad, stray)), S.first(bad, stray), ss) == M.Good{mm} : M.Read}
+  ev: {M.told(M.read.go(String.is_empty(S.first(bad, stray)), S.first(bad, stray), ss)) == M.Good{mm} : M.Read}
 ) -> {stray == "" : String}:
   match bad:
     case SNil{}:
@@ -42,13 +42,13 @@ def Laws.read_holds_no_stray(text, mm, ev):
 
 def Laws.stray_refused(text, ch, more, es, ev):
   +doc = E.parse(text)
-  Equal.trans(M.Read, M.parse(text), M.read(S.first("", SCon{ch, more}), T.sects(T.parse.of(doc))),
+  Equal.trans(M.Read, M.parse(text), M.told(M.read(S.first("", SCon{ch, more}), T.sects(T.parse.of(doc)))),
     M.Bad{SCon{ch, more}},
-    Equal.trans(M.Read, M.parse(text), M.read(S.first("", S.strays(E.root(doc))), T.sects(T.parse.of(doc))),
-      M.read(S.first("", SCon{ch, more}), T.sects(T.parse.of(doc))),
-      Equal.cong(String, M.Read, bb => M.read(S.first(bb, S.strays(E.root(doc))), T.sects(T.parse.of(doc))),
+    Equal.trans(M.Read, M.parse(text), M.told(M.read(S.first("", S.strays(E.root(doc))), T.sects(T.parse.of(doc)))),
+      M.told(M.read(S.first("", SCon{ch, more}), T.sects(T.parse.of(doc)))),
+      Equal.cong(String, M.Read, bb => M.told(M.read(S.first(bb, S.strays(E.root(doc))), T.sects(T.parse.of(doc)))),
         E.bad(doc), "", es),
-      Equal.cong(String, M.Read, ww => M.read(S.first("", ww), T.sects(T.parse.of(doc))),
+      Equal.cong(String, M.Read, ww => M.told(M.read(S.first("", ww), T.sects(T.parse.of(doc)))),
         S.strays(E.root(doc)), SCon{ch, more}, ev)),
     {==})
 

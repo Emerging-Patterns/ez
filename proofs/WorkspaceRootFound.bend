@@ -263,6 +263,42 @@ def Laws.unread_members_spare_none(_why, _rs):
 def Laws.read_members_spare(_es, _ex, _sh, _rs):
   {==}
 
+# a table read with these entries, exclusions and shared dependencies
+def table.read(es: List<&2, WWorkspace.Entry>, ex: List<&2, List<&2, String>>, sh: List<&2, MM.Dep>) -> WWorkspace.Read:
+  WWorkspace.Root{WWorkspace.Spec{es, ex, sh}}
+
+# the same once both arrays are judged: what is refused is refused whatever
+# the table shares
+def bare_clean(
+  members: Bool,
+  exclude: Bool,
+  +mm: List<&2, String>,
+  +xx: List<&2, String>,
+  +sh2: List<&2, MM.Dep>,
+  +es: List<&2, WWorkspace.Entry>,
+  +ex: List<&2, List<&2, String>>,
+  +sh: List<&2, MM.Dep>,
+  ev: {WWorkspace.table.clean(members, exclude, mm, xx, sh2) == table.read(es, ex, sh) : WWorkspace.Read}
+) -> {WWorkspace.table.clean(members, exclude, mm, xx, []) == table.read(es, ex, []) : WWorkspace.Read}:
+  match members:
+    case False{}:
+      Eq.bit.absurd(&2,
+        {WWorkspace.table.clean(False{}, exclude, mm, xx, []) == WWorkspace.Root{WWorkspace.Spec{es, ex, []}}
+          : WWorkspace.Read},
+        Equal.cong(WWorkspace.Read, Bool, rd => root.is(rd), WWorkspace.table.clean(False{}, exclude, mm, xx, sh2),
+          WWorkspace.Root{WWorkspace.Spec{es, ex, sh}}, ev))
+    case True{}:
+      match exclude:
+        case False{}:
+          Eq.bit.absurd(&2,
+            {WWorkspace.table.clean(True{}, False{}, mm, xx, []) == WWorkspace.Root{WWorkspace.Spec{es, ex, []}}
+              : WWorkspace.Read},
+            Equal.cong(WWorkspace.Read, Bool, rd => root.is(rd), WWorkspace.table.clean(True{}, False{}, mm, xx, sh2),
+              WWorkspace.Root{WWorkspace.Spec{es, ex, sh}}, ev))
+        case True{}:
+          Equal.cong(WWorkspace.Read, WWorkspace.Read, rd => root.bare(rd),
+            WWorkspace.table.clean(True{}, True{}, mm, xx, sh2), WWorkspace.Root{WWorkspace.Spec{es, ex, sh}}, ev)
+
 # a table read whole, its members and exclude alone, once both arrays are named
 def bare_arrays(
   ms: Maybe<&2, List<&2, String>>,
@@ -288,8 +324,7 @@ def bare_arrays(
             Equal.cong(WWorkspace.Read, Bool, rd => root.is(rd), WWorkspace.table.go(Some{mm}, None{}, sh2),
               WWorkspace.Root{WWorkspace.Spec{es, ex, sh}}, ev))
         case Some{+xx}:
-          Equal.cong(WWorkspace.Read, WWorkspace.Read, rd => root.bare(rd),
-            WWorkspace.table.go(Some{mm}, Some{xx}, sh2), WWorkspace.Root{WWorkspace.Spec{es, ex, sh}}, ev)
+          bare_clean(WWorkspace.clean.all(mm), WWorkspace.clean.all(xx), mm, xx, sh2, es, ex, sh, ev)
 
 # the same, of a whole table
 def bare_table(

@@ -617,6 +617,34 @@ def shared.why(rows: List<&2, E.Val>) -> String:
     case _hd <> tl:
       shared.why(tl)
 
+# whether every text of a list can be written as it is
+def clean.all(ts: List<&2, String>) -> Bool:
+  match ts:
+    case []:
+      True{}
+    case hd <> tl:
+      rest = clean.all(tl)
+      Bool.and(M.clean(hd), rest)
+
+# the table, once its arrays are known to be ones the root's ledger can be
+# written with: ez writes every entry back as it is
+def table.clean(
+  members: Bool,
+  exclude: Bool,
+  ms: List<&2, String>,
+  xx: List<&2, String>,
+  sh: List<&2, M.Dep>
+) -> Read:
+  match members:
+    case False{}:
+      Bad{"ez: [workspace] members in ez.toml holds a quote, a backslash or a control character, which ez cannot write back"}
+    case True{}:
+      match exclude:
+        case False{}:
+          Bad{"ez: [workspace] exclude in ez.toml holds a quote, a backslash or a control character, which ez cannot write back"}
+        case True{}:
+          Root{Spec{entries.of(ms), paths.of(xx), sh}}
+
 # the table, once both arrays were read
 def table.go(
   ms: Maybe<&2, List<&2, String>>,
@@ -626,12 +654,12 @@ def table.go(
   match ms:
     case None{}:
       Bad{"ez: [workspace] members is not a list of strings"}
-    case Some{mm}:
+    case Some{+mm}:
       match ex:
         case None{}:
           Bad{"ez: [workspace] exclude is not a list of strings"}
-        case Some{xx}:
-          Root{Spec{entries.of(mm), paths.of(xx), sh}}
+        case Some{+xx}:
+          table.clean(clean.all(mm), clean.all(xx), mm, xx, sh)
 
 # the table read, once it is known whether what it shares can be
 def table.shared(fine: Bool, why: String, +rows: List<&2, E.Val>) -> Read:

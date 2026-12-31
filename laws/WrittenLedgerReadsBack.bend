@@ -22,7 +22,8 @@
 # dependency added (`add_ledger_reads_back`, `add_named_reads_back`), `ez
 # remove` the ledger with it dropped (`remove_ledger_reads_back`), and `ez
 # lock --upgrade` the ledger it moved to (`upgrade_reads_back`).
-# `renderable` refuses a name or value holding `"`, `\` or a newline, a
+# `renderable` refuses a name or value holding `"`, `\` or a control
+# character other than a tab (laws/UnwritableValueRefused.bend), a
 # dependency with no hash, and a git source that names no repo or no root. A
 # ledger written before ez used eztoml 0.4 reads to the same model:
 # `src/toml/toml.bend` passes over the tables a dotted header implies, and
