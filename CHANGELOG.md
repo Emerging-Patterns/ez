@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.56.0](https://github.com/Emerging-Patterns/ez/compare/v1.55.0...v1.56.0) (2026-12-31)
+
+
+### Performance Improvements
+
+* ez lock --upgrade at a workspace root works out its World once ([#274](https://github.com/Emerging-Patterns/ez/issues/274)) ([e8bca32](https://github.com/Emerging-Patterns/ez/commit/e8bca32e1a74445d8669850ad7f50a5bece74a12))
+
 ## [1.55.0](https://github.com/Emerging-Patterns/ez/compare/v1.54.0...v1.55.0) (2026-12-31)
 
 
