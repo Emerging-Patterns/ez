@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.64.0](https://github.com/Emerging-Patterns/ez/compare/v1.63.0...v1.64.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* a write to ez.toml keeps the comments and keys it has no reason to change ([#293](https://github.com/Emerging-Patterns/ez/issues/293)) ([648a33f](https://github.com/Emerging-Patterns/ez/commit/648a33ffe26014190de32156ddcf3f8c313e4c86))
+* ez add leaves a dependency that is there in its place ([#295](https://github.com/Emerging-Patterns/ez/issues/295)) ([b5bee84](https://github.com/Emerging-Patterns/ez/commit/b5bee847fa7138b67d2e711db67409acf8767748))
+
+
+### Performance Improvements
+
+* ez lock, add and remove no longer slow down with the square of a workspace ([#292](https://github.com/Emerging-Patterns/ez/issues/292)) ([5e743e0](https://github.com/Emerging-Patterns/ez/commit/5e743e02de18ae5e7fa03c2735eb1252bffe83d8))
+
 ## [1.63.0](https://github.com/Emerging-Patterns/ez/compare/v1.62.0...v1.63.0) (2026-12-31)
 
 
