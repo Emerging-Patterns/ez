@@ -688,6 +688,84 @@ def cascade.from(cx: Ctx, first: List<&2, Shift>) -> List<&2, Shift>:
 def cascade.after(+cx: Ctx) -> List<&2, Shift>:
   cascade.from(cx, round(cx, []))
 
+# the joint ledger a cascade made of the files its moves leave, when the last
+# one it made is of those
+type Joined is Data:
+  Unjoined{}
+  Joined{files: List<&2, K.Source>, joint: J.Joint}
+
+# the members a cascade moves, and that ledger
+type Cascaded is Data:
+  Cascaded{moves: List<&2, Shift>, joined: Joined}
+
+def cascaded.moves(cd: Cascaded) -> List<&2, Shift>:
+  Cascaded{ms, _joined} = cd
+  ms
+
+def cascaded.joined(cd: Cascaded) -> Joined:
+  Cascaded{_moves, joined} = cd
+  joined
+
+# a round with none moved further made the ledger the moves leave; otherwise
+# the rounds go on, `goon`
+def cascade.turn(
+  same: Bool,
+  +ms: List<&2, Shift>,
+  goon: Unit -> Cascaded,
+  files: List<&2, K.Source>,
+  jj: J.Joint
+) -> Cascaded:
+  match same:
+    case True{}:
+      Cascaded{ms, Joined{files, jj}}
+    case False{}:
+      goon(Unit{})
+
+# `cascade.go` from the moves `ms`, keeping the joint ledger of the round that
+# ends it
+def cascade.rounds(
+  fuel: Nat,
+  +ms: List<&2, Shift>,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +files: List<&2, K.Source>,
+  +old: List<&2, Held>,
+  +base: List<&2, Held>
+) -> Cascaded:
+  match fuel:
+    case 0n:
+      Cascaded{ms, Unjoined{}}
+    case 1n++f:
+      +after = rewrite(swaps(ms), files)
+      +jj = J.joint(book, fs, after)
+      +next = moves(old, now(jj), base, "")
+      cascade.turn(moves.eq(ms, next), ms, _u => cascade.rounds(f, next, book, fs, files, old, base), after, jj)
+
+# the rounds from the first moves: with none, no file changes, so the ledger
+# the members were weighed against is the one left
+def cascade.first(
+  first: List<&2, Shift>,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +files: List<&2, K.Source>,
+  +old: List<&2, Held>,
+  +base: List<&2, Held>,
+  jj: J.Joint
+) -> Cascaded:
+  match first:
+    case []:
+      Cascaded{[], Joined{files, jj}}
+    case h <> t:
+      cascade.rounds((List.length(&2, Held, old) + 1n : Nat), h <> t, book, fs, files, old, base)
+
+# `cascade` of a plain run's context, keeping the joint ledger it ends on
+# (laws/WorkspaceAddJoinedOnce.bend)
+def cascade.kept(+book: Book.Book, +fs: List<&2, J.Found>, +files: List<&2, K.Source>, +lock: String) -> Cascaded:
+  +jj = J.joint(book, fs, files)
+  +base = now(jj)
+  +old = locked(lock)
+  cascade.first(moves(old, base, base, ""), book, fs, files, old, base, jj)
+
 # the texts of one answer
 def texts.of(answer: LW.Answer) -> List<&2, String>:
   match answer:

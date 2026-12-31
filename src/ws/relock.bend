@@ -315,6 +315,57 @@ def lock.of(lg: Ledgers, root: Rooted, rs: List<&2, LW.Reply>) -> Lock:
   Rooted{+at, _rel, _book, _found, +listing, +lock} = root
   lock.read(W.spec.of(Book.text(book)), at, book, fs, listing, lock, rs)
 
+# whether two listings of committed files are one
+def files.same(aa: List<&2, K.Source>, bb: List<&2, K.Source>) -> Bool:
+  match aa bb:
+    case Nil{} Nil{}:
+      True{}
+    case Nil{} Con{_b, _bt}:
+      False{}
+    case Con{_a, _at} Nil{}:
+      False{}
+    case Con{K.Source{aat, atext}, ar} Con{K.Source{bat, btext}, br}:
+      here = Bool.and(String.eq(aat, bat), String.eq(atext, btext))
+      rest = files.same(ar, br)
+      Bool.and(here, rest)
+
+# `lock.read` with the joint ledger of the listing already made
+def lock.read.joined(
+  rd: W.Read,
+  jj: J.Joint,
+  +at: String,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +listing: LW.Listing,
+  +lock: String,
+  rs: List<&2, LW.Reply>
+) -> Lock:
+  match rd:
+    case W.Lone{}:
+      Lock{U.Alone{}, world(at, Some{book}, listing, rs)}
+    case W.Bad{why}:
+      Stop{why}
+    case W.Root{+spec}:
+      lock.joint(jj, at, book, spec, fs, listing, lock, rs)
+
+# `lock.of`, taking a joint ledger made of the same files in place of making it
+def lock.same(same: Bool, jj: J.Joint, lg: Ledgers, root: Rooted, rs: List<&2, LW.Reply>) -> Lock:
+  match same:
+    case False{}:
+      lock.of(lg, root, rs)
+    case True{}:
+      Ledgers{+book, +fs} = lg
+      Rooted{+at, _rel, _book, _found, +listing, +lock} = root
+      lock.read.joined(W.spec.of(Book.text(book)), jj, at, book, fs, listing, lock, rs)
+
+# `lock.of`, given what a cascade kept (laws/WorkspaceAddJoinedOnce.bend)
+def lock.kept(kp: Mv.Joined, lg: Ledgers, +root: Rooted, rs: List<&2, LW.Reply>) -> Lock:
+  match kp:
+    case Mv.Unjoined{}:
+      lock.of(lg, root, rs)
+    case Mv.Joined{files, jj}:
+      lock.same(files.same(files, J.files(rooted.listing(root))), jj, lg, root, rs)
+
 # a refusal, with no effect
 def stop(+why: String) -> LP.Plan:
   LP.Plan{[], LP.Refused{why}}
@@ -447,6 +498,33 @@ def swaps.on(ss: List<&2, Upg.Swap>, +lg: Ledgers, +listing: LW.Listing, +lock: 
 # of every other ledger, and the members they move in turn
 def add.swaps.of(+root: Rooted, own: List<&2, Upg.Swap>, +ch: Sp.Change, +lg: Ledgers) -> List<&2, Upg.Swap>:
   swaps.on(Mvs.join(own, swaps.of(rooted.ledgers(root), ch)), lg, rooted.listing(root), rooted.lock(root))
+
+# the moves an add makes of import lines, and the joint ledger of the files
+# they leave when the cascade's last is of those
+type Turned is Data:
+  Turned{swaps: List<&2, Upg.Swap>, joined: Mv.Joined}
+
+def turned.swaps(tn: Turned) -> List<&2, Upg.Swap>:
+  Turned{ss, _joined} = tn
+  ss
+
+def turned.joined(tn: Turned) -> Mv.Joined:
+  Turned{_swaps, joined} = tn
+  joined
+
+# `swaps.on`, keeping that ledger (laws/WorkspaceAddJoinedOnce.bend)
+def turned.on(ss: List<&2, Upg.Swap>, +lg: Ledgers, +listing: LW.Listing, +lock: String) -> Turned:
+  match ss:
+    case []:
+      Turned{[], Mv.Unjoined{}}
+    case +hd <> +tl:
+      Ledgers{+book, +fs} = lg
+      +cd = Mv.cascade.kept(book, fs, J.files(Mvs.listing(hd <> tl, listing)), lock)
+      Turned{List.append(&2, Upg.Swap, hd <> tl, Mv.swaps(Mv.cascaded.moves(cd))), Mv.cascaded.joined(cd)}
+
+# `add.swaps.of`, likewise
+def add.turned(+root: Rooted, own: List<&2, Upg.Swap>, +ch: Sp.Change, +lg: Ledgers) -> Turned:
+  turned.on(Mvs.join(own, swaps.of(rooted.ledgers(root), ch)), lg, rooted.listing(root), rooted.lock(root))
 
 # what the import lines under the root move from and to
 def add.swaps(+root: Rooted, +aw: A.World) -> List<&2, Upg.Swap>:

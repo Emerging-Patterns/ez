@@ -285,6 +285,7 @@ import ./proofs/WalkKeepsHashesDistinct.bend as PWalkKeepsHashesDistinct
 import ./proofs/WalkPinsLedgerSources.bend as PWalkPinsLedgerSources
 import ./proofs/WorkspaceAddMovesMembers.bend as PWorkspaceAddMovesMembers
 import ./proofs/WorkspaceAddRefusalWritesNothing.bend as PWorkspaceAddRefusalWritesNothing
+import ./proofs/WorkspaceAddJoinedOnce.bend as PWorkspaceAddJoinedOnce
 import ./proofs/WorkspaceAddRemoveRelock.bend as PWorkspaceAddRemoveRelock
 import ./proofs/WorkspaceAddShares.bend as PWorkspaceAddShares
 import ./proofs/WorkspaceDoctorPerMember.bend as PWorkspaceDoctorPerMember
