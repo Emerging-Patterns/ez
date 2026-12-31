@@ -293,7 +293,7 @@ def Laws.start_needs_ledger(_ask):
   {==}
 
 def Laws.start_needs_parse(ask, _t, why, bad):
-  %bad : {S.read(ask, _) == S.Refused{"ez: error: " ++ why} : S.Start}
+  %bad : {S.read(ask, _) == S.Refused{M.said(why)} : S.Start}
   {==}
 
 def Laws.run_refusal_exits_one(_why, _program):

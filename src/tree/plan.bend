@@ -425,7 +425,7 @@ def step.view(gone: List<&2, String>, +view: View) -> Step:
 def step.read(ledger: M.Read, +ss: List<&2, T.Sect>, +files: List<&2, TW.Seen>) -> Step:
   match ledger:
     case M.Bad{why}:
-      Run{refuse("ez: " ++ M.show(M.Bad{why}))}
+      Run{refuse(M.said(why))}
     case M.Good{m}:
       step.view(lacks(files), view.of(m, ss, files))
 

@@ -175,7 +175,7 @@ def unpinned(+manifest: M.Manifest, +name: String) -> Bool:
 def src.read(led: M.Read, +world: TW.World) -> Src:
   match led:
     case M.Bad{why}:
-      NoSrc{"ez: error: " ++ why}
+      NoSrc{M.said(why)}
     case M.Good{+m}:
       src.pick(unpinned(m, TW.target(world)), M.tool.find(tools.of(m), TW.target(world)), world)
 
@@ -1123,7 +1123,7 @@ def decide.name(ok: Bool, +world: TW.World) -> Verdict:
 def decide.led(parsed: M.Read, +world: TW.World) -> Verdict:
   match parsed:
     case M.Bad{why}:
-      Stop{"ez: error: " ++ why}
+      Stop{M.said(why)}
     case M.Good{_m}:
       decide.name(name.ok(name.raw(world)), world)
 
@@ -1381,7 +1381,7 @@ def sync.lock(got: Maybe<&2, List<&2, T.Sect>>, +ts: List<&2, M.Cli>) -> Sync:
 def sync.read(led: M.Read, got: Maybe<&2, List<&2, T.Sect>>) -> Sync:
   match led:
     case M.Bad{why}:
-      SyncNo{"ez: error: " ++ why}
+      SyncNo{M.said(why)}
     case M.Good{m}:
       sync.lock(got, tools.of(m))
 

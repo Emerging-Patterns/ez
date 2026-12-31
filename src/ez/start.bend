@@ -81,7 +81,7 @@ def line(ask: Ask, +ledger: M.Manifest) -> List<&2, String>:
 def read(+ask: Ask, ledger: M.Read) -> Start:
   match ledger:
     case M.Bad{why}:
-      Refused{"ez: " ++ M.show(M.Bad{why})}
+      Refused{M.said(why)}
     case M.Good{+m}:
       Starts{line(ask, m)}
 

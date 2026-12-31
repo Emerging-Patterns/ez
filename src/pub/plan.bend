@@ -272,7 +272,7 @@ def led.named(+entry: String, got: Named) -> Led:
 def led.read(ledger: M.Read) -> Led:
   match ledger:
     case M.Bad{why}:
-      LedNo{"ez: " ++ M.show(M.Bad{why})}
+      LedNo{M.said(why)}
     case M.Good{m}:
       M.Manifest{_n, +e, _b, _h, +pa, +pv, _ds, _ts} = m
       led.named(Bool.pick(String, String.is_empty(e), "main.bend", e), naming(pa, pv))

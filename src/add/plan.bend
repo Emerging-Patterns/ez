@@ -393,7 +393,7 @@ def decide.place(place: Tgt.Place, +world: A.World) -> Verdict:
 def decide.read(read: M.Read, +world: A.World) -> Verdict:
   match read:
     case M.Bad{why}:
-      Stop{"ez: " ++ M.show(M.Bad{why})}
+      Stop{M.said(why)}
     case M.Good{_m}:
       decide.place(A.place(world), world)
 

@@ -174,7 +174,7 @@ def plan.has(has: Bool, +was: List<&2, M.Dep>, +led: M.Manifest, +name: String, 
 def plan.read(led: M.Read, +was: List<&2, M.Dep>, +name: String, +ignore: String) -> P.Plan:
   match led:
     case M.Bad{why}:
-      P.Plan{[], P.Refused{"ez: " ++ M.show(M.Bad{why})}}
+      P.Plan{[], P.Refused{M.said(why)}}
     case M.Good{+m}:
       plan.has(Bool.and(named(deps.of(m), name), Rend.renderable(Rend.remove(m, name))),
         was, m, name, ignore)

@@ -127,6 +127,11 @@ lines never use it: they use the hash, or the `hub` name. The sections list
 the packages this project imports directly. The rest of the closure is the
 lock's job.
 
+`[deps]` and `[tools]` hold sections and nothing else. A key with a value of its
+own there, as `ezjson = "ezjson@1.14.0.0"` or an inline table, a table that only
+holds tables, and a `deps` or `tools` that is no table are refused, naming the
+key and the section to write, and nothing is written.
+
 A section says what was asked for, and ez.lock.toml's `[deps.<name>]` says what
 it resolved to: the hash, the commit, the root, the NAR hash and the entry. A
 reader that needs one of those takes it from the lock's section of the same

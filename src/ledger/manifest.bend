@@ -5,6 +5,8 @@
 # hash and its origin.
 import Base
 import ../toml/toml.bend as T
+import emerging-eztoml@0.11.0.0/main.bend as E
+import ./sections.bend as S
 
 # where a package's bytes come from. A hub package needs nothing else, though
 # one added by its `<name>@<version>` keeps it, which is what its import lines
@@ -227,16 +229,18 @@ def read.go(ok: Bool, why: String, ss: List<&2, T.Sect>) -> Read:
 def read(+bad: String, +ss: List<&2, T.Sect>) -> Read:
   read.go(String.is_empty(bad), bad, ss)
 
-# the parsed document, taken apart
-def parse.go(toml: T.Toml) -> Read:
+# the parsed document, taken apart. `stray` is why a key of `[deps]` or
+# `[tools]` would be lost, which a syntax error comes before.
+def parse.go(toml: T.Toml, stray: String) -> Read:
   T.Toml{bad, _name, _pairs, sects} = toml
-  read(bad, sects)
+  read(S.first(bad, stray), sects)
 
 # what an ez.toml asks for, on its own. A dependency may have no hash here:
 # lock/book.bend reads the asks with the pins the lock holds, and every
 # command that needs a pin reads the ledger there.
 def parse(text: String) -> Read:
-  parse.go(T.parse(text))
+  +doc = E.parse(text)
+  parse.go(T.parse.of(doc), S.strays(E.root(doc)))
 
 # how a dependency reads on one line
 def show.source(src: Source) -> String:
@@ -266,6 +270,16 @@ def show.deps(ds: List<&2, Dep>) -> List<&2, String>:
 def show.m(manifest: Manifest) -> String:
   Manifest{n, e, _b, _h, _pa, _pv, ds, _ts} = manifest
   n ++ " " ++ e ++ " " ++ String.join(show.deps(ds), " ")
+
+# a reason without the `ez: ` a refusal of a dependency's table starts with,
+# for a line that already says whose it is
+def bare(+why: String) -> String:
+  Bool.pick(String, String.starts_with(why, "ez: "), String.drop(why, 4n), why)
+
+# the line a command refuses with: a syntax error is marked as one, and a
+# refusal of an entry that would be lost is said as it is
+def said(+why: String) -> String:
+  "ez: " ++ Bool.pick(String, String.starts_with(why, "ez: "), bare(why), "error: " ++ why)
 
 # the ledger, or the error, on one line
 def show(ledger: Read) -> String:

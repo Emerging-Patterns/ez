@@ -178,7 +178,7 @@ def decide.early(ok: Bool, +why: String, +world: A.World) -> Verdict:
 def decide.read(read: M.Read, +world: A.World) -> Verdict:
   match read:
     case M.Bad{why}:
-      Stop{"ez: " ++ M.show(M.Bad{why})}
+      Stop{M.said(why)}
     case M.Good{_m}:
       +e = early(world)
       decide.early(String.is_empty(e), e, world)
