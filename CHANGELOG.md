@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.62.0](https://github.com/Emerging-Patterns/ez/compare/v1.61.0...v1.62.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* ez remove in a workspace refuses when it would leave an import unnamed ([#288](https://github.com/Emerging-Patterns/ez/issues/288)) ([ac484e3](https://github.com/Emerging-Patterns/ez/commit/ac484e31b7ff749a0edd87ac75df7d9494c58f20))
+
 ## [1.61.0](https://github.com/Emerging-Patterns/ez/compare/v1.60.0...v1.61.0) (2026-12-31)
 
 
