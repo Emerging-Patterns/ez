@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.63.0](https://github.com/Emerging-Patterns/ez/compare/v1.62.0...v1.63.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* a value ez cannot write back is refused, never cut or changed ([#290](https://github.com/Emerging-Patterns/ez/issues/290)) ([846b487](https://github.com/Emerging-Patterns/ez/commit/846b487ef23b3968f0215f2476209713530dd1ab))
+
 ## [1.62.0](https://github.com/Emerging-Patterns/ez/compare/v1.61.0...v1.62.0) (2026-12-31)
 
 
