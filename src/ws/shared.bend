@@ -51,6 +51,31 @@ def fill(ds: List<&2, M.Dep>, pins: L.Pins) -> List<&2, M.Dep>:
   L.Pins{recs, _tools} = pins
   fill.all(ds, recs)
 
+# the records of these whose name the workspace shares
+def pins(recs: List<&2, M.Dep>, +shared: List<&2, M.Dep>) -> List<&2, M.Dep>:
+  match recs:
+    case []:
+      []
+    case +hd <> tl:
+      +rest = pins(tl, shared)
+      Bool.pick(List<&2, M.Dep>, has(shared, M.dep.name(hd)), hd <> rest, rest)
+
+# a ledger with `recs` ahead of the dependency records it is read with
+def ahead(recs: List<&2, M.Dep>, new: Book.Book) -> Book.Book:
+  Book.Book{text, dir, held} = new
+  L.Pins{ds, ts} = held
+  Book.Book{text, dir, L.Pins{List.append(&2, M.Dep, recs, ds), ts}}
+
+# the ledger a command leaves at the root, read with the pins `book`, the
+# root's as it was, has for the shared entries too: no section of the root need
+# take one, and an entry with no pin is an ask the lock cannot answer
+def left.over(new: Book.Book, held: L.Pins, +shared: List<&2, M.Dep>) -> Book.Book:
+  L.Pins{recs, _tools} = held
+  ahead(pins(recs, shared), new)
+
+def left.pinned(new: Book.Book, +book: Book.Book, +shared: List<&2, M.Dep>) -> Book.Book:
+  left.over(new, Book.held(book), shared)
+
 # ---------------------------------------------------------------------------
 # a section written out
 
