@@ -336,3 +336,80 @@ def left.along(at: Left, pool: List<&2, Al.Came>) -> Left:
       Refused{pl}
     case Relocking{edit, lk}:
       Relocking{edit, along(lk, pool)}
+
+# ---------------------------------------------------------------------------
+# a round as ez runs it: the same round, taking the lock's plan from the step
+# it took rather than planning it again (laws/AddRoundsPlanOnce.bend)
+
+# the plan of a lock that upgrades nothing, taken from the step already taken
+# on it
+def ran.still(st: LP.Step, lk: Rel.Lock) -> LP.Plan:
+  match st:
+    case LP.Run{pl}:
+      pl
+    case LP.Asking{_asks, _ups, _names}:
+      Rel.lock.plan(lk)
+
+# the same for any lock
+def ran.on(up: Bool, st: LP.Step, lk: Rel.Lock) -> LP.Plan:
+  match up:
+    case True{}:
+      Rel.lock.plan(lk)
+    case False{}:
+      ran.still(st, lk)
+
+# `Rel.lock.plan`, without planning again what the step on this lock already
+# planned (laws/AddRoundsPlanOnce.bend)
+def ran.plan(st: LP.Step, +lk: Rel.Lock) -> LP.Plan:
+  match lk:
+    case Rel.Stop{why}:
+      Rel.stop(why)
+    case Rel.Lock{+back, +world}:
+      ran.on(LW.args.upgrade(world), st, Rel.Lock{back, world})
+
+# `joined`, given the lock's plan
+def joined.on(
+  +ws: Rel.Ws,
+  +edit: LP.Plan,
+  moves: List<&2, LP.Effect>,
+  +hash: String,
+  +lk: Rel.Lock,
+  lock: LP.Plan
+) -> LP.Plan:
+  R.join(edit, placed(ws, lock), List.append(&2, LP.Effect, moves,
+    AR.notes.of(AR.held(Rel.lock.packs(lk), hash), hash)), AR.tail())
+
+# `round.lock`, with the plan the step holds
+def round.lock.now(
+  +st: LP.Step,
+  +ws: Rel.Ws,
+  +edit: LP.Plan,
+  +moves: List<&2, LP.Effect>,
+  +hash: String,
+  +lk: Rel.Lock
+) -> AR.Next:
+  AR.next.asks(R.asks(st), _u => joined.on(ws, edit, moves, hash, lk, ran.plan(st, lk)))
+
+# what the interpreter does next for an add that stands here
+def round.now(+ws: Rel.Ws, at: At) -> AR.Next:
+  match at:
+    case Open{_world, next}:
+      next
+    case Locking{+edit, +moves, +hash, +lk}:
+      round.lock.now(Rel.lock.step(lk), ws, edit, moves, hash, lk)
+
+# `left.joined`, given the lock's plan
+def left.on(ws: Rel.Ws, edit: LP.Plan, lock: LP.Plan) -> LP.Plan:
+  R.join(edit, placed(ws, lock), [], RR.tail())
+
+# the lock's step after a remove, with the plan the step holds
+def left.lock.now(+st: LP.Step, ws: Rel.Ws, edit: LP.Plan, +lk: Rel.Lock) -> RR.Next:
+  RR.next.asks(R.asks(st), _u => left.on(ws, edit, ran.plan(st, lk)))
+
+# what the interpreter does next for a remove that stands here
+def left.round.now(+ws: Rel.Ws, at: Left) -> RR.Next:
+  match at:
+    case Refused{pl}:
+      RR.Planned{pl}
+    case Relocking{+edit, +lk}:
+      left.lock.now(Rel.lock.step(lk), ws, edit, lk)

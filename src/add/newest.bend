@@ -140,6 +140,20 @@ def step.at(name: Bool, member: Bool, +pins: List<&2, M.Dep>, +world: A.World) -
 def step(here: Bool, member: Bool, +pins: List<&2, M.Dep>, +world: A.World) -> Step:
   step.at(Bool.and(bare(A.target(world)), Bool.not(here)), member, pins, world)
 
+# the step of a name that is one, or the target as it is, with what the
+# workspace says read only when it is
+def step.on(name: Bool, member: Unit -> Bool, pins: Unit -> List<&2, M.Dep>, +world: A.World) -> Step:
+  match name:
+    case True{}:
+      step.read(A.read(world), member(Unit{}), pins(Unit{}), world)
+    case False{}:
+      Go{A.target(world)}
+
+# `step`, asking what the workspace says only of a name
+# (laws/BareNameAddsNewest.bend): `member` and `pins` walk every member
+def step.when(here: Bool, member: Unit -> Bool, pins: Unit -> List<&2, M.Dep>, +world: A.World) -> Step:
+  step.on(Bool.and(bare(A.target(world)), Bool.not(here)), member, pins, world)
+
 # what the add does with the answer to its question, if it came
 def next.of(got: Maybe<&2, W.Answer>, +name: String, +hub: String) -> Step:
   match got:

@@ -18,6 +18,7 @@ import ../lock/up.bend as Up
 import ../lock/world.bend as LW
 import ./joint.bend as J
 import ./pin.bend as Pin
+import ../ez/target.bend as Tgt
 import ./relock.bend as Rel
 import ./workspace.bend as W
 
@@ -207,6 +208,27 @@ def member.named(at: Rel.Ws, +name: String) -> Bool:
       Rel.Rooted{_dir, _rel, book, found, listing, _lock} = root
       member.read(J.resolved(book, found, J.files(listing)), name)
 
+# the ref in a workspace: the one given when the joint ledger could not change
+# it, so that it is not made then, and else as its dependencies say
+def ref.open(
+  plain: Bool,
+  +dir: String,
+  +home: String,
+  +target: String,
+  +given: String,
+  deps: Unit -> List<&2, M.Dep>
+) -> String:
+  match plain:
+    case True{}:
+      given
+    case False{}:
+      Pin.ref(deps(Unit{}), dir, home, target, given)
+
+# whether no pin of the workspace can change the ref: the target is a hub
+# name, or a ref was given
+def ref.plain(+target: String, +given: String) -> Bool:
+  Bool.or(Tgt.aim.named(Tgt.aim(target)), Bool.not(String.is_empty(given)))
+
 # the ref `ez add <target> [ref]` goes on with: in a workspace, the pin the
 # workspace already records for the source (laws/WorkspaceOnePinPerSource.bend)
 def ref(at: Rel.Ws, +home: String, +target: String, +given: String) -> String:
@@ -215,4 +237,5 @@ def ref(at: Rel.Ws, +home: String, +target: String, +given: String) -> String:
       given
     case Rel.Inside{root}:
       Rel.Rooted{_dir, rel, book, found, listing, _lock} = root
-      Pin.ref(joint.deps(J.joint(book, found, J.files(listing))), W.segs.text(rel), home, target, given)
+      ref.open(ref.plain(target, given), W.segs.text(rel), home, target, given,
+        _u => joint.deps(J.joint(book, found, J.files(listing))))

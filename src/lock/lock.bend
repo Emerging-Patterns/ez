@@ -716,7 +716,7 @@ def names.sects(ns: List<&2, Name>) -> List<&2, T.Sect>:
     case []:
       []
     case +h <> +t:
-      [T.Sect{"names", file.pairs(K.files_of(name.files(h <> t)))}]
+      [T.Sect{"names", file.pairs(K.files.kept(name.files(h <> t)))}]
 
 # the packages a hub tool is built from: its own and every one that reaches,
 # under the name it is pinned by. A build of the tool needs these alone, so

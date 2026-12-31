@@ -23,3 +23,15 @@ law read_counted:
   for tree: K.Tree
   for at: String
   {K.lines.add(got, K.walk.fuel(files(tree))) == K.walk.fuel(files(K.tree.add(got, tree, at))) : Nat}
+
+# LAW: a text's count is the number of lines it splits into
+law lines_counted:
+  for text: String
+  {K.line.count(text) == List.length(&2, String, String.lines(text)) : Nat}
+
+# LAW: a walk of a checkout is the walk under the fuel of all its files,
+# although it counts only the files it needs
+law fuel_as_needed:
+  for +entry: String
+  for +fs: List<&2, K.Source>
+  {K.of(entry, fs) == K.of.fuel(K.walk.fuel(fs), entry, fs) : K.Walked}
