@@ -482,9 +482,36 @@ def keep.moves(+ms: List<&2, Mv.Shift>, +book: Book.Book, +fs: List<&2, J.Found>
   +jj = J.joint(book, fs, moved)
   Kept{jj, Mv.sources(moved), J.seeds(jj, J.tree(fs, moved)), Mv.edits(Mv.swaps(ms), files)}
 
-# what an upgrade keeps
+# what an upgrade keeps once it is known which members move before any line
+# is rewritten: with none, no round of the cascade moves one either, no file
+# changes, and the joint ledger the moves are weighed against is the one the
+# upgrade leaves, so it is made once
+def keep.first(
+  first: List<&2, Mv.Shift>,
+  cx: Mv.Ctx,
+  jj: J.Joint,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +world: LW.World
+) -> Kept:
+  match first:
+    case []:
+      +jj0 = jj
+      +files = files.of(world)
+      Kept{jj0, Mv.sources(files), J.seeds(jj0, J.tree(fs, files)), []}
+    case _h <> _t:
+      keep.moves(Mv.cascade(cx), book, fs, world)
+
+# what an upgrade keeps, from the joint ledger over the files as they are
+def keep.from(+jj: J.Joint, +book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
+  +old = Mv.locked(lock)
+  +base = Mv.now(jj)
+  +only = LW.args.only(world)
+  keep.first(Mv.moves(old, base, base, only), Mv.Ctx{book, fs, files.of(world), old, base, only}, jj, book, fs, world)
+
+# what an upgrade keeps (laws/WorkspaceUpgradeKeptOnce.bend)
 def keep(+book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
-  keep.moves(Mv.cascade(Mv.ctx(book, fs, files.of(world), lock, LW.args.only(world))), book, fs, world)
+  keep.from(J.joint(book, fs, files.of(world)), book, fs, lock, world)
 
 def kept.at(up: Bool, +book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
   match up:

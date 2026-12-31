@@ -8,7 +8,9 @@
 # put to what was kept. Each is what it was when every round made them again:
 # the step (`kept_step`), the World the lock plans on (`kept_plans_on`), the
 # plan that runs (`kept_runs_plan`) and that plan with its note
-# (`kept_note`). The plan that runs is made from the plan the last step
+# (`kept_note`). With no member moving, the rounds that find which members
+# move are not run, and what is kept is what they would have made
+# (`kept_is_cascade`). The plan that runs is made from the plan the last step
 # already made, so what an upgrade decides is decided once.
 #
 # This guarantee is proved over the pure steps. That the interpreter keeps
@@ -24,8 +26,14 @@ import ../src/lock/plan.bend as P
 import ../src/lock/heard.bend as H
 import ../src/lock/book.bend as Book
 import ../src/ws/up.bend as U
+import ../src/ws/joint.bend as J
+import ../src/ws/moved.bend as Mv
 import ../src/versions/said.bend as Said
 import ../src/lock/along.bend as Al
+
+# the moves of the cascade over a World's files. Law vocabulary.
+def cascaded(book: Book.Book, +fs: List<&2, J.Found>, lock: String, +world: W.World) -> List<&2, Mv.Shift>:
+  Mv.cascade(Mv.ctx(book, fs, U.files.of(world), lock, W.args.only(world)))
 
 # the plan the interpreter runs from what it kept when its step runs one, or
 # `other` when it asks instead. Law vocabulary: ez never calls it.
@@ -79,6 +87,15 @@ law kept_reads_args_and_files:
   for us: List<&2, Up.Reply>
   for us2: List<&2, Up.Reply>
   {U.kept(back, W.World{args, led, listing, rs, us}) == U.kept(back, W.World{args, led2, listing, rs2, us2}) : U.Kept}
+
+# LAW: what an upgrade keeps is what the rounds of the cascade make, though
+# with no member to move it runs none of them
+law kept_is_cascade:
+  for +book: Book.Book
+  for +fs: List<&2, J.Found>
+  for +lock: String
+  for +world: W.World
+  {U.keep(book, fs, lock, world) == U.keep.moves(cascaded(book, fs, lock, world), book, fs, world) : U.Kept}
 
 # LAW: a round's step from what was kept is the command's step
 law kept_step:

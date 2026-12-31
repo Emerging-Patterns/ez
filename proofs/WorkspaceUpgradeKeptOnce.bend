@@ -8,6 +8,10 @@ import ../src/lock/book.bend as Book
 import ../src/lock/lock.bend as L
 import ../src/relock/relock.bend as R
 import ../src/pkg/pkg.bend as K
+import ../src/check/str.bend as Str
+import ../src/check/eq.bend as Eq
+import ../src/ledger/upgrade.bend as Led
+import ../laws/RewriteKeepsOtherLines.bend as Lines
 import ../src/ledger/manifest.bend as M
 import ../src/ws/workspace.bend as WS
 import ../src/ws/joint.bend as J
@@ -22,18 +26,183 @@ import ../laws/LockChecksTreesOnce.bend as Heard
 import ../laws/StepRunsThePlan.bend as Steps
 import ../laws/WorkspaceUpgradeKeptOnce.bend as Laws
 
-def Laws.kept_reads_args_and_files(back, args, _led, _led2, listing, _rs, _rs2, _us, _us2):
+# LAW: nor does the World's ledger or its answers, whatever moves first
+law first_reads_files:
+  for first: List<&2, Mv.Shift>
+  for cx: Mv.Ctx
+  for +jj: J.Joint
+  for +book: Book.Book
+  for +fs: List<&2, J.Found>
+  for +args: W.Args
+  for led: Maybe<&2, Book.Book>
+  for led2: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for rs: List<&2, W.Reply>
+  for rs2: List<&2, W.Reply>
+  for us: List<&2, Up.Reply>
+  for us2: List<&2, Up.Reply>
+  {U.keep.first(first, cx, jj, book, fs, W.World{args, led, listing, rs, us})
+    == U.keep.first(first, cx, jj, book, fs, W.World{args, led2, listing, rs2, us2}) : U.Kept}
+
+def first_reads_files(first, _cx, _jj, _book, _fs, _args, _led, _led2, _listing, _rs, _rs2, _us, _us2):
+  match first:
+    case []:
+      {==}
+    case _h <> _t:
+      {==}
+
+def Laws.kept_reads_args_and_files(back, args, led, led2, listing, rs, rs2, us, us2):
   match back:
     case U.Alone{}:
       {==}
-    case U.Back{_book, _spec, _fs, _lock}:
+    case U.Back{+book, _spec, +fs, +lock}:
       match args:
-        case W.Args{up, _only, _here}:
+        case W.Args{up, +only, +here}:
           match up:
             case False{}:
               {==}
             case True{}:
-              {==}
+              +files = J.files(listing)
+              +jj = J.joint(book, fs, files)
+              +old = Mv.locked(lock)
+              +base = Mv.now(jj)
+              first_reads_files(Mv.moves(old, base, base, only), Mv.Ctx{book, fs, files, old, base, only}, jj, book, fs,
+                W.Args{True{}, only, here}, led, led2, listing, rs, rs2, us, us2)
+
+# ---------------------------------------------------------------------------
+# no member moves
+
+# LAW: no line of any list is named by no move
+law none_named:
+  for ls: List<&2, String>
+  {Lines.names.none.all([], ls) == True{} : Bool}
+
+def none_named(ls):
+  match ls:
+    case []:
+      {==}
+    case _h <> t:
+      none_named(t)
+
+# LAW: rewriting no move leaves a text as it was
+law text_still:
+  for +text: String
+  {Led.reimport.many([], text) == text : String}
+
+def text_still(text):
+  Lines.rewrite_nothing_named([], text, none_named(String.lines(text)))
+
+# LAW: and every file
+law files_still:
+  for fs: List<&2, K.Source>
+  {Mv.rewrite([], fs) == fs : List<&2, K.Source>}
+
+def files_still(fs):
+  match fs:
+    case []:
+      {==}
+    case K.Source{+at, +text} <> +t:
+      %Equal.sym(String, Led.reimport.many([], text), text, text_still(text))
+        : {K.Source{at, _} <> Mv.rewrite([], t) == K.Source{at, text} <> t : List<&2, K.Source>}
+      Equal.cong(List<&2, K.Source>, List<&2, K.Source>, xs => K.Source{at, text} <> xs, Mv.rewrite([], t), t,
+        files_still(t))
+
+# LAW: so there is no file to write
+law no_edits:
+  for fs: List<&2, K.Source>
+  {Mv.edits([], fs) == [] : List<&2, P.Effect>}
+
+def no_edits(fs):
+  match fs:
+    case []:
+      {==}
+    case K.Source{+at, +text} <> +t:
+      %Equal.sym(String, Led.reimport.many([], text), text, text_still(text))
+        : {Mv.edit.put(Bool.not(String.eq(_, text)), at, _, Mv.edits([], t)) == [] : List<&2, P.Effect>}
+      %Equal.sym(Bool, String.eq(text, text), True{}, Eq.string_eq_self(text))
+        : {Mv.edit.put(Bool.not(_), at, text, Mv.edits([], t)) == [] : List<&2, P.Effect>}
+      no_edits(t)
+
+# LAW: with no member moving over the files as they are, a round of the
+# cascade moves none, so the cascade ends where it starts
+law cascade_still:
+  for fuel: Nat
+  for +book: Book.Book
+  for +fs: List<&2, J.Found>
+  for +files: List<&2, K.Source>
+  for +old: List<&2, Mv.Held>
+  for +only: String
+  for +e: {Mv.moves(old, Mv.now(J.joint(book, fs, files)), Mv.now(J.joint(book, fs, files)), only) == []
+    : List<&2, Mv.Shift>}
+  {Mv.cascade.go(fuel, Mv.Ctx{book, fs, files, old, Mv.now(J.joint(book, fs, files)), only}, []) == []
+    : List<&2, Mv.Shift>}
+
+def cascade_still(fuel, book, fs, files, old, only, e):
+  match fuel:
+    case 0n:
+      {==}
+    case 1n+f:
+      +base = Mv.now(J.joint(book, fs, files))
+      +cx : Mv.Ctx = Mv.Ctx{book, fs, files, old, base, only}
+      %Equal.sym(List<&2, K.Source>, Mv.rewrite([], files), files, files_still(files))
+        : {Mv.cascade.pick(Mv.moves.eq([], Mv.moves(old, Mv.now(J.joint(book, fs, _)), base, only)), [],
+          _u => Mv.cascade.go(f, cx, Mv.moves(old, Mv.now(J.joint(book, fs, _)), base, only))) == []
+          : List<&2, Mv.Shift>}
+      %Equal.sym(List<&2, Mv.Shift>, Mv.moves(old, base, base, only), [], e)
+        : {Mv.cascade.pick(Mv.moves.eq([], _), [], _u => Mv.cascade.go(f, cx, _)) == [] : List<&2, Mv.Shift>}
+      {==}
+
+# LAW: what an upgrade keeps once it knows the first moves is what the
+# cascade's moves make
+law first_is_cascade:
+  for first: List<&2, Mv.Shift>
+  for +book: Book.Book
+  for +fs: List<&2, J.Found>
+  for +lock: String
+  for +world: W.World
+  for e: {first == Mv.moves(Mv.locked(lock), Mv.now(J.joint(book, fs, U.files.of(world))),
+    Mv.now(J.joint(book, fs, U.files.of(world))), W.args.only(world)) : List<&2, Mv.Shift>}
+  {U.keep.first(first,
+      Mv.Ctx{book, fs, U.files.of(world), Mv.locked(lock), Mv.now(J.joint(book, fs, U.files.of(world))),
+        W.args.only(world)},
+      J.joint(book, fs, U.files.of(world)), book, fs, world)
+    == U.keep.moves(Laws.cascaded(book, fs, lock, world), book, fs, world) : U.Kept}
+
+def first_is_cascade(first, book, fs, lock, world, e):
+  match first:
+    case _h <> _t:
+      {==}
+    case []:
+      +files = U.files.of(world)
+      +jj = J.joint(book, fs, files)
+      +old = Mv.locked(lock)
+      +base = Mv.now(jj)
+      +only = W.args.only(world)
+      +none : {Mv.moves(old, base, base, only) == [] : List<&2, Mv.Shift>} =
+        Equal.sym(List<&2, Mv.Shift>, [], Mv.moves(old, base, base, only), e)
+      +still : {Laws.cascaded(book, fs, lock, world) == [] : List<&2, Mv.Shift>} =
+        Equal.trans(List<&2, Mv.Shift>, Laws.cascaded(book, fs, lock, world),
+        Mv.cascade.go((List.length(&2, Mv.Held, old) + 1n : Nat), Mv.Ctx{book, fs, files, old, base, only}, []), [],
+        Equal.cong(List<&2, Mv.Shift>, List<&2, Mv.Shift>,
+          ms => Mv.cascade.go((List.length(&2, Mv.Held, old) + 1n : Nat), Mv.Ctx{book, fs, files, old, base, only}, ms),
+          Mv.moves(old, base, base, only), [], none),
+        cascade_still((List.length(&2, Mv.Held, old) + 1n : Nat), book, fs, files, old, only, none))
+      %Equal.sym(List<&2, Mv.Shift>, Laws.cascaded(book, fs, lock, world), [], still)
+        : {U.Kept{jj, Mv.sources(files), J.seeds(jj, J.tree(fs, files)), []} == U.keep.moves(_, book, fs, world)
+          : U.Kept}
+      %Equal.sym(List<&2, K.Source>, Mv.rewrite([], files), files, files_still(files))
+        : {U.Kept{jj, Mv.sources(files), J.seeds(jj, J.tree(fs, files)), []}
+          == U.Kept{J.joint(book, fs, _), Mv.sources(_), J.seeds(J.joint(book, fs, _), J.tree(fs, _)),
+            Mv.edits([], files)} : U.Kept}
+      %Equal.sym(List<&2, P.Effect>, Mv.edits([], files), [], no_edits(files))
+        : {U.Kept{jj, Mv.sources(files), J.seeds(jj, J.tree(fs, files)), []}
+          == U.Kept{jj, Mv.sources(files), J.seeds(jj, J.tree(fs, files)), _} : U.Kept}
+      {==}
+
+def Laws.kept_is_cascade(book, fs, lock, world):
+  +jj = J.joint(book, fs, U.files.of(world))
+  +base = Mv.now(jj)
+  first_is_cascade(Mv.moves(Mv.locked(lock), base, base, W.args.only(world)), book, fs, lock, world, {==})
 
 # LAW: the World an upgrade keeps is the one it would have made, whatever
 # moves
@@ -63,7 +232,12 @@ def Laws.kept_plans_on(back, world):
                   {==}
                 case True{}:
                   +w : W.World = W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}
-                  kept_world(Mv.cascade(Mv.ctx(book, fs, U.files.of(w), lock, only)), book, fs, w)
+                  +ms = Mv.cascade(Mv.ctx(book, fs, U.files.of(w), lock, only))
+                  +back : U.Back = U.Back{book, spec, fs, lock}
+                  %Equal.sym(U.Kept, U.keep(book, fs, lock, w), U.keep.moves(ms, book, fs, w),
+                    Laws.kept_is_cascade(book, fs, lock, w))
+                    : {U.plans.kept(_, back, w) == U.plans.on(back, w) : W.World}
+                  kept_world(ms, book, fs, w)
 
 # LAW: the answers kept beside a World are its answers with the members'
 # after them
@@ -142,7 +316,12 @@ def Laws.kept_step(back, hw):
                     H.World{W.Args{False{}, only, here}, ledger, listing, hs, ups})
                 case True{}:
                   +h : H.World = H.World{W.Args{True{}, only, here}, ledger, listing, hs, ups}
-                  kept_step_up(Mv.cascade(Mv.ctx(book, fs, U.files.of(H.world(h)), lock, only)), book, fs, h)
+                  +ms = Mv.cascade(Mv.ctx(book, fs, U.files.of(H.world(h)), lock, only))
+                  +back : U.Back = U.Back{book, spec, fs, lock}
+                  %Equal.sym(U.Kept, U.keep(book, fs, lock, H.world(h)), U.keep.moves(ms, book, fs, H.world(h)),
+                    Laws.kept_is_cascade(book, fs, lock, H.world(h)))
+                    : {U.step.kept(_, back, h) == U.step(back, H.world(h)) : P.Step}
+                  kept_step_up(ms, book, fs, h)
 
 # LAW: a plan refuses when what was decided for it is a refusal
 law made_refuses:
@@ -229,6 +408,10 @@ def kept_back_ran(st, book, spec, fs, lock, only, here, ledger, listing, replies
     case P.Run{+pl}:
       +w : W.World = W.World{W.Args{True{}, only, here}, ledger, listing, replies, ups}
       +ms = Mv.cascade(Mv.ctx(book, fs, U.files.of(w), lock, only))
+      +back : U.Back = U.Back{book, spec, fs, lock}
+      %Equal.sym(U.Kept, U.keep(book, fs, lock, w), U.keep.moves(ms, book, fs, w),
+        Laws.kept_is_cascade(book, fs, lock, w))
+        : {U.ran.kept(_, back, pl, w) == U.plan(back, w) : P.Plan}
       ran_up_same(pl, ms, book, spec, fs, lock, w,
         Equal.trans(P.Plan, pl, P.plan(w2), P.plan(U.up.world(U.up.moves(ms, book, fs, w))), e,
           Equal.cong(W.World, P.Plan, x => P.plan(x), w2, U.up.world(U.up.moves(ms, book, fs, w)), m)))
