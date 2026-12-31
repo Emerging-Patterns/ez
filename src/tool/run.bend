@@ -1,6 +1,7 @@
 # tool/run: the interpreter for `ez tool run`, `install`, `upgrade` and
 # `sync`. It reads the directory it runs in, the variables, the bend on the
-# PATH, and the project's ez.toml and ez.lock.toml into a World, then loops:
+# PATH, and the project's ez.toml and ez.lock.toml, or the workspace's
+# (ws/tools.bend), into a World, then loops:
 # it asks the planner (tool/plan.bend) what is still open, answers each
 # question by IO, and adds the answers to the World, until nothing is left
 # to ask. Then it runs the plan: the checkout laid, the binary built or
@@ -30,6 +31,8 @@ import ../lock/run.bend as Run
 import ../lock/plan.bend as LP
 import ../lock/up.bend as Up
 import ../ws/up.bend as WsUp
+import ../ws/run.bend as WsRun
+import ../ws/tools.bend as WsTools
 import ../relock/relock.bend as Relock
 import ../git/git.bend as Git
 import ../fetch/run.bend as FetchRun
@@ -389,15 +392,30 @@ def go(  # noqa: L001 IO driver
   +world = TW.start(act, target, want, here, vars, bend, led, lock)
   begun(Named.begin(world), world)
 
+# the command, over the ledger and lock it reads, or why there is none
+def read.then(
+  got: WsTools.Read,
+  act: TW.Act,
+  +target: String,
+  +want: String,
+  +here: String,
+  +vars: TW.Env,
+  +bend: String
+) -> IO(Unit):
+  match got:
+    case WsTools.Read{led, lock}:
+      go(act, target, want, here, vars, bend, led, lock)
+    case WsTools.Stop{why}:
+      IO.die(Unit, 1, why)
+
 # `ez tool run [--entry <file>] <target> [-- args…]`, `install` and `upgrade`
 def run(act: TW.Act, +target: String, +want: String) -> IO(Unit):  # noqa: L001 IO entry of the command
   do IO<Unit>:
     +pwd : String <- R.exec(["pwd"])
     +vars : TW.Env <- env()
     +bend : String <- bend.is()
-    led : Maybe<&2, String> <- F.read("ez.toml")
-    lock : Maybe<&2, String> <- F.read("ez.lock.toml")
-    go(act, target, want, String.trim(R.text(pwd)), vars, bend, led, lock)
+    files : WsTools.Files <- WsRun.tool.files()
+    read.then(WsTools.read(Some{target}, files), act, target, want, String.trim(R.text(pwd)), vars, bend)
 
 # every name a sync installs, in turn
 def sync.all(
@@ -430,12 +448,20 @@ def sync.go(
     sync.all(TP.sync.names(synced), here, vars, bend, led, lock)
     Run.end(TP.sync.outcome(synced))
 
-# `ez tool sync`: every pin the ledger names, installed at its lock rev
+# a sync over the ledger and lock it reads, or refused for why there is none
+def sync.read(got: WsTools.Read, +here: String, +vars: TW.Env, +bend: String) -> IO(Unit):
+  match got:
+    case WsTools.Read{+led, +lock}:
+      sync.go(TP.sync(led, lock), here, vars, bend, led, lock)
+    case WsTools.Stop{why}:
+      sync.go(TP.SyncNo{why}, here, vars, bend, None{}, None{})
+
+# `ez tool sync`: every pin the ledger names, or, in a workspace, every
+# ledger names, installed at its lock rev
 def sync() -> IO(Unit):  # noqa: L001 IO entry of the command
   do IO<Unit>:
     +pwd : String <- R.exec(["pwd"])
     +vars : TW.Env <- env()
     +bend : String <- bend.is()
-    +led : Maybe<&2, String> <- F.read("ez.toml")
-    +lock : Maybe<&2, String> <- F.read("ez.lock.toml")
-    sync.go(TP.sync(led, lock), String.trim(R.text(pwd)), vars, bend, led, lock)
+    files : WsTools.Files <- WsRun.tool.files()
+    sync.read(WsTools.read(None{}, files), String.trim(R.text(pwd)), vars, bend)

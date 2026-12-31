@@ -781,6 +781,9 @@ it installs any, then builds and links each at the lock rev. It runs one
 install per pin, so a later install that refuses leaves the earlier ones
 installed, as `cargo install a b` does.
 
+In a [workspace](#workspaces) the pins are those of every member's ledger and
+the root's.
+
 ### What a target builds
 
 A target resolves to a commit or to a hub package:
@@ -1134,6 +1137,17 @@ From any member:
 | `ez add`, `ez remove` | the member's own ledger, then the root's `ez.lock.toml` |
 | `ez check`, `ez build`, `ez run` | the member's own entry, with `BEND_LIB` at the root's `.ez/lib` |
 | `ez publish` | the member's own package, judged against the root's lock |
+| `ez tool run`, `install`, `upgrade`, `sync` | the pins of the root's ledger and every member's, and the root's lock |
+
+The tool commands read every pin of the workspace from its root or any
+member, so `ez tool run <name>` finds a tool whichever ledger pins it, and
+`ez tool sync` links the same tools from each. The program runs in the
+directory you gave the command in, and a relative path target is read from
+there. Two pins of the name asked about that differ, or for `sync` of any
+name, are refused, naming both ledgers, and a pin edited since the lock was
+made is refused, naming its ledger. A target that no ledger pins works as it
+does in a project of its own, except that the hub for `name@version` is the
+one the root's ledger names (`laws/WorkspaceToolPins.bend`).
 
 The lock is planned from every member's ledger joined: the root's
 `[package]`, then every dependency and tool of the root and each member. Two

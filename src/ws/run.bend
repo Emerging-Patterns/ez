@@ -23,6 +23,7 @@ import ../lock/lock.bend as L
 import ../lock/book.bend as Book
 import ./doctor.bend as Doc
 import ./relock.bend as Rel
+import ./tools.bend as Tools
 
 # what the search found, and the top of the checkout it searched from
 type Searched is Data:  # noqa: L001 carried between the IO driver's steps
@@ -381,6 +382,52 @@ def book.here() -> IO(Maybe<&2, Book.Book>):
     mm : Maybe<&2, String> <- F.read("ez.toml")
     st : Searched <- search()
     book.searched(st, mm)
+
+# ---------------------------------------------------------------------------
+# what `ez tool run`, `install`, `upgrade` and `sync` read
+# (laws/WorkspaceToolPins.bend)
+
+# a workspace root's ledger, its lock and every other ez.toml git lists under
+# it, once git listed them
+def tool.listed(ok: Bool, +at: String, +out: String) -> IO(Tools.Files):
+  match ok:
+    case True{}:
+      do IO<Tools.Files>:
+        mm : Maybe<&2, String> <- F.read(at ++ "/ez.toml")
+        +lk : Maybe<&2, String> <- F.read(at ++ "/ez.lock.toml")
+        fs : List<&2, J.Found> <- read.under(at, Args.nonempty(String.lines(out)), Tools.pins(lk))
+        return Tools.Rooted{F.text_of(mm), lk, fs}
+    case False{}:
+      IO.pure(Tools.Files, Tools.Unreadable{
+        "ez: a workspace's tools are read from the ez.toml files git tracks, and git could not list them: " ++
+          String.trim(out)})
+
+# the files where the search says they are
+def tool.at(at: Tools.At) -> IO(Tools.Files):
+  match at:
+    case Tools.Mine{}:
+      do IO<Tools.Files>:
+        mm : Maybe<&2, String> <- F.read("ez.toml")
+        lk : Maybe<&2, String> <- F.read("ez.lock.toml")
+        return Tools.Own{mm, lk}
+    case Tools.Under{+dir}:
+      do IO<Tools.Files>:
+        +out : String <- Sn.exec(["git", "-C", dir, "-c", "core.quotepath=off", "ls-files", "--",
+          ":(glob)**/ez.toml"])
+        tool.listed(Sn.ok(out), dir, Sn.text(out))
+    case Tools.Nowhere{why}:
+      IO.pure(Tools.Files, Tools.Unreadable{why})
+
+# once the search was made
+def tool.searched(st: Searched) -> IO(Tools.Files):
+  Searched{+top, found} = st
+  tool.at(Tools.at(top, found))
+
+# what a tool command run here reads
+def tool.files() -> IO(Tools.Files):
+  do IO<Tools.Files>:
+    st : Searched <- search()
+    tool.searched(st)
 
 # ---------------------------------------------------------------------------
 # `ez doctor` at a workspace root

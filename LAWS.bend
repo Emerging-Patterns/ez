@@ -314,6 +314,7 @@ import ./laws/WorkspaceMembersChosen.bend as WorkspaceMembersChosen
 import ./laws/WorkspaceOnePinPerSource.bend as WorkspaceOnePinPerSource
 import ./laws/WorkspaceRemoveRefusalWritesNothing.bend as WorkspaceRemoveRefusalWritesNothing
 import ./laws/WorkspaceRootFound.bend as WorkspaceRootFound
+import ./laws/WorkspaceToolPins.bend as WorkspaceToolPins
 import ./laws/WorkspaceUpgradeRefusalWritesNothing.bend as WorkspaceUpgradeRefusalWritesNothing
 import ./laws/WorkspaceUpgradeWritesJointLock.bend as WorkspaceUpgradeWritesJointLock
 import ./laws/WrittenLedgerIsAsks.bend as WrittenLedgerIsAsks

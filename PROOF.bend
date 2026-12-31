@@ -290,6 +290,7 @@ import ./proofs/WorkspaceMembersChosen.bend as PWorkspaceMembersChosen
 import ./proofs/WorkspaceOnePinPerSource.bend as PWorkspaceOnePinPerSource
 import ./proofs/WorkspaceRemoveRefusalWritesNothing.bend as PWorkspaceRemoveRefusalWritesNothing
 import ./proofs/WorkspaceRootFound.bend as PWorkspaceRootFound
+import ./proofs/WorkspaceToolPins.bend as PWorkspaceToolPins
 import ./proofs/WorkspaceUpgradeRefusalWritesNothing.bend as PWorkspaceUpgradeRefusalWritesNothing
 import ./proofs/WorkspaceUpgradeWritesJointLock.bend as PWorkspaceUpgradeWritesJointLock
 import ./proofs/WrittenLedgerIsAsks.bend as PWrittenLedgerIsAsks
