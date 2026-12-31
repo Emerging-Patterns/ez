@@ -41,6 +41,7 @@ import ./world.bend as A
 import ../ws/run.bend as WsRun
 import ../ws/folded.bend as Fold
 import ./relock.bend as AR
+import ./rekeyed.bend as Rk
 import ../ws/relock.bend as Rel
 import ../ws/rounds.bend as Rd
 import ../ws/opened.bend as O
@@ -74,8 +75,9 @@ def loop.end(
     case Al.Stays{}:
       do IO<Unit>:
         was : Maybe<&2, String> <- F.read(Said.path(ws))
-        Run.exec.plan(lib, Fold.folded(real, Fold.share(flag, hash.at(at), real),
-          Said.added(ws, at, F.text_of(was), pl)))
+        own : Maybe<&2, String> <- F.read("ez.toml")
+        Run.exec.plan(lib, Rk.rekeyed(real, F.text_of(own), Fold.folded(real, Fold.share(flag, hash.at(at), real),
+          Said.added(ws, at, F.text_of(was), pl))))
     case Al.Moves{world, known}:
       go(Stands{Rd.at.onto(at, world), known})
 

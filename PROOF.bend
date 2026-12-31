@@ -314,3 +314,4 @@ import ./proofs/WrittenLedgerIsAsks.bend as PWrittenLedgerIsAsks
 import ./proofs/WrittenLedgerReadsBack.bend as PWrittenLedgerReadsBack
 import ./proofs/RewriteKeepsTheLedger.bend as PRewriteKeepsTheLedger
 import ./proofs/DependencyKeepsItsPlace.bend as PDependencyKeepsItsPlace
+import ./proofs/ReplacedKeyIsSaid.bend as PReplacedKeyIsSaid

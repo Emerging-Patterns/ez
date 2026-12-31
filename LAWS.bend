@@ -338,3 +338,4 @@ import ./laws/WrittenLedgerIsAsks.bend as WrittenLedgerIsAsks
 import ./laws/WrittenLedgerReadsBack.bend as WrittenLedgerReadsBack
 import ./laws/RewriteKeepsTheLedger.bend as RewriteKeepsTheLedger
 import ./laws/DependencyKeepsItsPlace.bend as DependencyKeepsItsPlace
+import ./laws/ReplacedKeyIsSaid.bend as ReplacedKeyIsSaid
