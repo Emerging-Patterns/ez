@@ -35,25 +35,29 @@ def Laws.root_written_for_entry(mm, joint, spec, next, off):
     : {Bool.not(_) == True{} : Bool}
   {==}
 
-def Laws.section_folds_back(was, shared, dir, dep, hit):
-  %Equal.sym(Bool, Bool.and(Fold.takes.had(was, M.dep.name(dep)), Fold.stays(shared, dir, dep)), True{}, hit)
+def Laws.section_folds_back(was, shared, dir, own, key, dep, hit):
+  %Equal.sym(Bool,
+    Bool.and(Bool.or(Fold.takes.had(was, M.dep.name(dep)), Bool.or(own, String.eq(M.dep.name(dep), key))),
+      Fold.stays(shared, dir, dep)), True{}, hit)
     : {Fold.fold.at(_, dep) == M.Dep{M.dep.name(dep), "", "", M.Member{"", ""}} : M.Dep}
   {==}
 
-def Laws.section_left(was, shared, dir, dep, miss):
-  %Equal.sym(Bool, Bool.and(Fold.takes.had(was, M.dep.name(dep)), Fold.stays(shared, dir, dep)), False{}, miss)
+def Laws.section_left(was, shared, dir, own, key, dep, miss):
+  %Equal.sym(Bool,
+    Bool.and(Bool.or(Fold.takes.had(was, M.dep.name(dep)), Bool.or(own, String.eq(M.dep.name(dep), key))),
+      Fold.stays(shared, dir, dep)), False{}, miss)
     : {Fold.fold.at(_, dep) == dep : M.Dep}
   {==}
 
 def Laws.fold_refuses(_why, _fs, _run, _es, _names, _outcome):
   {==}
 
-def Laws.alone_unfolded(_pl):
+def Laws.alone_unfolded(_share, _pl):
   {==}
 
 def Laws.unshared_unfolded(root, pl, none):
   %Equal.sym(Bool, Fold.none(root), True{}, none)
-    : {Fold.fold.root(_, root, pl) == pl : LP.Plan}
+    : {Fold.fold.root(Bool.and(_, True{}), root, Fold.No{}, pl) == pl : LP.Plan}
   {==}
 
 def Laws.unshared_as_it_is(root, none):

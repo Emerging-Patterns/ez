@@ -72,7 +72,9 @@ def spec.add() -> Shake.Sub:
         False{}, None{}, []),
       Shake.many("package", None{}, Some{"package"},
         "the package of the repository to record, by its name; may be given more than once",
-        False{}, None{}, [])
+        False{}, None{}, []),
+      Shake.flag("workspace", None{}, Some{"workspace"},
+        "share it with the workspace: the root's ez.toml names the version once")
     ], [])
 
 # `ez lock`: `--upgrade` and the one package it may be limited to

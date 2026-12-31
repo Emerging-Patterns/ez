@@ -8,6 +8,9 @@
 # the plan with the lock's effect runner (`Run.exec.plan`), which exits 1 with
 # the reason when the plan refuses. It decides nothing; that it reads and
 # executes faithfully is trusted in ez/app.bend.
+# Trusted, not proved: in a workspace the plan is passed through
+# `Fold.removed` (ws/folded.bend) before it is run, which takes a shared
+# entry out when the plan leaves no ledger taking it.
 import Base
 import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
@@ -25,6 +28,7 @@ import ../ws/relock.bend as Rel
 import ../ws/opened.bend as O
 import ../ws/rounds.bend as Rd
 import ../ws/run.bend as WsRun
+import ../ws/folded.bend as Fold
 import ../versions/said.bend as Said
 
 # where the loop stands: the remove, and what is known of the packages that
@@ -37,6 +41,7 @@ def loop.end(
   mv: Al.Moved,
   +lib: String,
   +ws: Rel.Ws,
+  +name: String,
   left: Rd.Left,
   pl: P.Plan,
   go: At -> IO(Unit)
@@ -45,7 +50,7 @@ def loop.end(
     case Al.Stays{}:
       do IO<Unit>:
         was : Maybe<&2, String> <- F.read(Said.path(ws))
-        Run.exec.plan(lib, Said.removed(ws, left, F.text_of(was), pl))
+        Run.exec.plan(lib, Fold.removed(ws, name, Said.removed(ws, left, F.text_of(was), pl)))
     case Al.Moves{world, known}:
       go(At{Rd.left.onto(left, world), known})
 
@@ -56,6 +61,7 @@ def loop.step(
   +lib: String,
   +line: Net.Line,
   +ws: Rel.Ws,
+  +name: String,
   at: At,
   go: At -> IO(Unit)
 ) -> IO(Unit):
@@ -69,7 +75,7 @@ def loop.step(
       At{+left, known} = at
       do IO<Unit>:
         mv : Al.Moved <- Run.along.read(Rd.left.reads(left), lib, line, pl, known)
-        loop.end(mv, lib, ws, left, pl, go)
+        loop.end(mv, lib, ws, name, left, pl, go)
 
 # the planner's step where the loop stands
 def at.step(+ws: Rel.Ws, at: At) -> RR.Next:
@@ -83,21 +89,22 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
   +lib: String,
   +line: Net.Line,
   +ws: Rel.Ws,
+  +name: String,
   +at: At
 ) -> IO(Unit):
   match fuel:
     case 0n:
       IO.die(Unit, 1, "ez: ez remove kept asking questions")
     case 1n+f:
-      loop.step(at.step(ws, at), lib, line, ws, at, now => loop(f, lib, line, ws, now))
+      loop.step(at.step(ws, at), lib, line, ws, name, at, now => loop(f, lib, line, ws, name, now))
 
 # the loop, from the World the remove reads, with the packages the lock being
 # rewritten took along
-def run.from(+lib: String, +line: Net.Line, +ws: Rel.Ws, world: RR.World) -> IO(Unit):
+def run.from(+lib: String, +line: Net.Line, +ws: Rel.Ws, +name: String, world: RR.World) -> IO(Unit):
   do IO<Unit>:
     was : Maybe<&2, String> <- F.read(Said.path(ws))
     +pool : List<&2, Al.Came> <- IO.pure(List<&2, Al.Came>, Al.held.text(F.text_of(was)))
-    loop(Run.rounds(), lib, line, ws, At{Rd.left.along(Rd.left(ws, world), pool), Al.Known{pool, []}})
+    loop(Run.rounds(), lib, line, ws, name, At{Rd.left.along(Rd.left(ws, world), pool), Al.Known{pool, []}})
 
 # `ez remove <name>`
 def run(+name: String) -> IO(Unit):  # noqa: L001 IO entry of the command
@@ -110,5 +117,5 @@ def run(+name: String) -> IO(Unit):  # noqa: L001 IO entry of the command
     +ws : Rel.Ws <- WsRun.relock.ws()
     +line : Net.Line <- Net.fetch.line()
     +pins : L.Pins <- Pins.pins(lib, line, String.trim(R.text(pwd)), ws, led, ls)
-    run.from(lib, line, O.ws(ws, pins), RR.World{RP.World{name, O.own(led, pins), F.text_of(ig)},
+    run.from(lib, line, O.ws(ws, pins), name, RR.World{RP.World{name, O.own(led, pins), F.text_of(ig)},
       String.trim(R.text(pwd)), ls, []})

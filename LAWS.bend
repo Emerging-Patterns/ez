@@ -307,6 +307,7 @@ import ./laws/WalkPinsLedgerSources.bend as WalkPinsLedgerSources
 import ./laws/WorkspaceAddMovesMembers.bend as WorkspaceAddMovesMembers
 import ./laws/WorkspaceAddRefusalWritesNothing.bend as WorkspaceAddRefusalWritesNothing
 import ./laws/WorkspaceAddRemoveRelock.bend as WorkspaceAddRemoveRelock
+import ./laws/WorkspaceAddShares.bend as WorkspaceAddShares
 import ./laws/WorkspaceDoctorPerMember.bend as WorkspaceDoctorPerMember
 import ./laws/WorkspaceFetchChecksMembers.bend as WorkspaceFetchChecksMembers
 import ./laws/WorkspaceLocksOnce.bend as WorkspaceLocksOnce
@@ -314,6 +315,7 @@ import ./laws/WorkspaceMemberDependency.bend as WorkspaceMemberDependency
 import ./laws/WorkspaceMembersChosen.bend as WorkspaceMembersChosen
 import ./laws/WorkspaceOnePinPerSource.bend as WorkspaceOnePinPerSource
 import ./laws/WorkspaceRemoveRefusalWritesNothing.bend as WorkspaceRemoveRefusalWritesNothing
+import ./laws/WorkspaceRemoveSharedLast.bend as WorkspaceRemoveSharedLast
 import ./laws/WorkspaceRootFound.bend as WorkspaceRootFound
 import ./laws/WorkspaceSharedMoves.bend as WorkspaceSharedMoves
 import ./laws/WorkspaceSharedEveryEntry.bend as WorkspaceSharedEveryEntry

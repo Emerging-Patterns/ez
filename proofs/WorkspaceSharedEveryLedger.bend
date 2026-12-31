@@ -53,7 +53,7 @@ def Laws.other_member_passed(dir, mm, tl, name, no):
       == J.users(tl, name) : List<&2, String>}
   {==}
 
-def Laws.every_section_folded(was, shared, dir, d, tl):
+def Laws.every_section_folded(was, shared, dir, own, key, d, tl):
   {==}
 
 def Laws.every_section_judged(d, tl, shared, dir, no):
@@ -67,7 +67,7 @@ def Laws.every_section_judged(d, tl, shared, dir, no):
 def Laws.every_ledger_judged(dir, moved, text, here, tl):
   {==}
 
-def Laws.every_ledger_folded(b, tl, shared, spec, kept):
+def Laws.every_ledger_folded(b, tl, shared, spec, kept, run, key):
   {==}
 
 def Laws.every_ledger_beside(run, led, tl, es):
@@ -95,4 +95,28 @@ def Laws.kept_entry_not_named(d, tl, now, same):
   {==}
 
 def Laws.every_unused_noted(name, tl):
+  {==}
+
+def Laws.new_entry_named(was, d, tl, new):
+  %Equal.sym(Bool, Sh.has(was, M.dep.name(d)), False{}, new)
+    : {Bool.pick(List<&2, String>, _, Fold.names.new(was, tl), M.dep.name(d) <> Fold.names.new(was, tl))
+      == M.dep.name(d) <> Fold.names.new(was, tl) : List<&2, String>}
+  {==}
+
+def Laws.old_entry_not_named(was, d, tl, old):
+  %Equal.sym(Bool, Sh.has(was, M.dep.name(d)), True{}, old)
+    : {Bool.pick(List<&2, String>, _, Fold.names.new(was, tl), M.dep.name(d) <> Fold.names.new(was, tl))
+      == Fold.names.new(was, tl) : List<&2, String>}
+  {==}
+
+def Laws.own_ledger_looked_for(dir, book, wr, tl, run):
+  {==}
+
+def Laws.recorded_key_looked_for(d, tl, recs, hash):
+  {==}
+
+def Laws.every_line_compared(head, tl, line):
+  {==}
+
+def Laws.every_ledger_asked(dir, moved, text, why, tl, name):
   {==}

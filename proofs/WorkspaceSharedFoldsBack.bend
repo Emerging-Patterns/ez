@@ -276,10 +276,11 @@ def section.arm(shared, dir, dep, b, eb, took, plan, round):
         case True{}:
           section.folded(shared, dir, dep, eb, round)
 
-def Laws.section_declares_the_same(was, shared, dir, dep, plan, round):
-  section.arm(shared, dir, dep, Fold.stays(shared, dir, dep), {==}, Fold.takes.had(was, M.dep.name(dep)), plan, round)
+def Laws.section_declares_the_same(was, shared, dir, dep, own, key, plan, round):
+  section.arm(shared, dir, dep, Fold.stays(shared, dir, dep), {==},
+    Fold.taking(Fold.takes.had(was, M.dep.name(dep)), own, String.eq(M.dep.name(dep), key)), plan, round)
 
-def Laws.ledger_declares_the_same(ds, was, shared, dir, plan, round):
+def Laws.ledger_declares_the_same(ds, was, shared, dir, own, key, plan, round):
   match ds:
     case []:
       {==}
@@ -287,11 +288,11 @@ def Laws.ledger_declares_the_same(ds, was, shared, dir, plan, round):
       +one = Eq.not.true(Sh.takes(shared, hd), Eq.and.left(Bool.not(Sh.takes(shared, hd)), D.written(shared, tl), plan))
       %Equal.sym(Bool,
           Fold.same.decl(J.dep.at(dir, hd),
-            J.dep.at(dir, Sh.out.dep(shared, dir, Fold.fold.dep(was, shared, dir, hd)))),
-          True{}, Laws.section_declares_the_same(was, shared, dir, hd, one, round))
-        : {Bool.and(_, D.alike(dir, tl, Sh.out.deps(shared, dir, Fold.fold.deps(was, shared, dir, tl))))
+            J.dep.at(dir, Sh.out.dep(shared, dir, Fold.fold.dep(was, shared, dir, own, key, hd)))),
+          True{}, Laws.section_declares_the_same(was, shared, dir, hd, own, key, one, round))
+        : {Bool.and(_, D.alike(dir, tl, Sh.out.deps(shared, dir, Fold.fold.deps(was, shared, dir, own, key, tl))))
           == True{} : Bool}
-      Laws.ledger_declares_the_same(tl, was, shared, dir,
+      Laws.ledger_declares_the_same(tl, was, shared, dir, own, key,
         Eq.and.right(Bool.not(Sh.takes(shared, hd)), D.written(shared, tl), plan), round)
 
 def Laws.path_entry_rounds(dir, url, rev, tag, root, nar, vend, names, rel, kept, way):

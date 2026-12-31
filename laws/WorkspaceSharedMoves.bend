@@ -65,24 +65,31 @@ law root_written_for_entry:
   for off: {String.eq(UUp.spec.text(spec), UUp.spec.text(next)) == False{} : Bool}
   {UUp.root.moves(mm, joint, spec, next) == True{} : Bool}
 
-# LAW: a section that took the shared entry and is still of its version says
-# `workspace = true` again
+# LAW: a section that takes the shared entry and is still of its version says
+# `workspace = true` again: one that took it before, one in the ledger of a
+# command that shares, and one under the name that command shares
 law section_folds_back:
   for +was: List<&2, M.Dep>
   for +shared: List<&2, M.Dep>
   for +dir: String
+  for +own: Bool
+  for +key: String
   for +dep: M.Dep
-  for hit: {Bool.and(Fold.takes.had(was, M.dep.name(dep)), Fold.stays(shared, dir, dep)) == True{} : Bool}
-  {Fold.fold.dep(was, shared, dir, dep) == M.Dep{M.dep.name(dep), "", "", M.Member{"", ""}} : M.Dep}
+  for hit: {Bool.and(Bool.or(Fold.takes.had(was, M.dep.name(dep)), Bool.or(own, String.eq(M.dep.name(dep), key))),
+    Fold.stays(shared, dir, dep)) == True{} : Bool}
+  {Fold.fold.dep(was, shared, dir, own, key, dep) == M.Dep{M.dep.name(dep), "", "", M.Member{"", ""}} : M.Dep}
 
 # LAW: and every other section is left as the plan left it
 law section_left:
   for +was: List<&2, M.Dep>
   for +shared: List<&2, M.Dep>
   for +dir: String
+  for +own: Bool
+  for +key: String
   for +dep: M.Dep
-  for miss: {Bool.and(Fold.takes.had(was, M.dep.name(dep)), Fold.stays(shared, dir, dep)) == False{} : Bool}
-  {Fold.fold.dep(was, shared, dir, dep) == dep : M.Dep}
+  for miss: {Bool.and(Bool.or(Fold.takes.had(was, M.dep.name(dep)), Bool.or(own, String.eq(M.dep.name(dep), key))),
+    Fold.stays(shared, dir, dep)) == False{} : Bool}
+  {Fold.fold.dep(was, shared, dir, own, key, dep) == dep : M.Dep}
 
 # LAW: a plan folded into a workspace that could not be left so is refused,
 # with no effect
@@ -98,15 +105,17 @@ law fold_refuses:
 
 # LAW: a plan run in a project of its own is left as it is
 law alone_unfolded:
+  for +share: Fold.Share
   for +pl: LP.Plan
-  {Fold.folded(Rel.Own{}, pl) == pl : LP.Plan}
+  {Fold.folded(Rel.Own{}, share, pl) == pl : LP.Plan}
 
-# LAW: and so is one in a workspace that shares nothing
+# LAW: and so is one in a workspace that shares nothing, when the command
+# shares nothing
 law unshared_unfolded:
   for +root: Rel.Rooted
   for +pl: LP.Plan
   for none: {Fold.none(root) == True{} : Bool}
-  {Fold.folded(Rel.Inside{root}, pl) == pl : LP.Plan}
+  {Fold.folded(Rel.Inside{root}, Fold.No{}, pl) == pl : LP.Plan}
 
 # LAW: where nothing is shared, the add is planned over the workspace as it is
 law unshared_as_it_is:

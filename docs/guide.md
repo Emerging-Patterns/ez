@@ -145,7 +145,8 @@ read, so they only meet values you typed or edited in.
 
 ## Adding a dependency
 
-`ez add <target> [ref] [entry.bend] [--rename NAME] [--package NAME]` vendors a
+`ez add <target> [ref] [entry.bend] [--rename NAME] [--package NAME]
+[--workspace]` vendors a
 git package and records it in the ledger. On success it prints the import line
 for the entry's path inside the package, the line `ez publish` prints.
 `ez add <name>[@<version>] [entry.bend]` records a hub package by its name
@@ -483,6 +484,9 @@ Like `ez add`, `ez remove` then writes the lock a plain `ez lock` writes over
 the ledger it leaves, in the same command. A listed `.bend` file
 that still imports the dependency makes that lock refuse, and the remove with
 it, writing nothing: drop the import first.
+
+For a dependency a workspace shares, see [Sharing a dependency's
+version](#sharing-a-dependencys-version).
 
 ## Lock
 
@@ -1200,6 +1204,28 @@ hub = "ezjson@1.15.0.0"
 workspace = true
 ```
 
+`ez add` writes both for you. Run it with `--workspace` in the package that
+takes the dependency, or at the root:
+
+```sh
+ez add ezjson --workspace
+ez add ezjson@1.15.0.0 --workspace
+ez add owner/repo v2 --workspace
+```
+
+The shared section is written in the root's ez.toml, under the name `ez add`
+records the dependency by (`--rename` picks another), and every package that
+has a section of that name then says `workspace = true`. The package the
+command runs in gets one too. At a root with no `[package]`, nothing but the
+shared section is added. Outside a workspace `--workspace` is refused and
+nothing is written.
+
+Once a name is shared, `ez add <name>` in another package takes it: the
+package gets `workspace = true` and the version stays the shared one, with no
+look for a newer release. `ez add <name> --workspace` of a name that is shared
+already does the same: it takes the shared version and doesn't ask for a newer
+one.
+
 A shared section is written as any `[deps.<name>]` section is, from the hub
 or from a git repository; a relative repository path is read from the root.
 The import lines name the version as usual, and ez.lock.toml is the one the
@@ -1209,7 +1235,10 @@ The version then moves in one place:
 
 | You run | What happens |
 | :-- | :-- |
+| `ez add <name>` in a package | the package takes the shared entry as it is |
 | `ez add <name>@<version>`, or a git ref, in the root or a package | the shared entry takes it, and every import line under the root is rewritten |
+| `ez remove <name>` in a package | the package's section goes; so does the shared entry when no other package takes it |
+| `ez remove <name>` at a root with no section of that name | the shared entry goes when no package takes it, and is refused, naming them, while one does |
 | `ez lock --upgrade`, with or without `--package <name>` | the shared entry takes the newest pin, and the packages' sections stay as they are |
 | `ez lock`, `ez doctor`, `ez tree`, `ez publish` | read each such section as the shared entry |
 

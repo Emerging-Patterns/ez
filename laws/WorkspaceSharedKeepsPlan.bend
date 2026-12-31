@@ -5,6 +5,7 @@ import Base
 import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as LP
 import ../src/lock/world.bend as WW
+import ../src/pkg/path.bend as P
 import ../src/ws/folded.bend as Fold
 import ../laws/defs/Unheld.bend as D
 
@@ -123,3 +124,79 @@ law late_then_plan:
   {Fold.fold.plan(True{}, why, fs, run, es, names, outcome)
     == LP.Plan{List.append(&2, LP.Effect, Fold.late(fs, run, es, names), Fold.fold.effects(es, fs, run)), outcome}
     : LP.Plan}
+
+# LAW: and of the lock's write. Taking the tables of unlisted entries out of
+# the lock leaves a package laid, dropped or named as it was, and a line said
+law lock_lay_kept:
+  for +pl: LP.Place
+  for +hash: String
+  for +files: List<&2, WW.Source>
+  for +a: String
+  for +b: String
+  for +heads: List<&2, String>
+  {Fold.unlisted.effect(LP.Lay{pl, hash, files}, a, b, heads) == LP.Lay{pl, hash, files} : LP.Effect}
+
+# LAW: a package dropped
+law lock_drop_kept:
+  for +hash: String
+  for +a: String
+  for +b: String
+  for +heads: List<&2, String>
+  {Fold.unlisted.effect(LP.Drop{hash}, a, b, heads) == LP.Drop{hash} : LP.Effect}
+
+# LAW: a name recorded
+law lock_name_kept:
+  for +nv: String
+  for +hash: String
+  for +a: String
+  for +b: String
+  for +heads: List<&2, String>
+  {Fold.unlisted.effect(LP.Name{nv, hash}, a, b, heads) == LP.Name{nv, hash} : LP.Effect}
+
+# LAW: a line said
+law lock_line_said:
+  for +line: String
+  for +a: String
+  for +b: String
+  for +heads: List<&2, String>
+  {Fold.unlisted.effect(LP.Say{line}, a, b, heads) == LP.Say{line} : LP.Effect}
+
+# LAW: a write of another file keeps its text
+law lock_other_write_kept:
+  for +path: String
+  for +text: String
+  for +a: String
+  for +b: String
+  for +heads: List<&2, String>
+  for +other: {Bool.or(String.eq(path, a), String.eq(path, b)) == False{} : Bool}
+  {Fold.unlisted.effect(LP.Write{path, text}, a, b, heads) == LP.Write{path, text} : LP.Effect}
+
+# LAW: and a write of the lock has the lock's lines without those tables
+law lock_write_stripped:
+  for +path: String
+  for +text: String
+  for +a: String
+  for +b: String
+  for +heads: List<&2, String>
+  for +lock: {Bool.or(String.eq(path, a), String.eq(path, b)) == True{} : Bool}
+  {Fold.unlisted.effect(LP.Write{path, text}, a, b, heads)
+    == LP.Write{path, String.join(Fold.lock.skip(String.lines(text), heads, False{}), "\n")} : LP.Effect}
+
+# LAW: every effect of the plan is looked at so, in its place
+law lock_every_effect:
+  for +e: LP.Effect
+  for +tl: List<&2, LP.Effect>
+  for +a: String
+  for +b: String
+  for +heads: List<&2, String>
+  {Fold.unlisted(e <> tl, a, b, heads)
+    == Fold.unlisted.effect(e, a, b, heads) <> Fold.unlisted(tl, a, b, heads) : List<&2, LP.Effect>}
+
+# LAW: where the lock is the root's ez.lock.toml, from where the command runs
+law lock_is_the_roots:
+  for +es: List<&2, LP.Effect>
+  for +at: String
+  for +rel: String
+  for +heads: List<&2, String>
+  {Fold.fold.locked(es, Fold.Run{at, rel}, heads)
+    == Fold.unlisted(es, P.join(at, "ez.lock.toml"), "ez.lock.toml", heads) : List<&2, LP.Effect>}
