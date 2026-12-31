@@ -6,6 +6,7 @@
 # the ledgers git listed, splitting on whether the one in front is the
 # directory asked about.
 import Base
+import ../src/ledger/manifest.bend as M
 import ../src/check/eq.bend as Eq
 import ../src/check/str.bend as Str
 import ../src/ws/workspace.bend as WWorkspace
@@ -136,7 +137,7 @@ def Laws.listed_anywhere(fs, ee, es, ds, ev):
         or_true_ws(WWorkspace.hit(fh, ds)))
 
 # an excluded directory's `not` is False, so its `and` is
-def Laws.excluded_not_chosen(es, ex, ds, ev):
+def Laws.excluded_not_chosen(es, ex, sh, ds, ev):
   Equal.trans(Bool,
     Bool.and(WWorkspace.listed(es, ds), Bool.not(WWorkspace.has(ex, ds))),
     Bool.and(WWorkspace.listed(es, ds), False{}),
@@ -288,59 +289,66 @@ def Laws.members_refused(spec, root, ls, ev):
       False{}, ev)
 
 # the first of the four halves
-def Laws.ok_needs_entries(es, ex, root, ls, ev):
+def Laws.ok_needs_entries(es, ex, sh, root, ls, ev):
   Eq.and.left(WWorkspace.entries.ok(es),
     Bool.and(WWorkspace.present(es, WWorkspace.dirs.of(ls)),
-      Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)),
-        WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex}, ls))))), ev)
+      Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)),
+        WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls))))), ev)
 
 # what is left once the first half is taken off
 def ok.rest(
   +es: List<&2, WWorkspace.Entry>,
   +ex: List<&2, List<&2, String>>,
+  +sh: List<&2, M.Dep>,
   +root: WWorkspace.Root,
   +ls: List<&2, WWorkspace.Ledger>,
-  +ev: {WWorkspace.ok(WWorkspace.Spec{es, ex}, root, ls) == True{} : Bool}
+  +ev: {WWorkspace.ok(WWorkspace.Spec{es, ex, sh}, root, ls) == True{} : Bool}
 ) -> {Bool.and(WWorkspace.present(es, WWorkspace.dirs.of(ls)),
-    Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)),
-      WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex}, ls))))) == True{} : Bool}:
+    Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)),
+      WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)))))
+    == True{} : Bool}:
   Eq.and.right(WWorkspace.entries.ok(es),
     Bool.and(WWorkspace.present(es, WWorkspace.dirs.of(ls)),
-      Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)),
-        WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex}, ls))))), ev)
+      Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)),
+        WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls))))), ev)
 
 # and the last two, once the second is taken off
 def ok.last(
   +es: List<&2, WWorkspace.Entry>,
   +ex: List<&2, List<&2, String>>,
+  +sh: List<&2, M.Dep>,
   +root: WWorkspace.Root,
   +ls: List<&2, WWorkspace.Ledger>,
-  +ev: {WWorkspace.ok(WWorkspace.Spec{es, ex}, root, ls) == True{} : Bool}
-) -> {Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)),
-    WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)))) == True{} : Bool}:
+  +ev: {WWorkspace.ok(WWorkspace.Spec{es, ex, sh}, root, ls) == True{} : Bool}
+) -> {Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)),
+    WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)))) == True{} : Bool}:
   Eq.and.right(WWorkspace.present(es, WWorkspace.dirs.of(ls)),
-    Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)),
-      WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)))), ok.rest(es, ex,
+    Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)),
+      WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)))),
+          ok.rest(es, ex, sh,
           root, ls, ev))
 
-def Laws.ok_needs_present(es, ex, root, ls, ev):
+def Laws.ok_needs_present(es, ex, sh, root, ls, ev):
   Eq.and.left(WWorkspace.present(es, WWorkspace.dirs.of(ls)),
-    Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)),
-      WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)))), ok.rest(es, ex,
+    Bool.and(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)),
+      WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)))),
+          ok.rest(es, ex, sh,
           root, ls, ev))
 
 def Laws.ok_needs_unnested(spec, root, ls, ev):
   match spec:
-    case WWorkspace.Spec{+es, +ex}:
-      Eq.and.left(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)),
-        WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex}, ls))), ok.last(es, ex,
+    case WWorkspace.Spec{+es, +ex, +sh}:
+      Eq.and.left(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)),
+        WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls))),
+            ok.last(es, ex, sh,
             root, ls, ev))
 
 def Laws.ok_needs_names(spec, root, ls, ev):
   match spec:
-    case WWorkspace.Spec{+es, +ex}:
-      Eq.and.right(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex}, ls)),
-        WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex}, ls))), ok.last(es, ex,
+    case WWorkspace.Spec{+es, +ex, +sh}:
+      Eq.and.right(WWorkspace.unnested(WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls)),
+        WWorkspace.distinct(WWorkspace.names(root, WWorkspace.picks(WWorkspace.Spec{es, ex, sh}, ls))),
+            ok.last(es, ex, sh,
             root, ls, ev))
 
 # ---------------------------------------------------------------------------
@@ -353,21 +361,38 @@ def Laws.spec_none_lone(_path, sub, ch, tt, rest, ev):
   Equal.cong(Bool, WWorkspace.Read, bb => WWorkspace.spec.at(bb, sub, WWorkspace.spec.rows(rest)),
     String.eq(SCon{ch, tt}, "workspace"), False{}, ev)
 
-def Laws.table_reads(rows, ms, xs, em, ex):
-  Equal.trans(WWorkspace.Read,
-    WWorkspace.table.go(WWorkspace.array(rows, "members"), WWorkspace.array(rows, "exclude")),
-    WWorkspace.table.go(Some{ms}, WWorkspace.array(rows, "exclude")),
-    WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms), WWorkspace.paths.of(xs)}},
-    Equal.cong(Maybe<&2, List<&2, String>>, WWorkspace.Read, mm => WWorkspace.table.go(mm, WWorkspace.array(rows,
-        "exclude")),
-      WWorkspace.array(rows, "members"), Some{ms}, em),
-    Equal.cong(Maybe<&2, List<&2, String>>, WWorkspace.Read, mm => WWorkspace.table.go(Some{ms}, mm),
-      WWorkspace.array(rows, "exclude"), Some{xs}, ex))
+# a table whose shared entries read is the one its arrays make
+def table.ok(
+  +rows: List<&2, E.Val>,
+  ok: {WWorkspace.shared.why(rows) == "" : String}
+) -> {WWorkspace.table(rows) == WWorkspace.table.go(WWorkspace.array(rows, "members"),
+  WWorkspace.array(rows, "exclude"), WWorkspace.shared.rows(rows)) : WWorkspace.Read}:
+  Equal.cong(String, WWorkspace.Read, w => WWorkspace.table.shared(String.is_empty(w), w, rows),
+    WWorkspace.shared.why(rows), "", ok)
 
-def Laws.table_refuses_members(rows, em):
-  Equal.cong(Maybe<&2, List<&2, String>>, WWorkspace.Read, mm => WWorkspace.table.go(mm, WWorkspace.array(rows,
-      "exclude")),
-    WWorkspace.array(rows, "members"), None{}, em)
+def Laws.table_reads(rows, ms, xs, em, ex, ok):
+  %Equal.sym(WWorkspace.Read, WWorkspace.table(rows), WWorkspace.table.go(WWorkspace.array(rows, "members"),
+      WWorkspace.array(rows, "exclude"), WWorkspace.shared.rows(rows)), table.ok(rows, ok))
+    : {_ == WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms), WWorkspace.paths.of(xs),
+      WWorkspace.shared.rows(rows)}} : WWorkspace.Read}
+  %Equal.sym(Maybe<&2, List<&2, String>>, WWorkspace.array(rows, "members"), Some{ms}, em)
+    : {WWorkspace.table.go(_, WWorkspace.array(rows, "exclude"), WWorkspace.shared.rows(rows))
+      == WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms), WWorkspace.paths.of(xs),
+        WWorkspace.shared.rows(rows)}} : WWorkspace.Read}
+  %Equal.sym(Maybe<&2, List<&2, String>>, WWorkspace.array(rows, "exclude"), Some{xs}, ex)
+    : {WWorkspace.table.go(Some{ms}, _, WWorkspace.shared.rows(rows))
+      == WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms), WWorkspace.paths.of(xs),
+        WWorkspace.shared.rows(rows)}} : WWorkspace.Read}
+  {==}
+
+def Laws.table_refuses_members(rows, em, ok):
+  %Equal.sym(WWorkspace.Read, WWorkspace.table(rows), WWorkspace.table.go(WWorkspace.array(rows, "members"),
+      WWorkspace.array(rows, "exclude"), WWorkspace.shared.rows(rows)), table.ok(rows, ok))
+    : {_ == WWorkspace.Bad{"ez: [workspace] members is not a list of strings"} : WWorkspace.Read}
+  %Equal.sym(Maybe<&2, List<&2, String>>, WWorkspace.array(rows, "members"), None{}, em)
+    : {WWorkspace.table.go(_, WWorkspace.array(rows, "exclude"), WWorkspace.shared.rows(rows))
+      == WWorkspace.Bad{"ez: [workspace] members is not a list of strings"} : WWorkspace.Read}
+  {==}
 
 def Laws.array_at_key(key, items, rest):
   Equal.cong(Bool, Maybe<&2, List<&2, String>>, bb => WWorkspace.array.at(bb, E.VArr{items}, WWorkspace.array(rest,

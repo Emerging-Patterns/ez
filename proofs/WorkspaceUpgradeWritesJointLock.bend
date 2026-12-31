@@ -1,5 +1,6 @@
 # proofs of laws/WorkspaceUpgradeWritesJointLock.bend
 import Base
+import ../src/lock/lock.bend as L
 import ../src/check/eq.bend as Eq
 import ../src/check/str.bend as Str
 import ../src/lock/plan.bend as P
@@ -237,20 +238,29 @@ def members_write_miss(
         found_write_miss(WWorkspace.ledger.of(pp, Book.text(tt)), tt, dirs, joint),
         members_write_miss(tl, dirs, joint))
 
+# the root's ledger, written or not, misses the lock
+def put_miss(moves: Bool, +text: String) -> {misses(UUp.root.put(moves, text), P.lockfile()) == True{} : Bool}:
+  match moves:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
 # the root's ledger written back misses the lock: it is ez.toml
 def root_write_miss(
   rd: M.Read,
   +was: List<&2, M.Dep>,
   +spec: WWorkspace.Spec,
   +root: WWorkspace.Root,
-  +joint: M.Manifest
-) -> {misses(UUp.root.write(rd, was, spec, root, joint), P.lockfile()) == True{} : Bool}:
+  +joint: M.Manifest,
+  +pins: L.Pins
+) -> {misses(UUp.root.write(rd, was, spec, root, joint, pins), P.lockfile()) == True{} : Bool}:
   match rd:
     case M.Bad{_why}:
       {==}
     case M.Good{+mm}:
-      pick_miss(String.eq(Rend.show(mm), Rend.show(UUp.ledger.back(mm, joint))), "ez.toml",
-        UUp.root.text(Asks.ledger(was, UUp.ledger.back(mm, joint)), spec, root), {==})
+      put_miss(UUp.root.moves(mm, joint, spec, UUp.spec.moved(spec, pins, joint)),
+        UUp.root.text(Asks.ledger(was, UUp.ledger.back(mm, joint)), UUp.spec.moved(spec, pins, joint), root))
 
 # every ledger written back misses the lock, once the member set is known
 def members_miss(
@@ -265,9 +275,10 @@ def members_miss(
       {==}
     case WWorkspace.Members{_root, +dirs}:
       misses_app(UUp.root.write(Book.read(book), Asks.written(Some{book}), spec, WWorkspace.root.of(Book.text(book)),
-          joint),
+          joint, Book.held(book)),
         UUp.members.write(fs, dirs, joint), P.lockfile(),
-        root_write_miss(Book.read(book), Asks.written(Some{book}), spec, WWorkspace.root.of(Book.text(book)), joint),
+        root_write_miss(Book.read(book), Asks.written(Some{book}), spec, WWorkspace.root.of(Book.text(book)), joint,
+          Book.held(book)),
         members_write_miss(fs, dirs, joint))
 
 # and once the joint ledger was read

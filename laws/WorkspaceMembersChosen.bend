@@ -47,6 +47,7 @@
 # members are exactly the listed directories no exclusion takes back, once
 # nothing is refused.
 import Base
+import ../src/ledger/manifest.bend as M
 import ../src/ws/workspace.bend as WWorkspace
 import emerging-eztoml@0.11.0.0/main.bend as E
 import ./defs/PathPrefix.bend as D1
@@ -140,9 +141,10 @@ law listed_anywhere:
 law excluded_not_chosen:
   for es: List<&2, WWorkspace.Entry>
   for +ex: List<&2, List<&2, String>>
+  for sh: List<&2, M.Dep>
   for +ds: List<&2, String>
   for ev: {WWorkspace.has(ex, ds) == True{} : Bool}
-  {WWorkspace.chosen(WWorkspace.Spec{es, ex}, ds) == False{} : Bool}
+  {WWorkspace.chosen(WWorkspace.Spec{es, ex, sh}, ds) == False{} : Bool}
 
 # LAW: the members are exactly the ledgers' directories that an entry names
 # and no exclusion does: every one of them, and nothing else
@@ -187,9 +189,10 @@ law members_refused:
 law ok_needs_entries:
   for +es: List<&2, WWorkspace.Entry>
   for +ex: List<&2, List<&2, String>>
+  for +sh: List<&2, M.Dep>
   for +root: WWorkspace.Root
   for +ls: List<&2, WWorkspace.Ledger>
-  for +ev: {WWorkspace.ok(WWorkspace.Spec{es, ex}, root, ls) == True{} : Bool}
+  for +ev: {WWorkspace.ok(WWorkspace.Spec{es, ex, sh}, root, ls) == True{} : Bool}
   {WWorkspace.entries.ok(es) == True{} : Bool}
 
 # LAW: and every entry naming a directory as it is names one with a committed
@@ -197,9 +200,10 @@ law ok_needs_entries:
 law ok_needs_present:
   for +es: List<&2, WWorkspace.Entry>
   for +ex: List<&2, List<&2, String>>
+  for +sh: List<&2, M.Dep>
   for +root: WWorkspace.Root
   for +ls: List<&2, WWorkspace.Ledger>
-  for +ev: {WWorkspace.ok(WWorkspace.Spec{es, ex}, root, ls) == True{} : Bool}
+  for +ev: {WWorkspace.ok(WWorkspace.Spec{es, ex, sh}, root, ls) == True{} : Bool}
   {WWorkspace.present(es, WWorkspace.dirs.of(ls)) == True{} : Bool}
 
 # LAW: and no member is a workspace root of its own
@@ -241,21 +245,24 @@ law spec_none_lone:
       sub}} <> rest) == WWorkspace.spec.rows(rest) : WWorkspace.Read}
 
 # LAW: a table's entries and exclusions are the arrays its `members` and
-# `exclude` keys hold, each text read as a path's segments
+# `exclude` keys hold, each text read as a path's segments, once what it
+# shares can be read
 law table_reads:
   for +rows: List<&2, E.Val>
   for +ms: List<&2, String>
   for +xs: List<&2, String>
   for em: {WWorkspace.array(rows, "members") == Some{ms} : Maybe<&2, List<&2, String>>}
   for ex: {WWorkspace.array(rows, "exclude") == Some{xs} : Maybe<&2, List<&2, String>>}
+  for ok: {WWorkspace.shared.why(rows) == "" : String}
   {WWorkspace.table(rows) == WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms),
-      WWorkspace.paths.of(xs)}} : WWorkspace.Read}
+      WWorkspace.paths.of(xs), WWorkspace.shared.rows(rows)}} : WWorkspace.Read}
 
 # LAW: a `members` that is not an array of strings is refused, never read as
 # a shorter list
 law table_refuses_members:
   for +rows: List<&2, E.Val>
   for em: {WWorkspace.array(rows, "members") == None{} : Maybe<&2, List<&2, String>>}
+  for ok: {WWorkspace.shared.why(rows) == "" : String}
   {WWorkspace.table(rows) == WWorkspace.Bad{"ez: [workspace] members is not a list of strings"} : WWorkspace.Read}
 
 # LAW: a key's array is the strings it holds

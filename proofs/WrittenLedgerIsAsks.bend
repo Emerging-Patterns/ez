@@ -241,12 +241,15 @@ def Laws.root_upgrade_writes_asks(_own, dirs, book, spec, fs, joint, mm, good, m
   +back = UUp.ledger.back(mm, joint)
   +was = Asks.written(Some{book})
   +root = WWorkspace.root.of(Book.text(book))
-  +write : List<&2, P.Effect> = [P.Write{"ez.toml", UUp.root.text(Asks.ledger(was, back), spec, root)}]
+  +next = UUp.spec.moved(spec, Book.held(book), joint)
+  +text = UUp.root.text(Asks.ledger(was, back), next, root)
+  +write : List<&2, P.Effect> = [P.Write{"ez.toml", text}]
   +rest = UUp.members.write(fs, dirs, joint)
   %Equal.sym(M.Read, Book.read(book), M.Good{mm}, good)
-    : {List.append(&2, P.Effect, UUp.root.write(_, was, spec, root, joint), rest)
+    : {List.append(&2, P.Effect, UUp.root.write(_, was, spec, root, joint, Book.held(book)), rest)
       == List.append(&2, P.Effect, write, rest) : List<&2, P.Effect>}
   %Equal.sym(Bool, String.eq(Rend.show(mm), Rend.show(back)), False{}, moved)
-    : {List.append(&2, P.Effect, Bool.pick(List<&2, P.Effect>, _, [], write), rest)
+    : {List.append(&2, P.Effect, UUp.root.put(Bool.not(Bool.and(_, String.eq(UUp.spec.text(spec),
+        UUp.spec.text(next)))), text), rest)
       == List.append(&2, P.Effect, write, rest) : List<&2, P.Effect>}
   {==}

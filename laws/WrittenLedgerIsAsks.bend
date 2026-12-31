@@ -261,6 +261,7 @@ law root_upgrade_writes_asks:
   for good: {Book.read(book) == M.Good{mm} : M.Read}
   for moved: {String.eq(Rend.show(mm), Rend.show(UUp.ledger.back(mm, joint))) == False{} : Bool}
   {UUp.writes.members(WWorkspace.Members{own, dirs}, book, spec, fs, joint)
-    == P.Write{"ez.toml", UUp.root.text(Asks.ledger(Asks.written(Some{book}), UUp.ledger.back(mm, joint)), spec,
-      WWorkspace.root.of(Book.text(book)))} <> UUp.members.write(fs, dirs, joint)
+    == P.Write{"ez.toml", UUp.root.text(Asks.ledger(Asks.written(Some{book}), UUp.ledger.back(mm, joint)),
+      UUp.spec.moved(spec, Book.held(book), joint), WWorkspace.root.of(Book.text(book)))}
+      <> UUp.members.write(fs, dirs, joint)
     : List<&2, P.Effect>}

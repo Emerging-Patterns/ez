@@ -253,6 +253,19 @@ def sources.notes(got: DW.Heard, +book: Book.Book, +found: List<&2, J.Found>, +l
 # ---------------------------------------------------------------------------
 # the plan
 
+# a note for each dependency the workspace shares that no ledger takes, which
+# is no problem (laws/WorkspaceSharesDependencies.bend)
+def unused.notes(names: List<&2, String>) -> List<&2, DP.Note>:
+  match names:
+    case []:
+      []
+    case +hd <> tl:
+      DP.Note{False{}, "workspace: " ++ hd ++ " is shared in ez.toml, and no package takes it"} <> unused.notes(tl)
+
+# the notes on what the workspace at `book` shares
+def shared.notes(+book: Book.Book, +found: List<&2, J.Found>) -> List<&2, DP.Note>:
+  unused.notes(J.unused(J.shared.read(book), J.written(book, found)))
+
 # what the doctor says after the toolchain, the ledger, the lock, the
 # library and the lock check: why the joint ledger could not be made, or else
 # every member's report
@@ -265,7 +278,9 @@ def tail.pick(
 ) -> List<&2, DP.Note>:
   match fine:
     case True{}:
-      sources.notes(DW.heard(DW.replies(world), DW.Sources{}), book, found, DP.lock.text(DW.lock(world)))
+      List.append(&2, DP.Note,
+        sources.notes(DW.heard(DW.replies(world), DW.Sources{}), book, found, DP.lock.text(DW.lock(world))),
+        shared.notes(book, found))
     case False{}:
       [DP.Note{True{}, why}]
 

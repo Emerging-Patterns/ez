@@ -1176,6 +1176,57 @@ write it, in one plan, and never a lock in the member. When that
 lock refuses, they write nothing. A ledger written at the root keeps its
 `[workspace]` table.
 
+### Sharing a dependency's version
+
+The root can say once which version of a dependency the whole workspace
+takes. Write it in a `[workspace.deps.<name>]` section of the root's
+ez.toml, and have each package that uses it say `workspace = true` under the
+same name:
+
+```toml
+# ez.toml at the root
+[workspace]
+members = ["libs/*"]
+
+[workspace.deps]
+
+[workspace.deps.ezjson]
+hub = "ezjson@1.15.0.0"
+```
+
+```toml
+# libs/a/ez.toml
+[deps.ezjson]
+workspace = true
+```
+
+A shared section is written as any `[deps.<name>]` section is, from the hub
+or from a git repository; a relative repository path is read from the root.
+The import lines name the version as usual, and ez.lock.toml is the one the
+same workspace would have with the section written out in each package.
+
+The version then moves in one place:
+
+| You run | What happens |
+| :-- | :-- |
+| `ez add <name>@<version>`, or a git ref, in the root or a package | the shared entry takes it, and every import line under the root is rewritten |
+| `ez lock --upgrade`, with or without `--package <name>` | the shared entry takes the newest pin, and the packages' sections stay as they are |
+| `ez lock`, `ez doctor`, `ez tree`, `ez publish` | read each such section as the shared entry |
+
+- A package that writes out another version under a shared name is refused,
+  naming both versions. The same version written out is fine. To keep a
+  second version, give it its own name (`ez add ... --rename <name>`).
+- A shared name that is also a member's `[package] name` is refused.
+- A shared name is letters, digits, `-` and `_`, and each shared dependency
+  is a section of its own: a quoted name, or `ezjson = "..."` under
+  `[workspace.deps]`, is refused.
+- `workspace = true` under a name that is neither shared nor a member is
+  refused.
+- A shared entry that no package takes is left out of the lock, and `ez
+  doctor` says so. `ez lock --upgrade` does not move it.
+- A second version that a library brings in itself is not affected.
+- Tools have no shared table.
+
 ### Depending on a member
 
 A member depends on another with a section that names it by its
@@ -1193,8 +1244,9 @@ records in the lock as `kind = "member"`, laying the walked tree under
 every `LICENSE` beside a file of the package, the `README.md` beside the
 entry, and the foreign bodies. So the hash is the one a program outside the
 workspace gets when it adds the member from the repository
-(`laws/MemberWalkedAsAdded.bend`). A section that names no member, names its own
-member, or gives a hash, an entry or a source is refused.
+(`laws/MemberWalkedAsAdded.bend`). A section that names no member or shared
+dependency, names its own member, or gives a hash, an entry or a source is
+refused.
 
 How you import a member depends on whether it has a published name, as for a
 package from outside:
