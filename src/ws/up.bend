@@ -19,6 +19,7 @@ import ../lock/heard.bend as H
 import ../lock/book.bend as Book
 import ../lock/asks.bend as Asks
 import ../pkg/pkg.bend as K
+import ../relock/relock.bend as R
 import ./workspace.bend as W
 import ./joint.bend as J
 import ./moved.bend as Mv
@@ -458,6 +459,100 @@ def ran(back: Back, pl: LP.Plan, +world: LW.World) -> LP.Plan:
       pl
     case Back{+book, +spec, +fs, +lock}:
       plan(Back{book, spec, fs, lock}, world)
+
+# ---------------------------------------------------------------------------
+# what an upgrade at a workspace root works out once
+# (laws/WorkspaceUpgradeKeptOnce.bend). What an upgrade rewrites, the joint
+# ledger it leaves and its members' packages come of the ledgers, the lock
+# being rewritten, the committed files and `--package`, none of which a round
+# of questions changes. The interpreter makes them once, before the first
+# round, and every round and the plan are put to them.
+
+# nothing kept, for what is no upgrade at a workspace root, or: the joint
+# ledger over the rewritten files, those files, the answers for the members
+# over them, and the writes of the files that changed
+type Kept is Data:
+  Unkept{}
+  Kept{jj: J.Joint, files: List<&2, LW.Source>, seeds: List<&2, LW.Reply>, edits: List<&2, LP.Effect>}
+
+# what an upgrade keeps, once its moves are known
+def keep.moves(+ms: List<&2, Mv.Shift>, +book: Book.Book, +fs: List<&2, J.Found>, +world: LW.World) -> Kept:
+  +files = files.of(world)
+  +moved = Mv.rewrite(Mv.swaps(ms), files)
+  +jj = J.joint(book, fs, moved)
+  Kept{jj, Mv.sources(moved), J.seeds(jj, J.tree(fs, moved)), Mv.edits(Mv.swaps(ms), files)}
+
+# what an upgrade keeps
+def keep(+book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
+  keep.moves(Mv.cascade(Mv.ctx(book, fs, files.of(world), lock, LW.args.only(world))), book, fs, world)
+
+def kept.at(up: Bool, +book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
+  match up:
+    case True{}:
+      keep(book, fs, lock, world)
+    case False{}:
+      Unkept{}
+
+# what `ez lock` keeps from its first round on
+def kept(back: Back, +world: LW.World) -> Kept:
+  match back:
+    case Alone{}:
+      Unkept{}
+    case Back{+book, _spec, +fs, +lock}:
+      kept.at(LW.args.upgrade(world), book, fs, lock, world)
+
+# the World an upgrade plans on, made of what was kept
+def kept.world(kp: Kept, world: LW.World) -> LW.World:
+  match kp:
+    case Unkept{}:
+      world
+    case Kept{+jj, files, seeds, _edits}:
+      LW.World{args, ledger, _listing, replies, ups} = world
+      LW.World{args, J.joint.book(jj, ledger), LW.Listed{files}, List.append(&2, LW.Reply, replies, seeds), ups}
+
+# the same World, with its answers as they were heard
+def kept.heard(kp: Kept, hw: H.World) -> H.World:
+  match kp:
+    case Unkept{}:
+      hw
+    case Kept{+jj, files, seeds, _edits}:
+      H.World{args, ledger, _listing, hs, ups} = hw
+      H.World{args, J.joint.book(jj, ledger), LW.Listed{files},
+        List.append(&2, H.Heard, hs, H.all(seeds)), ups}
+
+# the World `ez lock` plans on, from what was kept
+def plans.kept(kp: Kept, back: Back, +world: LW.World) -> LW.World:
+  match kp:
+    case Unkept{}:
+      plans.on(back, world)
+    case Kept{jj, files, seeds, edits}:
+      kept.world(Kept{jj, files, seeds, edits}, world)
+
+# the step of a round, from what was kept
+def step.kept(kp: Kept, back: Back, hw: H.World) -> LP.Step:
+  match kp:
+    case Unkept{}:
+      step.heard(back, hw)
+    case Kept{jj, files, seeds, edits}:
+      H.step(kept.heard(Kept{jj, files, seeds, edits}, hw))
+
+# an upgrade's plan from the step's own, which is the lock planner's on the
+# World kept: the ledgers written back in place of the joint one, behind the
+# files rewritten
+def ran.up(back: Back, +pl: LP.Plan, eds: List<&2, LP.Effect>, +w2: LW.World) -> LP.Plan:
+  match back:
+    case Alone{}:
+      pl
+    case Back{+book, +spec, +fs, +lock}:
+      edits.put(R.refuses(pl), eds, plan.back(pl, writes(Back{book, spec, fs, lock}, LP.ledger.next(w2))))
+
+# the plan the interpreter runs, from what was kept
+def ran.kept(kp: Kept, back: Back, pl: LP.Plan, +world: LW.World) -> LP.Plan:
+  match kp:
+    case Unkept{}:
+      ran(back, pl, world)
+    case Kept{jj, files, seeds, +edits}:
+      ran.up(back, pl, edits, kept.world(Kept{jj, files, seeds, []}, world))
 
 # ---------------------------------------------------------------------------
 # where the rounds begin

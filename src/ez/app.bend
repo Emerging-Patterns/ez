@@ -13,8 +13,10 @@
 # command's run.bend) read the World and execute plans faithfully, and exit
 # with the status the planners' ends give. A loop that makes a lock asks git
 # for the checkouts lock/along.bend names, goes on with the World it gives and
-# ends when it does. They make no decisions and are kept small enough to review
-# line by line; every decision is a planner's, where the laws reach it. A
+# ends when it does. At a workspace root, an upgrade's loop makes what `U.kept`
+# (ws/up.bend) gives before its first round, and puts every round, the plan
+# and the note to that. They make no decisions and are kept small enough to
+# review line by line; every decision is a planner's, where the laws reach it. A
 # failure an interpreter meets itself, a write the system rejects, a build or
 # link that fails, a fetch inside `ez tool`, or a loop that runs out of fuel,
 # exits 1. The words they are handed are trusted in share/args.bend.
