@@ -127,7 +127,15 @@ names now. The exception is a git package pinned before bend 2.0.40 that has a
 README: it gets the hash it would have today, which its import lines do not
 name (see [Adding a dependency](#adding-a-dependency)).
 
-[formats.md](formats.md) defines every key of `ez.toml` and `ez.lock.toml`.
+`ez add`, `ez remove` and `ez lock --upgrade` change only the lines of
+`ez.toml` they have a reason to. A comment directly above a header belongs to
+that section, and one directly above a key to that key: it moves with it and goes
+with it. A comment with a blank line under it stands alone and stays, unless it
+is among the keys of a section that is removed, which it goes with. The ones
+above the first section and at the end of the file always stay.
+
+[formats.md](formats.md) defines every key of `ez.toml` and `ez.lock.toml`, and
+says what [rewriting one](formats.md#rewriting-these-files) keeps.
 
 ### What ez will write
 

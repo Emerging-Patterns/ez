@@ -36,6 +36,7 @@ import ./up.bend as Up
 import ./plan.bend as Plan
 import ./heard.bend as H
 import ./front.bend as Front
+import ../ledger/keep.bend as Keep
 import ../ws/run.bend as WsRun
 import ../ws/up.bend as WsUp
 import ../ws/joint.bend as J
@@ -926,6 +927,71 @@ def exec.all(+lib: String, es: List<&2, Plan.Effect>) -> IO(Unit):
         exec(lib, h)
         exec.all(lib, t)
 
+# whether a path is a ledger's
+def ledger.at(+at: String) -> Bool:
+  Bool.or(String.eq(at, "ez.toml"), String.ends_with(at, "/ez.toml"))
+
+# what is said of a ledger that could not keep its layout
+def anew.text(at: String) -> String:
+  "ez: " ++ at ++ " was written anew, since its layout could not be kept: any comments in it, and keys ez does not write, are lost"
+
+# the line, when it was written anew
+def anew.say(anew: Bool, at: String) -> IO(Unit):
+  match anew:
+    case True{}:
+      IO.print(anew.text(at))
+    case False{}:
+      IO.pure(Unit, Unit{})
+
+# the file a ledger's write goes over, nothing for any other file
+def ledger.read(ledger: Bool, at: String) -> IO(Maybe<&2, String>):
+  match ledger:
+    case True{}:
+      F.read(at)
+    case False{}:
+      IO.pure(Maybe<&2, String>, None{})
+
+# a ledger that is there, written keeping what it has no reason to change
+def ledger.kept(kept: Keep.Kept, +at: String) -> IO(Unit):
+  Keep.Kept{text, anew} = kept
+  do IO<Unit>:
+    write(at, text)
+    anew.say(anew, at)
+
+# a ledger written, over the one there when there is one
+def ledger.write(old: Maybe<&2, String>, +at: String, text: String) -> IO(Unit):
+  match old:
+    case None{}:
+      write(at, text)
+    case Some{was}:
+      ledger.kept(Keep.keep(was, text), at)
+
+# one effect of a command's plan, a ledger's write kept
+def exec.kept(+lib: String, effect: Plan.Effect) -> IO(Unit):
+  match effect:
+    case Plan.Write{+at, text}:
+      do IO<Unit>:
+        old : Maybe<&2, String> <- ledger.read(ledger.at(at), at)
+        ledger.write(old, at, text)
+    case Plan.Lay{pl, hash, fs}:
+      exec(lib, Plan.Lay{pl, hash, fs})
+    case Plan.Drop{hash}:
+      exec(lib, Plan.Drop{hash})
+    case Plan.Say{text}:
+      exec(lib, Plan.Say{text})
+    case Plan.Name{nv, hash}:
+      exec(lib, Plan.Name{nv, hash})
+
+# every effect of a command's plan, in order
+def exec.every(+lib: String, es: List<&2, Plan.Effect>) -> IO(Unit):
+  match es:
+    case []:
+      IO.pure(Unit, Unit{})
+    case h <> t:
+      do IO<Unit>:
+        exec.kept(lib, h)
+        exec.every(lib, t)
+
 # a status that is 0 ends nothing, so the program runs out and exits 0; any
 # other exits with that status and the reason
 def end.at(zero: Bool, +code: U32, +why: String) -> IO(Unit):
@@ -946,7 +1012,7 @@ def end(+outcome: Plan.Outcome) -> IO(Unit):  # noqa: L001 IO: runs the plan (tr
 def exec.plan(+lib: String, pl: Plan.Plan) -> IO(Unit):
   Plan.Plan{es, outcome} = pl
   do IO<Unit>:
-    exec.all(lib, es)
+    exec.every(lib, es)
     end(outcome)
 
 # ---------------------------------------------------------------------------

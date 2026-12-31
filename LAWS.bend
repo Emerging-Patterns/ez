@@ -335,3 +335,4 @@ import ./laws/WorkspaceUpgradeRefusalWritesNothing.bend as WorkspaceUpgradeRefus
 import ./laws/WorkspaceUpgradeWritesJointLock.bend as WorkspaceUpgradeWritesJointLock
 import ./laws/WrittenLedgerIsAsks.bend as WrittenLedgerIsAsks
 import ./laws/WrittenLedgerReadsBack.bend as WrittenLedgerReadsBack
+import ./laws/RewriteKeepsTheLedger.bend as RewriteKeepsTheLedger

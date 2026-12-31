@@ -311,3 +311,4 @@ import ./proofs/WorkspaceUpgradeRefusalWritesNothing.bend as PWorkspaceUpgradeRe
 import ./proofs/WorkspaceUpgradeWritesJointLock.bend as PWorkspaceUpgradeWritesJointLock
 import ./proofs/WrittenLedgerIsAsks.bend as PWrittenLedgerIsAsks
 import ./proofs/WrittenLedgerReadsBack.bend as PWrittenLedgerReadsBack
+import ./proofs/RewriteKeepsTheLedger.bend as PRewriteKeepsTheLedger
