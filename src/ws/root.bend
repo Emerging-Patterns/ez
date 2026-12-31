@@ -74,24 +74,99 @@ def root.claim(hit: Bool, +dir: List<&2, String>, +rel: List<&2, String>, rest: 
     case False{}:
       rest
 
+# whether a table that cannot be read whole still says it leaves this
+# directory out: its members and exclude read, do not choose it, and no entry
+# that names no directory could have meant it
+def spared(bare: W.Read, +rel: List<&2, String>) -> Bool:
+  match bare:
+    case W.Root{+spec}:
+      W.Spec{es, _ex, _sh} = spec
+      Bool.and(Bool.not(claims(spec, rel)), W.undoubted(W.doubt(es, rel)))
+    case W.Lone{}:
+      False{}
+    case W.Bad{_why}:
+      False{}
+
+# a directory no workspace root claims goes on above it, unless an entry that
+# names no directory could have meant it
+def root.doubt(bad: Maybe<&2, String>, rest: Found) -> Found:
+  match bad:
+    case None{}:
+      rest
+    case Some{entry}:
+      Broken{W.bad.why(entry)}
+
+# a table that cannot be read refuses, unless it leaves this directory out
+def root.bad(out: Bool, why: String, rest: Found) -> Found:
+  match out:
+    case True{}:
+      rest
+    case False{}:
+      Broken{why}
+
 # what one directory's ledger says, against what the directories above it
-# decided
-def root.read(rd: W.Read, +dir: List<&2, String>, +rel: List<&2, String>, rest: Found) -> Found:
+# decided. `bare` is its members and exclude alone.
+def root.read(rd: W.Read, bare: W.Read, +dir: List<&2, String>, +rel: List<&2, String>, rest: Found) -> Found:
   match rd:
     case W.Lone{}:
       rest
     case W.Bad{why}:
-      Broken{why}
+      root.bad(spared(bare, rel), why, rest)
     case W.Root{+spec}:
-      root.claim(claims(spec, rel), dir, rel, rest)
+      W.Spec{es, _ex, _sh} = spec
+      root.claim(claims(spec, rel), dir, rel, root.doubt(W.doubt(es, rel), rest))
+
+# what is said of a ledger above that does not parse and declares a workspace
+def unsure(dir: List<&2, String>, bad: String) -> String:
+  "ez: " ++ W.segs.text(List.append(&2, String, dir, ["ez.toml"])) ++
+    " from the top of the checkout does not parse (" ++ bad ++
+    "), and it declares a workspace, so ez cannot tell whether this directory is a member of it"
+
+# a ledger that does not parse and declares a workspace: above where ez runs
+# it refuses, and where ez runs it is left to the command that reads it, which
+# refuses its own ledger
+def root.unsure(dir: List<&2, String>, rel: List<&2, String>, bad: String) -> Found:
+  match rel:
+    case []:
+      Alone{}
+    case _hd <> _tl:
+      Broken{unsure(dir, bad)}
+
+# a ledger that does not parse and declares no workspace is passed by
+def root.broken(
+  declared: Bool,
+  dir: List<&2, String>,
+  rel: List<&2, String>,
+  bad: String,
+  rest: Found
+) -> Found:
+  match declared:
+    case True{}:
+      root.unsure(dir, rel, bad)
+    case False{}:
+      rest
+
+# one ledger's text, once it is known whether it parses
+def root.text(
+  parses: Bool,
+  +tt: String,
+  +dir: List<&2, String>,
+  +rel: List<&2, String>,
+  rest: Found
+) -> Found:
+  match parses:
+    case True{}:
+      root.read(W.spec.of(tt), W.bare.of(tt), dir, rel, rest)
+    case False{}:
+      root.broken(W.declares(tt), dir, rel, W.unparsed(tt), rest)
 
 # one directory, with or without a ledger
 def root.at(text: Maybe<&2, String>, +dir: List<&2, String>, +rel: List<&2, String>, rest: Found) -> Found:
   match text:
     case None{}:
       rest
-    case Some{tt}:
-      root.read(W.spec.of(tt), dir, rel, rest)
+    case Some{+tt}:
+      root.text(String.is_empty(W.unparsed(tt)), tt, dir, rel, rest)
 
 # the root, from the directories read, nearest first: the first whose ledger
 # is a workspace root that claims where ez runs, a table that could not be

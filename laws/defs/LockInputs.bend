@@ -292,7 +292,7 @@ def ledger.good(read: M.Read) -> Bool:
       True{}
 
 # whether a directory's ledger says nothing of a workspace: it has none, or it
-# has no `[workspace]` table
+# has no `[workspace]` table, or does not parse and declares none
 def quiet.read(rd: WWorkspace.Read) -> Bool:
   match rd:
     case WWorkspace.Lone{}:
@@ -302,13 +302,22 @@ def quiet.read(rd: WWorkspace.Read) -> Bool:
     case WWorkspace.Root{_spec}:
       False{}
 
+# whether a ledger's text says nothing of a workspace, once it is known
+# whether it parses
+def quiet.text(parses: Bool, +tt: String) -> Bool:
+  match parses:
+    case True{}:
+      quiet.read(WWorkspace.spec.of(tt))
+    case False{}:
+      Bool.not(WWorkspace.declares(tt))
+
 # whether a directory read says nothing of a workspace
 def quiet.one(text: Maybe<&2, String>) -> Bool:
   match text:
     case None{}:
       True{}
-    case Some{tt}:
-      quiet.read(WWorkspace.spec.of(tt))
+    case Some{+tt}:
+      quiet.text(String.is_empty(WWorkspace.unparsed(tt)), tt)
 
 # whether no directory read says anything of a workspace
 def quiet(ups: List<&2, RRoot.Up>) -> Bool:

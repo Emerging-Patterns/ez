@@ -241,8 +241,8 @@ def lib.go(+at: String, +pwd: String, xs: List<&2, String>) -> IO(U32):
     case +prog <> rest:
       Pass.run(H.lib.line(at, pwd, prog, rest))
 
-# a command acted on as the library decision says: where it is, or again
-# where it is with BEND_LIB set to the root's
+# a command acted on as the library decision says: where it is, again where it
+# is with BEND_LIB set to the root's, or not at all
 def lib.at(lib: H.Lib, go: Unit -> IO(Unit)) -> IO(Unit):
   match lib:
     case H.Keep{}:
@@ -253,6 +253,8 @@ def lib.at(lib: H.Lib, go: Unit -> IO(Unit)) -> IO(Unit):
         xs : List<&2, String> <- argv()
         +code : U32 <- lib.go(at, String.trim(Sn.text(pwd)), xs)
         hop.end(U32.is_eq(code, 0), code)
+    case H.Refuse{why}:
+      IO.die(Unit, 1, why)
 
 # what the search found, acted on for a member's own command
 def in.searched(st: Searched, +env: String, go: Unit -> IO(Unit)) -> IO(Unit):

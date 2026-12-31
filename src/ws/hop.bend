@@ -54,10 +54,11 @@ def line(+dir: String, +pwd: String, +prog: String, words: List<&2, String>) -> 
 
 # the BEND_LIB a command run in a member uses: the one the environment sets,
 # or, when it sets none, the root's `.ez/lib`, where the workspace's lock lays
-# its packages
+# its packages. None, and no run, when the search for the root was refused.
 type Lib is Data:
   Keep{}
   Set{lib: String}
+  Refuse{why: String}
 
 # the root a member found, once it is known whether that is where ez runs
 def lib.within(+top: String, root: List<&2, String>, rel: List<&2, String>) -> Lib:
@@ -67,24 +68,24 @@ def lib.within(+top: String, root: List<&2, String>, rel: List<&2, String>) -> L
     case _hd <> _tl:
       Set{P.join(P.join(top, W.segs.text(root)), ".ez/lib")}
 
-# the library, once it is known whether the environment sets one
-def lib.found(set: Bool, +top: String, found: R.Found) -> Lib:
+# the root's library, once it is known whether the environment sets one
+def lib.found(set: Bool, +top: String, root: List<&2, String>, rel: List<&2, String>) -> Lib:
   match set:
     case True{}:
       Keep{}
     case False{}:
-      match found:
-        case R.Alone{}:
-          Keep{}
-        case R.Within{root, rel}:
-          lib.within(top, root, rel)
-        case R.Broken{_why}:
-          Keep{}
+      lib.within(top, root, rel)
 
 # the library a member's own command uses: `env` is BEND_LIB as the
 # environment has it, "" for unset
 def lib(+top: String, found: R.Found, +env: String) -> Lib:
-  lib.found(Bool.not(String.is_empty(env)), top, found)
+  match found:
+    case R.Alone{}:
+      Keep{}
+    case R.Within{root, rel}:
+      lib.found(Bool.not(String.is_empty(env)), top, root, rel)
+    case R.Broken{why}:
+      Refuse{why}
 
 # the line that runs the same command where it is, with BEND_LIB set
 def lib.line(+lib: String, +pwd: String, +prog: String, words: List<&2, String>) -> List<&2, String>:

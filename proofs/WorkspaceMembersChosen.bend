@@ -100,6 +100,46 @@ def Laws.segs_bad(ps, bad, qs, ev):
           Laws.segs_bad(pt, bad, qs, ev)),
         Str.and_false(WWorkspace.seg.ok(ph)))
 
+# once it is found further on, it is found here or not
+def found_on(
+  +rest: String,
+  here: Bool,
+  ev: {String.contains(rest, "*") == True{} : Bool}
+) -> {String.contains.if(rest, "*", here) == True{} : Bool}:
+  match here:
+    case True{}:
+      {==}
+    case False{}:
+      ev
+
+# a `*` anywhere in a string is found in it
+def holds_star(before: String, +after: String) -> {String.contains(before ++ "*" ++ after, "*") == True{} : Bool}:
+  match before:
+    case SNil{}:
+      {==}
+    case SCon{+h, +t}:
+      found_on(t ++ "*" ++ after, String.contains.pre("", t ++ "*" ++ after, Char.is_eq(h, '*')), holds_star(t, after))
+
+# three answers and a `no` are a `no`
+def no_star(aa: Bool, bb: Bool, cc: Bool) -> {Bool.and(aa, Bool.and(bb, Bool.and(cc, False{}))) == False{} : Bool}:
+  match aa bb cc:
+    case False{} _ _:
+      {==}
+    case True{} False{} _:
+      {==}
+    case True{} True{} False{}:
+      {==}
+    case True{} True{} True{}:
+      {==}
+
+def Laws.seg_glob_refused(before, after):
+  %Equal.sym(Bool, String.contains(before ++ "*" ++ after, "*"), True{}, holds_star(before, after))
+    : {Bool.and(Bool.not(String.is_empty(before ++ "*" ++ after)),
+        Bool.and(Bool.not(String.eq(before ++ "*" ++ after, ".")),
+          Bool.and(Bool.not(String.eq(before ++ "*" ++ after, "..")), Bool.not(_)))) == False{} : Bool}
+  no_star(Bool.not(String.is_empty(before ++ "*" ++ after)), Bool.not(String.eq(before ++ "*" ++ after, ".")),
+    Bool.not(String.eq(before ++ "*" ++ after, "..")))
+
 def Laws.seg_empty_refused(ps, qs):
   Laws.segs_bad(ps, "", qs, {==})
 
