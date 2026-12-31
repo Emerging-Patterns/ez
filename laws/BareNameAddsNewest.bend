@@ -139,3 +139,11 @@ law aimed_only_retargets:
   for +t: String
   {A.aimed(w, t, A.ref(w)) == A.World{A.Args{t, A.ref(w), A.entry.arg(w), A.rename(w), A.own(w)}, A.here(w),
     A.home(w), A.ledger(w), A.ignore(w), A.replies(w), A.hubs(w)} : A.World}
+
+# LAW: the step that asks what the workspace says only of a name is the step
+law step_when:
+  for here: Bool
+  for +member: Bool
+  for +pins: List<&2, M.Dep>
+  for +world: A.World
+  {N.step.when(here, _m => member, _p => pins, world) == N.step(here, member, pins, world) : N.Step}

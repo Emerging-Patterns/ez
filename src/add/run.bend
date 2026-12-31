@@ -270,7 +270,8 @@ def run.one(
     +asked : Fold.Asked <- IO.pure(Fold.Asked, Fold.words(all, Fold.Asked{target, ref, entry, rename}, near))
     +aw : A.World <- IO.pure(A.World, A.World{Fold.args(asked), String.trim(R.text(pwd)), home, O.own(led, pins),
       F.text_of(ig), [], []})
-    run.first(N.step(near, O.member.named(all, Fold.target.of(asked)), O.pins.deps(all), aw), lib, line, aw, to =>
+    run.first(N.step.when(near, _m => O.member.named(all, Fold.target.of(asked)), _p => O.pins.deps(all), aw),
+      lib, line, aw, to =>
       run.started(lib, Fold.Flag{share, Fold.rename.of(asked)}, line, all, ls, aw, name, to))
 
 # the packages `--package` names, added one after another. A refusal ends ez,

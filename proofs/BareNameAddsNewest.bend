@@ -248,3 +248,21 @@ def Laws.aimed_only_retargets(w, _t):
       match given:
         case A.Args{_target, _ref, _entry, _rename, _own}:
           {==}
+
+# one step, whichever way the name was told
+law step_on:
+  for name: Bool
+  for +member: Bool
+  for +pins: List<&2, M.Dep>
+  for +world: A.World
+  {N.step.on(name, _m => member, _p => pins, world) == N.step.at(name, member, pins, world) : N.Step}
+
+def step_on(name, _member, _pins, _world):
+  match name:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.step_when(here, member, pins, world):
+  step_on(Bool.and(N.bare(A.target(world)), Bool.not(here)), member, pins, world)
