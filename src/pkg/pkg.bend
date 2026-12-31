@@ -1563,9 +1563,32 @@ def walk.fuel(fs: List<&2, Source>) -> Nat:
     case Source{_at, text} <> t:
       (line.count(text) + walk.fuel(t) : Nat)
 
+# as many steps of the walk as the number says, or fewer when it is over
+# first; the walk is never marked spent
+def walk.some(fuel: Nat, +tree: Tree, +eb: String, +st: State) -> State:
+  match fuel:
+    case 0n:
+      st
+    case 1n+f:
+      walk.more(walk.done(st), st, now => walk.some(f, tree, eb, step(tree, eb, now)))
+
+# the walk under `walk.fuel` of these files, the fuel counted a file at a time
+# and only for as long as the walk is not over: the count reads every file of
+# the checkout, and a package is walked in far fewer steps than one file has
+# lines
+def walk.filed(fs: List<&2, Source>, +tree: Tree, +eb: String, +st: State) -> State:
+  match fs:
+    case []:
+      walk(1n, tree, eb, st)
+    case Source{_at, text} <> t:
+      +on = walk.some(line.count(text), tree, eb, st)
+      walk.more(walk.done(on), on, now => walk.filed(t, tree, eb, now))
+
 # the same, with fuel enough for every file of the checkout
+# (laws/WalkFuelCountsFiles.bend)
 def of(+entry: String, +fs: List<&2, Source>) -> Walked:
-  of.fuel(walk.fuel(fs), entry, fs)
+  +tree : Tree = Tree{True{}, fs, []}
+  made.all(tree, entry, walk.filed(fs, tree, P.base(entry), start(entry)))
 
 # ---------------------------------------------------------------------------
 # the walk answered from disk

@@ -28,3 +28,10 @@ law read_counted:
 law lines_counted:
   for text: String
   {K.line.count(text) == List.length(&2, String, String.lines(text)) : Nat}
+
+# LAW: a walk of a checkout is the walk under the fuel of all its files,
+# although it counts only the files it needs
+law fuel_as_needed:
+  for +entry: String
+  for +fs: List<&2, K.Source>
+  {K.of(entry, fs) == K.of.fuel(K.walk.fuel(fs), entry, fs) : K.Walked}
