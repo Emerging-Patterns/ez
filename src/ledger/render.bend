@@ -149,21 +149,9 @@ def add.keep(manifest: M.Manifest, dependency: M.Dep) -> M.Manifest:
 # ---------------------------------------------------------------------------
 # what a ledger may hold to be written
 
-# whether a text holds no copy of a char
-def clear(text: String, +ch: Char) -> Bool:
-  match text:
-    case SNil{}:
-      True{}
-    case SCon{h, t}:
-      rest = clear(t, ch)
-      Bool.and(Bool.not(Char.is_eq(h, ch)), rest)
-
-# whether a name or value can be written as it is: it holds no `"`, no `\`
-# and no newline. The pinned eztoml reader (v0.1.0) neither writes nor reads
-# escapes, a newline would end the line, and a quote or a backslash would make
-# the file mean something else to every other TOML reader, nix's among them.
-def clean(+text: String) -> Bool:
-  Bool.and(clear(text, '"'), Bool.and(clear(text, '\\'), clear(text, '\n')))
+# whether a name or value can be written as it is (ledger/manifest.bend)
+def clean(text: String) -> Bool:
+  M.clean(text)
 
 # whether a source reads back as itself. A git source names its repo and the
 # directory its paths are written from: the reader takes a section with no
@@ -246,4 +234,4 @@ def renderable(manifest: M.Manifest) -> Bool:
 
 # why a ledger that is not renderable is not written
 def unrenderable() -> String:
-  "ez: ez.toml cannot be written: a name or value holds a quote, a backslash or a newline, a dependency has no hash, or a git source names no repo or no root"
+  "ez: ez.toml cannot be written: a name or value holds a quote, a backslash or a control character, a dependency has no hash, or a git source names no repo or no root"

@@ -126,6 +126,7 @@ import ./laws/LedgerNamesFirst.bend as LedgerNamesFirst
 import ./laws/LedgerRemoveIdempotent.bend as LedgerRemoveIdempotent
 import ./laws/LedgerTextOpensWithPackage.bend as LedgerTextOpensWithPackage
 import ./laws/LedgerWithoutDepsNeedsNoLock.bend as LedgerWithoutDepsNeedsNoLock
+import ./laws/UnwritableValueRefused.bend as UnwritableValueRefused
 import ./laws/LedgerKeepsEveryEntry.bend as LedgerKeepsEveryEntry
 import ./laws/LiarHidesAnswerWhenMute.bend as LiarHidesAnswerWhenMute
 import ./laws/LibJudgedAsClone.bend as LibJudgedAsClone

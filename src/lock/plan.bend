@@ -425,19 +425,9 @@ def need.why(ledger: M.Read) -> String:
 # ---------------------------------------------------------------------------
 # what the lock may hold
 
-# a char the lock's TOML cannot carry inside a quoted key or value: eztoml
-# neither writes nor reads escapes
-def char.bad(+ch: Char) -> Bool:
-  Bool.or(Char.is_eq(ch, '"'), Bool.or(Char.is_eq(ch, '\\'), Char.is_eq(ch, '\n')))
-
-# whether a key or value can be written as it is
+# whether a key or value can be written as it is, by the ledger's own rule
 def clean(text: String) -> Bool:
-  match text:
-    case SNil{}:
-      True{}
-    case SCon{+h, t}:
-      +rest = clean(t)
-      Bool.and(Bool.not(char.bad(h)), rest)
+  M.clean(text)
 
 # whether every string in a list can be written as it is
 def clean.all(ss: List<&2, String>) -> Bool:
@@ -550,7 +540,7 @@ def pins.ok(pn: L.Pins) -> Bool:
   Bool.and(deps.ok(ds), tools.ok(ts))
 
 # whether a lock can be written so that it reads back: every hash is written
-# once, no hash, key or value holds `"`, `\` or a newline, and no file path
+# once, no hash, key or value holds `"`, `\` or a control character but a tab, and no file path
 # holds `=` (eztoml#24, above). The planner
 # refuses a lock that is not, so every lock ez writes is one of these.
 def lockable(ps: List<&2, L.Pack>, pn: L.Pins, hub: String) -> Bool:
@@ -601,7 +591,7 @@ def packs.eq(ps: List<&2, L.Pack>) -> String:
 def lockable.pick(none: Bool, why: String) -> String:
   match none:
     case True{}:
-      "ez: ez.lock.toml cannot be written: a hash repeats, or a hash, path or value holds a quote, a backslash or a newline"
+      "ez: ez.lock.toml cannot be written: a hash repeats, or a hash, path or value holds a quote, a backslash or a control character"
     case False{}:
       why
 
@@ -637,7 +627,7 @@ def lockable.why.pick(ok: Bool, ps: List<&2, L.Pack>) -> String:
     case True{}:
       lockable.why(ps)
     case False{}:
-      "ez: ez.lock.toml cannot be written: a name, or the hash recorded for it, holds `=`, a quote, a backslash or a newline"
+      "ez: ez.lock.toml cannot be written: a name, or the hash recorded for it, holds `=`, a quote, a backslash or a control character"
 
 def lockable.why.named(ns: List<&2, L.Name>, ps: List<&2, L.Pack>) -> String:
   lockable.why.pick(names.ok(ns), ps)

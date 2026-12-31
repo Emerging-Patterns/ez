@@ -252,7 +252,8 @@ law spec_none_lone:
 
 # LAW: a table's entries and exclusions are the arrays its `members` and
 # `exclude` keys hold, each text read as a path's segments, once what it
-# shares can be read
+# shares can be read and no text of either holds a character a value may not
+# (laws/UnwritableValueRefused.bend)
 law table_reads:
   for +rows: List<&2, E.Val>
   for +ms: List<&2, String>
@@ -260,6 +261,8 @@ law table_reads:
   for em: {WWorkspace.array(rows, "members") == Some{ms} : Maybe<&2, List<&2, String>>}
   for ex: {WWorkspace.array(rows, "exclude") == Some{xs} : Maybe<&2, List<&2, String>>}
   for ok: {WWorkspace.shared.why(rows) == "" : String}
+  for cm: {WWorkspace.clean.all(ms) == True{} : Bool}
+  for cx: {WWorkspace.clean.all(xs) == True{} : Bool}
   {WWorkspace.table(rows) == WWorkspace.Root{WWorkspace.Spec{WWorkspace.entries.of(ms),
       WWorkspace.paths.of(xs), WWorkspace.shared.rows(rows)}} : WWorkspace.Read}
 

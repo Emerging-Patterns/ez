@@ -14,4 +14,4 @@ law parse_reads_the_sections:
   for pairs: List<&2, T.Kv>
   for sects: List<&2, T.Sect>
   for e: {T.Toml{bad, name, pairs, sects} == T.parse(text) : T.Toml}
-  {M.parse(text) == M.read(S.first(bad, S.strays(E.root(E.parse(text)))), sects) : M.Read}
+  {M.parse(text) == M.told(M.read(S.first(bad, S.strays(E.root(E.parse(text)))), sects)) : M.Read}

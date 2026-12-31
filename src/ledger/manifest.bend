@@ -229,6 +229,87 @@ def read.go(ok: Bool, why: String, ss: List<&2, T.Sect>) -> Read:
 def read(+bad: String, +ss: List<&2, T.Sect>) -> Read:
   read.go(String.is_empty(bad), bad, ss)
 
+# a character no value ez writes may hold: a `"` or a `\`, which would make
+# the file mean something else to a TOML reader, or one the reader stops at,
+# which is every control character but a tab. ez writes a value as it is.
+def char.bad(+ch: Char) -> Bool:
+  Bool.or(Char.is_eq(ch, '"'), Bool.or(Char.is_eq(ch, '\\'), E.str.bad(Char.to_u32(ch), False{})))
+
+# whether a name or value can be written as it is, the one rule for what is
+# read, what is given on the command line and what the lock records
+# (laws/UnwritableValueRefused.bend)
+def clean(text: String) -> Bool:
+  match text:
+    case SNil{}:
+      True{}
+    case SCon{h, t}:
+      rest = clean(t)
+      Bool.and(Bool.not(char.bad(h)), rest)
+
+# why a value ez would write back cannot be, naming where it stands; "" when
+# it can
+def odd.at(+label: String, text: String) -> String:
+  Bool.pick(String, clean(text), "",
+    "ez: " ++ label ++ " in ez.toml holds a quote, a backslash or a control character, which ez cannot write back")
+
+# the same of a source's values, `at` naming its table
+def odd.src(+at: String, src: Source) -> String:
+  match src:
+    case Hub{named}:
+      odd.at(at ++ "hub", named)
+    case Git{url, rev, tag, root, nar, _vend}:
+      S.first(odd.at(at ++ "git", url), S.first(odd.at(at ++ "rev", rev),
+        S.first(odd.at(at ++ "tag", tag), S.first(odd.at(at ++ "root", root), odd.at(at ++ "narHash", nar)))))
+    case Member{path, named}:
+      S.first(odd.at(at ++ "path", path), odd.at(at ++ "hub", named))
+
+# the same of every dependency. A name that holds one is not quoted back.
+def odd.deps(ds: List<&2, Dep>) -> String:
+  match ds:
+    case []:
+      ""
+    case Dep{+name, hash, entry, src} <> tl:
+      rest = odd.deps(tl)
+      +at = "[deps." ++ name ++ "] "
+      S.first(odd.at("a name under [deps]", name), S.first(odd.at(at ++ "hash", hash),
+        S.first(odd.at(at ++ "entry", entry), S.first(odd.src(at, src), rest))))
+
+# the same of every pinned CLI
+def odd.tools(ts: List<&2, Cli>) -> String:
+  match ts:
+    case []:
+      ""
+    case Cli{+name, entry, bin, src} <> tl:
+      rest = odd.tools(tl)
+      +at = "[tools." ++ name ++ "] "
+      S.first(odd.at("a name under [tools]", name), S.first(odd.at(at ++ "entry", entry),
+        S.first(odd.at(at ++ "bin", bin), S.first(odd.src(at, src), rest))))
+
+# why the first value of a ledger that cannot be written back cannot, or ""
+def odd(manifest: Manifest) -> String:
+  Manifest{name, entry, bin, hub, publish, version, ds, ts} = manifest
+  S.first(odd.at("[package] name", name), S.first(odd.at("[package] entry", entry),
+    S.first(odd.at("[package] bin", bin), S.first(odd.at("[package] hub", hub),
+      S.first(odd.at("[package] publish-as", publish), S.first(odd.at("[package] version", version),
+        S.first(odd.deps(ds), odd.tools(ts))))))))
+
+# a ledger read, or the reason it could not be written back
+def told.why(why: String, manifest: Manifest) -> Read:
+  match why:
+    case SNil{}:
+      Good{manifest}
+    case SCon{h, t}:
+      Bad{SCon{h, t}}
+
+# what was read, once every value of it can be written back: a hand-written
+# escape such as "\r" is read, and the file written from it would be cut there
+def told(ledger: Read) -> Read:
+  match ledger:
+    case Bad{why}:
+      Bad{why}
+    case Good{+manifest}:
+      told.why(odd(manifest), manifest)
+
 # the parsed document, taken apart. `stray` is why a key of `[deps]` or
 # `[tools]` would be lost, which a syntax error comes before.
 def parse.go(toml: T.Toml, stray: String) -> Read:
@@ -240,7 +321,7 @@ def parse.go(toml: T.Toml, stray: String) -> Read:
 # command that needs a pin reads the ledger there.
 def parse(text: String) -> Read:
   +doc = E.parse(text)
-  parse.go(T.parse.of(doc), S.strays(E.root(doc)))
+  told(parse.go(T.parse.of(doc), S.strays(E.root(doc))))
 
 # how a dependency reads on one line
 def show.source(src: Source) -> String:
