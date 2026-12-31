@@ -15,6 +15,7 @@ import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
 import ../src/ws/moved.bend as Mv
+import ../src/add/moves.bend as Mvs
 import ../laws/WorkspaceUpgradeWritesJointLock.bend as Laws
 import ./lemmas/PlannerStages.bend as M1
 
@@ -375,7 +376,7 @@ def edits_miss(
     case []:
       {==}
     case K.Source{+at, +text} <> +tl:
-      edit_miss(Bool.not(String.eq(U.reimport.many(ss, text), text)), at, U.reimport.many(ss, text),
+      edit_miss(Bool.not(String.eq(Mvs.next(at, ss, text), text)), at, Mvs.next(at, ss, text),
         Mv.edits(ss, tl), edits_miss(ss, tl))
 
 # writes that miss a path, put alone, leave it as it was
@@ -455,6 +456,21 @@ def edits_put_lock(
         case P.Plan{+es, _outcome}:
           before_lock(es, eds, em)
 
+# the reason a refusal gives changes no file
+def why_keeps(
+  back: UUp.Back,
+  world: W.World,
+  pl: P.Plan,
+  +path: String
+) -> {P.put.plan(UUp.left.why(back, world, pl), path) == P.put.plan(pl, path) : P.Wrote}:
+  match pl:
+    case P.Plan{_es, outcome}:
+      match outcome:
+        case P.Success{}:
+          {==}
+        case P.Refused{_why}:
+          {==}
+
 # the plan of an upgrade whose World and writes are these leaves the lock its
 # planner does on that World
 def up_lock_of(
@@ -468,13 +484,19 @@ def up_lock_of(
 ) -> {P.put.plan(UUp.plan.up(UUp.Up{w2, Mv.edits(ss, fl)}, UUp.Back{book, spec, fs, lock}), P.lockfile())
     == P.put(w2, P.lockfile()) : P.Wrote}:
   +pb = UUp.plan.back(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)))
+  +ep = UUp.edits.put(P.refuses(w2), Mv.edits(ss, fl), pb)
   Equal.trans(P.Wrote,
-    P.put.plan(UUp.edits.put(P.refuses(w2), Mv.edits(ss, fl), pb), P.lockfile()),
-    P.put.plan(pb, P.lockfile()),
+    P.put.plan(UUp.left.why(UUp.Back{book, spec, fs, lock}, w2, ep), P.lockfile()),
+    P.put.plan(ep, P.lockfile()),
     P.put(w2, P.lockfile()),
-    edits_put_lock(P.refuses(w2), Mv.edits(ss, fl), pb, edits_miss(ss, fl)),
-    up_lock_plan(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)),
-      joint_miss(P.ledger.next(w2), book, spec, fs)))
+    why_keeps(UUp.Back{book, spec, fs, lock}, w2, ep, P.lockfile()),
+    Equal.trans(P.Wrote,
+      P.put.plan(ep, P.lockfile()),
+      P.put.plan(pb, P.lockfile()),
+      P.put(w2, P.lockfile()),
+      edits_put_lock(P.refuses(w2), Mv.edits(ss, fl), pb, edits_miss(ss, fl)),
+      up_lock_plan(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)),
+        joint_miss(P.ledger.next(w2), book, spec, fs))))
 
 # a workspace's plan writes the lock its planner does on the World it plans
 # on, upgrade or not

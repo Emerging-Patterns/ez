@@ -9,6 +9,7 @@ import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
 import ../src/ws/moved.bend as Mv
 import ../src/add/moves.bend as Mvs
+import ../src/pkg/pkg.bend as K
 import ./WorkspaceUpgradeKeptOnce.bend as Kp
 import ../laws/HashedMemberMovesCascade.bend as Laws
 
@@ -40,20 +41,17 @@ def Laws.stale_plain_asks_nothing(text, spec, fs, lock, world, why, ev, ew, en):
 def Laws.stale_names_upgrade(name, old, new, rest, at, text, eh):
   %Equal.sym(Bool, String.eq(U.reimport.many([U.Swap{old, new}], text), text), False{}, eh)
     : {Bool.pick(String, _, Mv.stale.moves(rest, at, text),
-        "ez: " ++ at ++ " imports workspace member " ++ name ++ " by " ++ old ++
-          ", the hash the lock records for it, and the member is " ++ new ++
-          " now; ez lock --upgrade --package " ++ name ++ " rewrites the import")
-      == "ez: " ++ at ++ " imports workspace member " ++ name ++ " by " ++ old ++
-        ", the hash the lock records for it, and the member is " ++ new ++
-        " now; ez lock --upgrade --package " ++ name ++ " rewrites the import" : String}
+        "ez: " ++ at ++ " imports workspace member " ++ name ++ " " ++ Mv.stale.by(old) ++
+          ", and the member is " ++ new ++ " now; ez lock --upgrade --package " ++ name ++ " rewrites the import")
+      == "ez: " ++ at ++ " imports workspace member " ++ name ++ " " ++ Mv.stale.by(old) ++
+        ", and the member is " ++ new ++ " now; ez lock --upgrade --package " ++ name ++ " rewrites the import" : String}
   {==}
 
 def Laws.stale_skips_move(name, old, new, rest, at, text, eh):
   %Equal.sym(Bool, String.eq(U.reimport.many([U.Swap{old, new}], text), text), True{}, eh)
     : {Bool.pick(String, _, Mv.stale.moves(rest, at, text),
-        "ez: " ++ at ++ " imports workspace member " ++ name ++ " by " ++ old ++
-          ", the hash the lock records for it, and the member is " ++ new ++
-          " now; ez lock --upgrade --package " ++ name ++ " rewrites the import")
+        "ez: " ++ at ++ " imports workspace member " ++ name ++ " " ++ Mv.stale.by(old) ++
+          ", and the member is " ++ new ++ " now; ez lock --upgrade --package " ++ name ++ " rewrites the import")
       == Mv.stale.moves(rest, at, text) : String}
   {==}
 
@@ -107,7 +105,10 @@ def Laws.move_untouched(_path, name, new, base, old, only, rest, ec, eb):
     : {Mv.move.put(_, name, old, new, rest) == rest : List<&2, Mv.Shift>}
   {==}
 
-def Laws.rewrite_reimports(_ss, _at, _text, _tl):
+def Laws.rewrite_reimports(ss, at, text, tl, project):
+  %Equal.sym(Bool, String.starts_with(at, ".ez/"), False{}, project)
+    : {K.Source{at, Mvs.next.at(_, ss, text)} <> Mv.rewrite(ss, tl)
+      == K.Source{at, U.reimport.many(ss, text)} <> Mv.rewrite(ss, tl) : List<&2, K.Source>}
   {==}
 
 def Laws.round_walks_again(_text, _fs, _files, _old, _base, _only, _ms):
@@ -244,7 +245,10 @@ def Laws.members_written_last(eds, front, text, e):
         List.append(&2, P.Effect, tl, List.append(&2, P.Effect, eds, [P.Write{P.lockfile(), text}])),
         Laws.members_written_last(eds, tl, text, e))
 
-def Laws.edits_write_changed(ss, at, text, tl, ec, el):
+def Laws.edits_write_changed(ss, at, text, tl, project, ec, el):
+  %Equal.sym(Bool, String.starts_with(at, ".ez/"), False{}, project)
+    : {Mv.edit.put(Bool.not(String.eq(Mvs.next.at(_, ss, text), text)), at, Mvs.next.at(_, ss, text), Mv.edits(ss, tl))
+      == P.Write{at, U.reimport.many(ss, text)} <> Mv.edits(ss, tl) : List<&2, P.Effect>}
   %Equal.sym(Bool, String.eq(U.reimport.many(ss, text), text), False{}, ec)
     : {Mv.edit.put(Bool.not(_), at, U.reimport.many(ss, text), Mv.edits(ss, tl))
       == P.Write{at, U.reimport.many(ss, text)} <> Mv.edits(ss, tl) : List<&2, P.Effect>}
@@ -253,7 +257,10 @@ def Laws.edits_write_changed(ss, at, text, tl, ec, el):
       == P.Write{at, U.reimport.many(ss, text)} <> Mv.edits(ss, tl) : List<&2, P.Effect>}
   {==}
 
-def Laws.edits_skip_unchanged(ss, at, text, tl, ec):
+def Laws.edits_skip_unchanged(ss, at, text, tl, project, ec):
+  %Equal.sym(Bool, String.starts_with(at, ".ez/"), False{}, project)
+    : {Mv.edit.put(Bool.not(String.eq(Mvs.next.at(_, ss, text), text)), at, Mvs.next.at(_, ss, text), Mv.edits(ss, tl))
+      == Mv.edits(ss, tl) : List<&2, P.Effect>}
   %Equal.sym(Bool, String.eq(U.reimport.many(ss, text), text), True{}, ec)
     : {Mv.edit.put(Bool.not(_), at, U.reimport.many(ss, text), Mv.edits(ss, tl)) == Mv.edits(ss, tl)
       : List<&2, P.Effect>}

@@ -81,9 +81,8 @@ law stale_names_upgrade:
   for +text: String
   for eh: {String.eq(U.reimport.many([U.Swap{old, new}], text), text) == False{} : Bool}
   {Mv.stale.moves(Mv.Shift{name, old, new} <> rest, at, text)
-    == "ez: " ++ at ++ " imports workspace member " ++ name ++ " by " ++ old ++
-      ", the hash the lock records for it, and the member is " ++ new ++
-      " now; ez lock --upgrade --package " ++ name ++ " rewrites the import" : String}
+    == "ez: " ++ at ++ " imports workspace member " ++ name ++ " " ++ Mv.stale.by(old) ++
+      ", and the member is " ++ new ++ " now; ez lock --upgrade --package " ++ name ++ " rewrites the import" : String}
 
 # LAW: and a move no line of the file names is passed over
 law stale_skips_move:
@@ -183,6 +182,7 @@ law rewrite_reimports:
   for +at: String
   for +text: String
   for +tl: List<&2, K.Source>
+  for project: {String.starts_with(at, ".ez/") == False{} : Bool}
   {Mv.rewrite(ss, K.Source{at, text} <> tl) == K.Source{at, U.reimport.many(ss, text)} <> Mv.rewrite(ss, tl)
     : List<&2, K.Source>}
 
@@ -234,8 +234,8 @@ law after_still:
 
 # LAW: the members an upgrade moves are the rounds' from the moves of the
 # members as the dependencies' moves leave them, weighed against the members
-# as the ledger had them, whose hashes count beside the lock's as hashes an
-# import may name
+# as the ledger had them, from everything an import may name for a member
+# (laws/MemberVersionMovesImports.bend)
 law cascade_from_moved:
   for +es: List<&2, U.Swap>
   for +book: Book.Book
@@ -245,9 +245,9 @@ law cascade_from_moved:
   {UUp.cascaded(es, book, fs, lock, world)
     == Mv.cascade.from(
       Mv.Ctx{book, fs, Mv.after(es, UUp.files.of(world)),
-        List.append(&2, Mv.Held, Mv.locked(lock), Mv.now.ledger(W.ledger.of(world))),
-        Mv.now.ledger(W.ledger.of(world)), W.args.only(world)},
-      Mv.moves(List.append(&2, Mv.Held, Mv.locked(lock), Mv.now.ledger(W.ledger.of(world))),
+        Mv.old.of(lock, W.ledger.of(world), UUp.files.of(world)), Mv.now.ledger(W.ledger.of(world)),
+        W.args.only(world)},
+      Mv.moves(Mv.old.of(lock, W.ledger.of(world), UUp.files.of(world)),
         Mv.now(J.joint(book, fs, Mv.after(es, UUp.files.of(world)))), Mv.now.ledger(W.ledger.of(world)),
         W.args.only(world))) : List<&2, Mv.Shift>}
 
@@ -350,6 +350,7 @@ law edits_write_changed:
   for +at: String
   for +text: String
   for +tl: List<&2, K.Source>
+  for project: {String.starts_with(at, ".ez/") == False{} : Bool}
   for ec: {String.eq(U.reimport.many(ss, text), text) == False{} : Bool}
   for el: {String.eq(at, P.lockfile()) == False{} : Bool}
   {Mv.edits(ss, K.Source{at, text} <> tl) == P.Write{at, U.reimport.many(ss, text)} <> Mv.edits(ss, tl)
@@ -361,5 +362,6 @@ law edits_skip_unchanged:
   for +at: String
   for +text: String
   for +tl: List<&2, K.Source>
+  for project: {String.starts_with(at, ".ez/") == False{} : Bool}
   for ec: {String.eq(U.reimport.many(ss, text), text) == True{} : Bool}
   {Mv.edits(ss, K.Source{at, text} <> tl) == Mv.edits(ss, tl) : List<&2, P.Effect>}
