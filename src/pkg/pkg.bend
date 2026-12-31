@@ -1535,6 +1535,23 @@ def of.tree(fuel: Nat, +entry: String, +tree: Tree) -> Walked:
 def of.fuel(fuel: Nat, +entry: String, +fs: List<&2, Source>) -> Walked:
   of.tree(fuel, entry, Tree{True{}, fs, []})
 
+# one more line when this char ends one
+def line.more(end: Bool, rest: Nat) -> Nat:
+  match end:
+    case True{}:
+      1n+rest
+    case False{}:
+      rest
+
+# how many lines a text splits into, counted without cutting it: the walk's
+# fuel is taken from every file, at every walk
+def line.count(text: String) -> Nat:
+  match text:
+    case SNil{}:
+      1n
+    case SCon{+h, t}:
+      line.more(Char.is_eq(h, '\n'), line.count(t))
+
 # fuel enough for a walk over these files: one step for the entry and one for
 # every import it can queue, and every import is a line of some file. A
 # function of the files rather than a number, so no checkout is too big for
@@ -1544,7 +1561,7 @@ def walk.fuel(fs: List<&2, Source>) -> Nat:
     case []:
       1n
     case Source{_at, text} <> t:
-      (List.length(&2, String, String.lines(text)) + walk.fuel(t) : Nat)
+      (line.count(text) + walk.fuel(t) : Nat)
 
 # the same, with fuel enough for every file of the checkout
 def of(+entry: String, +fs: List<&2, Source>) -> Walked:
@@ -1578,7 +1595,7 @@ def lines.add(got: Maybe<&2, String>, lines: Nat) -> Nat:
     case None{}:
       lines
     case Some{text}:
-      Nat.add(List.length(&2, String, String.lines(text)), lines)
+      Nat.add(line.count(text), lines)
 
 # a walk that stopped to ask, taken up again where it stopped
 def resume(st: State) -> State:

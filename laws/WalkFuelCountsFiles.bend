@@ -23,3 +23,8 @@ law read_counted:
   for tree: K.Tree
   for at: String
   {K.lines.add(got, K.walk.fuel(files(tree))) == K.walk.fuel(files(K.tree.add(got, tree, at))) : Nat}
+
+# LAW: a text's count is the number of lines it splits into
+law lines_counted:
+  for text: String
+  {K.line.count(text) == List.length(&2, String, String.lines(text)) : Nat}
