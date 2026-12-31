@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.61.0](https://github.com/Emerging-Patterns/ez/compare/v1.60.0...v1.61.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* ez remove at a workspace root keeps the pins of the shared entries ([#286](https://github.com/Emerging-Patterns/ez/issues/286)) ([687f585](https://github.com/Emerging-Patterns/ez/commit/687f585f207ffa5ac55c734ee7756152fb5e4fa4))
+
 ## [1.60.0](https://github.com/Emerging-Patterns/ez/compare/v1.59.0...v1.60.0) (2026-12-31)
 
 
