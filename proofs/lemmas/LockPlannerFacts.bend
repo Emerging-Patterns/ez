@@ -1,6 +1,7 @@
 # facts about the lock, upgrade and command planners that many proofs share:
 # pins, answers, walks, order and plans
 import Base
+import ./PutFacts.bend as PF
 import ../../src/check/eq.bend as Eq
 import ../../src/check/str.bend as Str
 import ../../src/lock/plan.bend as P
@@ -33,7 +34,6 @@ import ../../laws/ToolCacheReused.bend as L5
 import ../../laws/ToolRunExitsWithProgram.bend as L6
 import ../../laws/NormKeepsRootFlag.bend as L7
 import ../../laws/WalkPinsLedgerSources.bend as L8
-import ../../laws/LedgerRemoveIdempotent.bend as L9
 import ../../laws/defs/LockInputs.bend as D1
 import ./PlanEffectFacts.bend as M1
 
@@ -702,42 +702,12 @@ def L3.norm_absolute(p, e):
   fin_abs(Path.norm.walk(String.split(p, '/'), Path.Walk{True{}, []}),
     L7.walk_keeps_root(String.split(p, '/'), Path.Walk{True{}, []}))
 
-# LAW: a dependency appended to a list the drop already cleaned is dropped
-# again by the same name
-law without_append:
-  for xs: List<&2, M.Dep>
-  for +d: M.Dep
-  {Rend.without(List.append(&2, M.Dep, xs, [d]), M.dep.name(d))
-    == Rend.without(xs, M.dep.name(d)) : List<&2, M.Dep>}
-
-def without_append(xs, d):
-  match xs:
-    case []:
-      Equal.cong(Bool, List<&2, M.Dep>,
-        b => Rend.without.put(b, d, []), String.eq(M.dep.name(d), M.dep.name(d)),
-        True{}, Eq.string_eq_self(M.dep.name(d)))
-    case +h <> t:
-      Equal.cong(List<&2, M.Dep>, List<&2, M.Dep>,
-        y => Rend.without.put(String.eq(M.dep.name(h), M.dep.name(d)), h, y),
-        Rend.without(List.append(&2, M.Dep, t, [d]), M.dep.name(d)),
-        Rend.without(t, M.dep.name(d)),
-        without_append(t, d))
-
 def L1.add_idem(m, d):
   match m:
     case M.Manifest{+n, +e, +b, +hb, +hbpa, +hbpv, +ds, +ts}:
       Equal.cong(List<&2, M.Dep>, M.Manifest,
-        y => M.Manifest{n, e, b, hb, hbpa, hbpv, List.append(&2, M.Dep, y, [d]), ts},
-        Rend.without(List.append(&2, M.Dep, Rend.without(ds, M.dep.name(d)), [d]),
-          M.dep.name(d)),
-        Rend.without(ds, M.dep.name(d)),
-        Equal.trans(List<&2, M.Dep>,
-          Rend.without(List.append(&2, M.Dep, Rend.without(ds, M.dep.name(d)), [d]),
-            M.dep.name(d)),
-          Rend.without(Rend.without(ds, M.dep.name(d)), M.dep.name(d)),
-          Rend.without(ds, M.dep.name(d)),
-          without_append(Rend.without(ds, M.dep.name(d)), d),
-          L9.without_idem(ds, M.dep.name(d))))
+        y => M.Manifest{n, e, b, hb, hbpa, hbpv, y, ts},
+        Rend.put(Rend.put(ds, d), d), Rend.put(ds, d), PF.put_idem(ds, d))
 
 # Idempotence. `I.lines` run again on the lines it made gives them back. Its
 # output has no `.ez/` line, holds the three rules when it holds a hash, and

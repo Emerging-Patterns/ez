@@ -165,6 +165,9 @@ instead (see "Named imports" below). With no version it takes the newest:
 ez add ezjson                        # records ezjson@1.5.0.0
 ```
 
+A dependency that `ez.toml` already has, added again at another version, stays
+where it is, so only its own lines change. A new one is written after the others.
+
 ### Targets
 
 `ez add` and the tool commands read a target the same way:

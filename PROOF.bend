@@ -312,3 +312,4 @@ import ./proofs/WorkspaceUpgradeWritesJointLock.bend as PWorkspaceUpgradeWritesJ
 import ./proofs/WrittenLedgerIsAsks.bend as PWrittenLedgerIsAsks
 import ./proofs/WrittenLedgerReadsBack.bend as PWrittenLedgerReadsBack
 import ./proofs/RewriteKeepsTheLedger.bend as PRewriteKeepsTheLedger
+import ./proofs/DependencyKeepsItsPlace.bend as PDependencyKeepsItsPlace
