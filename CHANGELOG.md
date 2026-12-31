@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.58.0](https://github.com/Emerging-Patterns/ez/compare/v1.57.0...v1.58.0) (2026-12-31)
+
+
+### Features
+
+* a workspace can share the version of a dependency ([#278](https://github.com/Emerging-Patterns/ez/issues/278)) ([18162c6](https://github.com/Emerging-Patterns/ez/commit/18162c66a9bff6864fe137df10a94063420c658b))
+* ez add --workspace shares a dependency ([#280](https://github.com/Emerging-Patterns/ez/issues/280)) ([0613d14](https://github.com/Emerging-Patterns/ez/commit/0613d1451a3f441695bea46fe78fc80d4eedb5fd))
+
 ## [1.57.0](https://github.com/Emerging-Patterns/ez/compare/v1.56.0...v1.57.0) (2026-12-31)
 
 
