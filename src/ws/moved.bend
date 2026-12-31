@@ -9,8 +9,11 @@
 # moved dependency's (laws/UpgradeRewritesImports.bend,
 # laws/RewriteKeepsOtherLines.bend), and since a member whose files it
 # rewrote has a new hash in turn, it goes round again until no member it
-# moves moves any further. Everything here is pure: ws/up.bend plans with
-# it.
+# moves moves any further. An upgrade rewrites import lines of its own, for
+# the dependencies it moves, so a member whose files hold one has a new hash
+# before any member's line is rewritten: the rounds begin from the files as
+# the dependencies' moves leave them, against the members as they were
+# before. Everything here is pure: ws/up.bend plans with it.
 import Base
 import ../ledger/manifest.bend as M
 import ../ledger/upgrade.bend as U
@@ -19,6 +22,7 @@ import ../lock/world.bend as LW
 import ../lock/book.bend as Book
 import ../lock/plan.bend as LP
 import ../pkg/pkg.bend as K
+import ../add/moves.bend as Mvs
 import ../toml/toml.bend as T
 import ./joint.bend as J
 
@@ -298,6 +302,76 @@ def cascade(+cx: Ctx) -> List<&2, Shift>:
   cascade.go((List.length(&2, Held, old) + 1n : Nat), Ctx{book, fs, files, old, base, only},
     moves(old, base, base, only))
 
+# every committed file as an upgrade's moves of its dependencies leave it: its
+# import lines rewritten, unless it is under `.ez/`
+def after.all(+ss: List<&2, U.Swap>, fs: List<&2, K.Source>) -> List<&2, K.Source>:
+  match fs:
+    case []:
+      []
+    case K.Source{+at, +text} <> tl:
+      K.Source{at, Mvs.next(at, ss, text)} <> after.all(ss, tl)
+
+# and as they are when no dependency moves
+def after(ss: List<&2, U.Swap>, fs: List<&2, K.Source>) -> List<&2, K.Source>:
+  match ss:
+    case []:
+      fs
+    case hd <> tl:
+      after.all(hd <> tl, fs)
+
+# the context of the rounds of an upgrade whose moves of its dependencies are
+# `es`: the files as they leave them, against the members as they were before,
+# as the ledger the upgrade begins from has them, which count beside the
+# hashes the lock records as hashes an import may name
+def ctx.up(
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +files: List<&2, K.Source>,
+  es: List<&2, U.Swap>,
+  +lock: String,
+  +only: String,
+  ledger: Maybe<&2, Book.Book>
+) -> Ctx:
+  +base = now.ledger(ledger)
+  Ctx{book, fs, after(es, files), List.append(&2, Held, locked(lock), base), base, only}
+
+# the members the upgrade moves, the rounds begun from the moves already
+# found, with the fuel `cascade` gives them
+def cascade.from(cx: Ctx, first: List<&2, Shift>) -> List<&2, Shift>:
+  Ctx{book, fs, files, +old, base, only} = cx
+  cascade.go((1n + List.length(&2, Held, old) : Nat), Ctx{book, fs, files, old, base, only}, first)
+
+# the members an upgrade moves, from the members as its dependencies' moves
+# leave them
+def cascade.after(+cx: Ctx) -> List<&2, Shift>:
+  cascade.from(cx, round(cx, []))
+
+# whether one of these moves rewrites a line of one of these texts
+def rewrites(+ss: List<&2, U.Swap>, ts: List<&2, String>) -> Bool:
+  match ts:
+    case []:
+      False{}
+    case +hd <> tl:
+      rest = rewrites(ss, tl)
+      Bool.or(Bool.not(String.eq(U.reimport.many(ss, hd), hd)), rest)
+
+# the texts of one answer
+def texts.of(answer: LW.Answer) -> List<&2, String>:
+  match answer:
+    case LW.Got{_how, _manifest, ss}:
+      ss
+    case _:
+      []
+
+# the texts of the packages some answers give, which for the answers made for
+# the members are every file of every member's package
+def texts(rs: List<&2, LW.Reply>) -> List<&2, String>:
+  match rs:
+    case []:
+      []
+    case LW.Reply{_ask, answer} <> tl:
+      List.append(&2, String, texts.of(answer), texts(tl))
+
 # a rewritten file written, when the rewrite changed it and it is not the lock
 def edit.put(changed: Bool, +at: String, text: String, +rest: List<&2, LP.Effect>) -> List<&2, LP.Effect>:
   match changed:
@@ -324,14 +398,17 @@ def sources(fs: List<&2, K.Source>) -> List<&2, LW.Source>:
       LW.Source{at, text} <> sources(tl)
 
 # the World the upgrade plans on: the committed files rewritten with every
-# move, and the joint ledger and the answers for its members made again over
-# them, so the lock walks the members as the rewrite leaves them
+# member's move, `listed`, which the planner rewrites again for the
+# dependencies' moves, and the joint ledger and the answers for its members
+# made again over them as both leave them, `walked`, so the lock walks each
+# member as the upgrade leaves it
 def world.moved(
   +jj: J.Joint,
   +fs: List<&2, J.Found>,
-  +files: List<&2, K.Source>,
+  +listed: List<&2, K.Source>,
+  +walked: List<&2, K.Source>,
   world: LW.World
 ) -> LW.World:
   LW.World{args, +ledger, _listing, replies, ups} = world
-  LW.World{args, J.joint.book(jj, ledger), LW.Listed{sources(files)},
-    List.append(&2, LW.Reply, replies, J.seeds(jj, J.tree(fs, files))), ups}
+  LW.World{args, J.joint.book(jj, ledger), LW.Listed{sources(listed)},
+    List.append(&2, LW.Reply, replies, J.seeds(jj, J.tree(fs, walked))), ups}

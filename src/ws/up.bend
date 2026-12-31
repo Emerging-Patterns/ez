@@ -8,12 +8,15 @@
 # joint ledger the upgrade leaves while keeping the source as that ledger
 # records it, relative to its own directory, and every section written as
 # what was asked for (lock/asks.bend). Every other effect of the plan
-# is kept as it was.
+# is kept as it was. Ahead of the lock it writes every file a member's move
+# changes (ws/moved.bend), with the dependencies' moves and the members' in it.
 import Base
 import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../toml/toml.bend as T
 import ../lock/world.bend as LW
+import ../lock/up.bend as LU
+import ../ledger/upgrade.bend as U
 import ../lock/plan.bend as LP
 import ../lock/heard.bend as H
 import ../lock/book.bend as Book
@@ -314,18 +317,232 @@ def files.of(world: LW.World) -> List<&2, K.Source>:
   LW.World{_args, _ledger, listing, _replies, _ups} = world
   J.files(listing)
 
-# an upgrade at a workspace root, once its moves are known: the World with
-# every committed file rewritten by them, and the writes of the files they
-# change
-def up.moves(+ms: List<&2, Mv.Shift>, +book: Book.Book, +fs: List<&2, J.Found>, +world: LW.World) -> Up:
+# the import lines an upgrade moves for the dependencies it moves, as decided
+# on a World: none while it still asks, or once it refuses
+def moves.up(world: LW.World) -> List<&2, U.Swap>:
+  LW.World{args, +ledger, _listing, _replies, ups} = world
+  LU.next.swaps(LW.next(args, ledger, ups))
+
+# an upgrade at a workspace root, once its moves are known, `es` its
+# dependencies' and `ms` its members': the World it plans on, and the writes
+# of the files a member's move changes
+def up.moves(
+  +ms: List<&2, Mv.Shift>,
+  +es: List<&2, U.Swap>,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +world: LW.World
+) -> Up:
   +files = files.of(world)
-  +moved = Mv.rewrite(Mv.swaps(ms), files)
-  Up{Mv.world.moved(J.joint(book, fs, moved), fs, moved, world), Mv.edits(Mv.swaps(ms), files)}
+  +done = Mv.after(es, files)
+  +walked = Mv.rewrite(Mv.swaps(ms), done)
+  Up{Mv.world.moved(J.joint(book, fs, walked), fs, Mv.rewrite(Mv.swaps(ms), files), walked, world),
+    Mv.edits(Mv.swaps(ms), done)}
+
+# the members an upgrade moves whose dependencies' moves are `es`
+def cascaded(
+  es: List<&2, U.Swap>,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +lock: String,
+  +world: LW.World
+) -> List<&2, Mv.Shift>:
+  Mv.cascade.after(Mv.ctx.up(book, fs, files.of(world), es, lock, LW.args.only(world), LW.ledger.of(world)))
+
+# ---------------------------------------------------------------------------
+# what an upgrade at a workspace root works out once
+# (laws/WorkspaceUpgradeKeptOnce.bend). The joint ledger an upgrade leaves,
+# the files it rewrites and its members' packages come of the ledgers, the
+# lock being rewritten, the committed files, `--package` and the import lines
+# its dependencies' moves rewrite. The interpreter makes them before the first
+# round with no line rewritten, and once more when the upgrade has decided,
+# if it rewrites any. Every round after that and the plan are put to them.
+
+# nothing kept, for what is no upgrade at a workspace root, or: the joint
+# ledger over the rewritten files, the files as the planner is given them, the
+# answers for the members, and the writes of the files that changed
+type Kept is Data:
+  Unkept{}
+  Kept{jj: J.Joint, files: List<&2, LW.Source>, seeds: List<&2, LW.Reply>, edits: List<&2, LP.Effect>}
+
+# what an upgrade keeps, from its members' moves `ms` and the joint ledger
+# over the files as they and its dependencies' moves leave them
+def keep.on(
+  +ms: List<&2, Mv.Shift>,
+  +es: List<&2, U.Swap>,
+  +jj: J.Joint,
+  +fs: List<&2, J.Found>,
+  +world: LW.World
+) -> Kept:
+  +files = files.of(world)
+  +done = Mv.after(es, files)
+  Kept{jj, Mv.sources(Mv.rewrite(Mv.swaps(ms), files)), J.seeds(jj, J.tree(fs, Mv.rewrite(Mv.swaps(ms), done))),
+    Mv.edits(Mv.swaps(ms), done)}
+
+# what an upgrade keeps, once its members' moves are known
+def keep.moves(
+  +ms: List<&2, Mv.Shift>,
+  +es: List<&2, U.Swap>,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +world: LW.World
+) -> Kept:
+  keep.on(ms, es, J.joint(book, fs, Mv.rewrite(Mv.swaps(ms), Mv.after(es, files.of(world)))), fs, world)
+
+# what an upgrade keeps once a round is known to move no member further or
+# not: with none further, the joint ledger that round made is the one the
+# moves leave, so it is not made again, and otherwise the rounds go on,
+# `goon`
+def keep.round(
+  same: Bool,
+  +ms: List<&2, Mv.Shift>,
+  goon: Unit -> List<&2, Mv.Shift>,
+  jj: J.Joint,
+  +es: List<&2, U.Swap>,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +world: LW.World
+) -> Kept:
+  match same:
+    case True{}:
+      keep.on(ms, es, jj, fs, world)
+    case False{}:
+      keep.moves(goon(Unit{}), es, book, fs, world)
+
+# what an upgrade keeps from the first moves, when there are any: a round of
+# the cascade made here, whose joint ledger is kept when it is the last
+def keep.turn(
+  cx: Mv.Ctx,
+  +ms: List<&2, Mv.Shift>,
+  +es: List<&2, U.Swap>,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +world: LW.World
+) -> Kept:
+  Mv.Ctx{+bk, +fd, +fl, +old, +base, +only} = cx
+  +jj = J.joint(bk, fd, Mv.rewrite(Mv.swaps(ms), fl))
+  +next = Mv.moves(old, Mv.now(jj), base, only)
+  keep.round(Mv.moves.eq(ms, next), ms,
+    _u => Mv.cascade.go(List.length(&2, Mv.Held, old), Mv.Ctx{bk, fd, fl, old, base, only}, next), jj, es, book, fs,
+    world)
+
+# what an upgrade keeps once it is known which members move before any
+# member's line is rewritten: with none, no round of the cascade moves one
+# either, no file changes by one, and the joint ledger the moves are weighed
+# against is the one the upgrade leaves, so it is made once
+def keep.first(
+  +first: List<&2, Mv.Shift>,
+  cx: Mv.Ctx,
+  jj: J.Joint,
+  +es: List<&2, U.Swap>,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +world: LW.World
+) -> Kept:
+  match first:
+    case []:
+      +jj0 = jj
+      +files = files.of(world)
+      Kept{jj0, Mv.sources(files), J.seeds(jj0, J.tree(fs, Mv.after(es, files))), []}
+    case _h <> _t:
+      keep.turn(cx, first, es, book, fs, world)
+
+# what an upgrade keeps whose dependencies' moves are `es`
+# (laws/WorkspaceUpgradeKeptOnce.bend)
+def keep(+es: List<&2, U.Swap>, +book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
+  +base = Mv.now.ledger(LW.ledger.of(world))
+  +old = List.append(&2, Mv.Held, Mv.locked(lock), base)
+  +only = LW.args.only(world)
+  +done = Mv.after(es, files.of(world))
+  +left = J.joint(book, fs, done)
+  keep.first(Mv.moves(old, Mv.now(left), base, only), Mv.Ctx{book, fs, done, old, base, only}, left, es, book, fs,
+    world)
+
+def kept.at(
+  up: Bool,
+  +es: List<&2, U.Swap>,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +lock: String,
+  +world: LW.World
+) -> Kept:
+  match up:
+    case True{}:
+      keep(es, book, fs, lock, world)
+    case False{}:
+      Unkept{}
+
+# what is kept when the upgrade's dependencies' moves are `es`
+def kept.with(+es: List<&2, U.Swap>, back: Back, +world: LW.World) -> Kept:
+  match back:
+    case Alone{}:
+      Unkept{}
+    case Back{+book, _spec, +fs, +lock}:
+      kept.at(LW.args.upgrade(world), es, book, fs, lock, world)
+
+# what it keeps before the upgrade has moved anything
+def kept.begin(back: Back, +world: LW.World) -> Kept:
+  kept.with([], back, world)
+
+# ---------------------------------------------------------------------------
+# which of the dependencies' moves reach a member
+
+# whether dependencies' moves change what was kept before any dependency moved:
+# they rewrite a line of some member's package, so that member has another
+# hash, or a member moves already, so that the files its move writes have to
+# hold theirs
+def reaches(+es: List<&2, U.Swap>, kp: Kept) -> Bool:
+  match kp:
+    case Unkept{}:
+      False{}
+    case Kept{_jj, _files, seeds, edits}:
+      Bool.or(Bool.not(List.is_empty(&2, LP.Effect, edits)), Mv.rewrites(es, Mv.texts(seeds)))
+
+def felt.at(hit: Bool, es: List<&2, U.Swap>) -> List<&2, U.Swap>:
+  match hit:
+    case True{}:
+      es
+    case False{}:
+      []
+
+# the dependencies' moves the members are worked out again for: all of them
+# when they reach a member, and none otherwise, since `kp`, kept before any,
+# is then what would be kept.
+# Trusted, not proved: a member's walk reads no file of the project but its
+# package's, so moves that rewrite no line of any member's package leave every
+# member's hash as it was.
+def felt(+es: List<&2, U.Swap>, kp: Kept) -> List<&2, U.Swap>:
+  felt.at(reaches(es, kp), es)
+
+# what `ez lock` would keep of a World
+def kept(+back: Back, +world: LW.World) -> Kept:
+  kept.with(felt(moves.up(world), kept.begin(back, world)), back, world)
+
+# what was kept before any dependency moved, made again when one has and it
+# reaches a member
+def renewed.at(es: List<&2, U.Swap>, kp: Kept, back: Back, +world: LW.World) -> Kept:
+  match es:
+    case []:
+      kp
+    case hd <> tl:
+      kept.with(hd <> tl, back, world)
+
+# what `ez lock` keeps after answers that may have decided the upgrade
+def renewed(+kp: Kept, +back: Back, +world: LW.World) -> Kept:
+  renewed.at(felt(moves.up(world), kp), kp, back, world)
+
+# ---------------------------------------------------------------------------
+# the upgrade, as it is decided on one World
+
+# the upgrade whose dependencies' moves are `es`
+def up.with(+es: List<&2, U.Swap>, +book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Up:
+  up.moves(cascaded(es, book, fs, lock, world), es, book, fs, world)
 
 # an upgrade at a workspace root: every member it moves (ws/moved.bend), its
-# import lines rewritten, until none moves further
+# import lines rewritten, until none moves further, over the files as the
+# dependencies it moves leave them
 def up.of(+book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Up:
-  up.moves(Mv.cascade(Mv.ctx(book, fs, files.of(world), lock, LW.args.only(world))), book, fs, world)
+  up.with(felt(moves.up(world), keep([], book, fs, lock, world)), book, fs, lock, world)
 
 # the World an upgrade plans on
 def up.world(got: Up) -> LW.World:
@@ -372,18 +589,63 @@ def stale(back: Back, +world: LW.World) -> String:
 def refused(+why: String) -> LP.Plan:
   LP.Plan{[], LP.Refused{why}}
 
-# the files an upgrade rewrites, written ahead of the plan, unless it refuses
+# a plan's effect with the rest behind it, or, for the lock's write, with
+# these writes ahead of it
+def lock.at(
+  hit: Bool,
+  eds: List<&2, LP.Effect>,
+  hd: LP.Effect,
+  tl: List<&2, LP.Effect>,
+  rest: List<&2, LP.Effect>
+) -> List<&2, LP.Effect>:
+  match hit:
+    case True{}:
+      List.append(&2, LP.Effect, eds, hd <> tl)
+    case False{}:
+      hd <> rest
+
+# one effect of a plan, with what is behind it
+def before.one(
+  effect: LP.Effect,
+  eds: List<&2, LP.Effect>,
+  tl: List<&2, LP.Effect>,
+  rest: List<&2, LP.Effect>
+) -> List<&2, LP.Effect>:
+  match effect:
+    case LP.Write{+at, text}:
+      lock.at(String.eq(at, LP.lockfile()), eds, LP.Write{at, text}, tl, rest)
+    case LP.Lay{pl, hash, files}:
+      LP.Lay{pl, hash, files} <> rest
+    case LP.Drop{hash}:
+      LP.Drop{hash} <> rest
+    case LP.Say{text}:
+      LP.Say{text} <> rest
+    case LP.Name{nv, hash}:
+      LP.Name{nv, hash} <> rest
+
+# a plan's effects with these writes ahead of the lock's, which stays last, or
+# after them all when it writes no lock
+def edits.before(+eds: List<&2, LP.Effect>, es: List<&2, LP.Effect>) -> List<&2, LP.Effect>:
+  match es:
+    case []:
+      eds
+    case hd <> +tl:
+      rest = edits.before(eds, tl)
+      before.one(hd, eds, tl, rest)
+
+# the files the members' moves rewrite, written after every source the lock
+# planner writes, since they hold its moves too, and ahead of the lock, unless
+# the plan refuses
 def edits.put(refuses: Bool, eds: List<&2, LP.Effect>, pl: LP.Plan) -> LP.Plan:
   match refuses:
     case True{}:
       pl
     case False{}:
       LP.Plan{es, outcome} = pl
-      LP.Plan{List.append(&2, LP.Effect, eds, es), outcome}
+      LP.Plan{edits.before(eds, es), outcome}
 
-# an upgrade's plan on the World it rewrote: the files it rewrote written
-# first, so a source the lock planner rewrites too is left as the planner
-# writes it, and then the planner's plan with the ledgers written back
+# an upgrade's plan on the World it rewrote: the planner's plan with the
+# ledgers written back, and the files the members' moves rewrite
 def plan.up(got: Up, +back: Back) -> LP.Plan:
   Up{+w2, eds} = got
   edits.put(LP.refuses(w2), eds, plan.back(LP.plan(w2), writes(back, LP.ledger.next(w2))))
@@ -459,74 +721,6 @@ def ran(back: Back, pl: LP.Plan, +world: LW.World) -> LP.Plan:
       pl
     case Back{+book, +spec, +fs, +lock}:
       plan(Back{book, spec, fs, lock}, world)
-
-# ---------------------------------------------------------------------------
-# what an upgrade at a workspace root works out once
-# (laws/WorkspaceUpgradeKeptOnce.bend). What an upgrade rewrites, the joint
-# ledger it leaves and its members' packages come of the ledgers, the lock
-# being rewritten, the committed files and `--package`, none of which a round
-# of questions changes. The interpreter makes them once, before the first
-# round, and every round and the plan are put to them.
-
-# nothing kept, for what is no upgrade at a workspace root, or: the joint
-# ledger over the rewritten files, those files, the answers for the members
-# over them, and the writes of the files that changed
-type Kept is Data:
-  Unkept{}
-  Kept{jj: J.Joint, files: List<&2, LW.Source>, seeds: List<&2, LW.Reply>, edits: List<&2, LP.Effect>}
-
-# what an upgrade keeps, once its moves are known
-def keep.moves(+ms: List<&2, Mv.Shift>, +book: Book.Book, +fs: List<&2, J.Found>, +world: LW.World) -> Kept:
-  +files = files.of(world)
-  +moved = Mv.rewrite(Mv.swaps(ms), files)
-  +jj = J.joint(book, fs, moved)
-  Kept{jj, Mv.sources(moved), J.seeds(jj, J.tree(fs, moved)), Mv.edits(Mv.swaps(ms), files)}
-
-# what an upgrade keeps once it is known which members move before any line
-# is rewritten: with none, no round of the cascade moves one either, no file
-# changes, and the joint ledger the moves are weighed against is the one the
-# upgrade leaves, so it is made once
-def keep.first(
-  first: List<&2, Mv.Shift>,
-  cx: Mv.Ctx,
-  jj: J.Joint,
-  +book: Book.Book,
-  +fs: List<&2, J.Found>,
-  +world: LW.World
-) -> Kept:
-  match first:
-    case []:
-      +jj0 = jj
-      +files = files.of(world)
-      Kept{jj0, Mv.sources(files), J.seeds(jj0, J.tree(fs, files)), []}
-    case _h <> _t:
-      keep.moves(Mv.cascade(cx), book, fs, world)
-
-# what an upgrade keeps, from the joint ledger over the files as they are
-def keep.from(+jj: J.Joint, +book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
-  +old = Mv.locked(lock)
-  +base = Mv.now(jj)
-  +only = LW.args.only(world)
-  keep.first(Mv.moves(old, base, base, only), Mv.Ctx{book, fs, files.of(world), old, base, only}, jj, book, fs, world)
-
-# what an upgrade keeps (laws/WorkspaceUpgradeKeptOnce.bend)
-def keep(+book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
-  keep.from(J.joint(book, fs, files.of(world)), book, fs, lock, world)
-
-def kept.at(up: Bool, +book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
-  match up:
-    case True{}:
-      keep(book, fs, lock, world)
-    case False{}:
-      Unkept{}
-
-# what `ez lock` keeps from its first round on
-def kept(back: Back, +world: LW.World) -> Kept:
-  match back:
-    case Alone{}:
-      Unkept{}
-    case Back{+book, _spec, +fs, +lock}:
-      kept.at(LW.args.upgrade(world), book, fs, lock, world)
 
 # the World an upgrade plans on, made of what was kept
 def kept.world(kp: Kept, world: LW.World) -> LW.World:

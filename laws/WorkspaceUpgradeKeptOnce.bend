@@ -1,21 +1,26 @@
-# `ez lock --upgrade` at a workspace root makes the World it plans on once.
-# The files the upgrade rewrites, the joint ledger over them and its members'
-# packages hash every member, and come of the ledgers, the lock being
-# rewritten, the committed files and `--package`, which no round of questions
-# changes. So the interpreter makes them before the first round (`U.kept`,
-# which `kept_reads_args_and_files` says reads the World's arguments and files
-# alone), and every round, the plan and the note about doubled packages are
-# put to what was kept. Each is what it was when every round made them again:
-# the step (`kept_step`), the World the lock plans on (`kept_plans_on`), the
-# plan that runs (`kept_runs_plan`) and that plan with its note
-# (`kept_note`). With no member moving, the rounds that find which members
-# move are not run, and what is kept is what they would have made
+# `ez lock --upgrade` at a workspace root makes the World it plans on once, or
+# twice when it moves a dependency a member imports. The files the upgrade
+# rewrites, the joint ledger over them and its members' packages hash every
+# member, and come of the ledgers, the lock being rewritten, the committed
+# files, `--package` and the import lines its dependencies' moves rewrite,
+# which only the answers that decide the upgrade change. So the interpreter
+# makes them before the first round with no line rewritten (`U.kept.begin`,
+# which `kept_reads_args_and_files` says reads no answer), makes them again
+# only when a round decides the upgrade and it moves a line of a member's
+# package (`U.renewed`, which `renewed_is_kept` says is what the World then
+# calls for), and every round, the plan and the note about doubled packages
+# are put to what was kept. Each is what it was when every round made them
+# again: the step (`kept_step`), the World the lock plans on
+# (`kept_plans_on`), the plan that runs (`kept_runs_plan`) and that plan with
+# its note (`kept_note`). With no member moving, the rounds that find which
+# members move are not run, and what is kept is what they would have made
 # (`kept_is_cascade`). The plan that runs is made from the plan the last step
 # already made, so what an upgrade decides is decided once.
 #
-# This guarantee is proved over the pure steps. That the interpreter keeps
-# what `U.kept` gave it from the first round to the last is trusted in
-# src/ez/app.bend.
+# This guarantee is proved over the pure steps. That the interpreter begins
+# with what `U.kept.begin` gave it, puts it to `U.renewed` at the start and
+# after every round that asked the upgrade something, and keeps the result
+# from then on is trusted in src/ez/app.bend.
 #
 # Internal, not interface: this ties the interpreter's steps to the `step` and
 # `plan` the command's other laws are stated over.
@@ -27,13 +32,9 @@ import ../src/lock/heard.bend as H
 import ../src/lock/book.bend as Book
 import ../src/ws/up.bend as U
 import ../src/ws/joint.bend as J
-import ../src/ws/moved.bend as Mv
+import ../src/ledger/upgrade.bend as Led
 import ../src/versions/said.bend as Said
 import ../src/lock/along.bend as Al
-
-# the moves of the cascade over a World's files. Law vocabulary.
-def cascaded(book: Book.Book, +fs: List<&2, J.Found>, lock: String, +world: W.World) -> List<&2, Mv.Shift>:
-  Mv.cascade(Mv.ctx(book, fs, U.files.of(world), lock, W.args.only(world)))
 
 # the plan the interpreter runs from what it kept when its step runs one, or
 # `other` when it asks instead. Law vocabulary: ez never calls it.
@@ -74,28 +75,45 @@ def noted(
     case P.Run{pl}:
       Said.ended(from, held, back, world, pl)
 
-# LAW: what is kept is read from the World's arguments and files, so no answer
-# and no ledger a lock begins from changes it
+# LAW: what is kept before any dependency moves is read from the World's
+# arguments, ledger and files, so no answer changes it
 law kept_reads_args_and_files:
   for back: U.Back
   for +args: W.Args
-  for led: Maybe<&2, Book.Book>
-  for led2: Maybe<&2, Book.Book>
+  for +led: Maybe<&2, Book.Book>
   for +listing: W.Listing
   for rs: List<&2, W.Reply>
   for rs2: List<&2, W.Reply>
   for us: List<&2, Up.Reply>
   for us2: List<&2, Up.Reply>
-  {U.kept(back, W.World{args, led, listing, rs, us}) == U.kept(back, W.World{args, led2, listing, rs2, us2}) : U.Kept}
+  {U.kept.begin(back, W.World{args, led, listing, rs, us})
+    == U.kept.begin(back, W.World{args, led, listing, rs2, us2}) : U.Kept}
+
+# LAW: and put to the World a later round stands on, it is what that World
+# calls for
+law renewed_is_kept:
+  for +back: U.Back
+  for +args: W.Args
+  for +led: Maybe<&2, Book.Book>
+  for +listing: W.Listing
+  for +rs: List<&2, W.Reply>
+  for +rs2: List<&2, W.Reply>
+  for +us: List<&2, Up.Reply>
+  for +us2: List<&2, Up.Reply>
+  {U.renewed(U.kept.begin(back, W.World{args, led, listing, rs, us}), back, W.World{args, led, listing, rs2, us2})
+    == U.kept(back, W.World{args, led, listing, rs2, us2}) : U.Kept}
 
 # LAW: what an upgrade keeps is what the rounds of the cascade make, though
-# with no member to move it runs none of them
+# with no member to move it runs none of them, and with no round after the
+# first it makes the joint ledger once
 law kept_is_cascade:
+  for +es: List<&2, Led.Swap>
   for +book: Book.Book
   for +fs: List<&2, J.Found>
   for +lock: String
   for +world: W.World
-  {U.keep(book, fs, lock, world) == U.keep.moves(cascaded(book, fs, lock, world), book, fs, world) : U.Kept}
+  {U.keep(es, book, fs, lock, world) == U.keep.moves(U.cascaded(es, book, fs, lock, world), es, book, fs, world)
+    : U.Kept}
 
 # LAW: a round's step from what was kept is the command's step
 law kept_step:

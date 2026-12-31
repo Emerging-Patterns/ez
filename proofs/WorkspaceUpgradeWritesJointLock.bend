@@ -367,7 +367,69 @@ def edits_miss(
       edit_miss(Bool.not(String.eq(U.reimport.many(ss, text), text)), at, U.reimport.many(ss, text),
         Mv.edits(ss, tl), edits_miss(ss, tl))
 
-# the files an upgrade rewrites, put ahead of a plan, leave its lock as it was
+# writes that miss a path, put alone, leave it as it was
+def put_none(
+  es: List<&2, P.Effect>,
+  +path: String,
+  +em: {misses(es, path) == True{} : Bool}
+) -> {P.put.in(es, path) == P.Kept{} : P.Wrote}:
+  match es:
+    case []:
+      {==}
+    case P.Write{+at, +text} <> +tl:
+      Equal.trans(P.Wrote, P.put.one(P.Write{at, text}, path, P.put.in(tl, path)), P.put.in(tl, path), P.Kept{},
+        put_one_miss(at, text, path, P.put.in(tl, path),
+          Eq.not.true(String.eq(at, path), Eq.and.left(Bool.not(String.eq(at, path)), misses(tl, path), em))),
+        put_none(tl, path, Eq.and.right(Bool.not(String.eq(at, path)), misses(tl, path), em)))
+    case P.Lay{_pl, _hash, _files} <> +tl:
+      put_none(tl, path, em)
+    case P.Drop{_hash} <> +tl:
+      put_none(tl, path, em)
+    case P.Say{_text} <> +tl:
+      put_none(tl, path, em)
+    case P.Name{_nv, _hash} <> +tl:
+      put_none(tl, path, em)
+
+# a plan's write with the writes put ahead of the lock's, or not, leaves the
+# lock as the effects did
+def lock_at_lock(
+  hit: Bool,
+  +eds: List<&2, P.Effect>,
+  +hd: P.Effect,
+  +tl: List<&2, P.Effect>,
+  +rest: List<&2, P.Effect>,
+  +em: {misses(eds, P.lockfile()) == True{} : Bool},
+  ih: {P.put.in(rest, P.lockfile()) == P.put.in(tl, P.lockfile()) : P.Wrote}
+) -> {P.put.in(UUp.lock.at(hit, eds, hd, tl, rest), P.lockfile()) == P.put.in(hd <> tl, P.lockfile()) : P.Wrote}:
+  match hit:
+    case True{}:
+      put_skip(eds, hd <> tl, P.lockfile(), em)
+    case False{}:
+      Equal.cong(P.Wrote, P.Wrote, rr => P.put.one(hd, P.lockfile(), rr),
+        P.put.in(rest, P.lockfile()), P.put.in(tl, P.lockfile()), ih)
+
+# by induction on the plan's effects
+def before_lock(
+  es: List<&2, P.Effect>,
+  +eds: List<&2, P.Effect>,
+  +em: {misses(eds, P.lockfile()) == True{} : Bool}
+) -> {P.put.in(UUp.edits.before(eds, es), P.lockfile()) == P.put.in(es, P.lockfile()) : P.Wrote}:
+  match es:
+    case []:
+      put_none(eds, P.lockfile(), em)
+    case P.Write{+at, +text} <> +tl:
+      lock_at_lock(String.eq(at, P.lockfile()), eds, P.Write{at, text}, tl, UUp.edits.before(eds, tl), em,
+        before_lock(tl, eds, em))
+    case P.Lay{_pl, _hash, _files} <> +tl:
+      before_lock(tl, eds, em)
+    case P.Drop{_hash} <> +tl:
+      before_lock(tl, eds, em)
+    case P.Say{_text} <> +tl:
+      before_lock(tl, eds, em)
+    case P.Name{_nv, _hash} <> +tl:
+      before_lock(tl, eds, em)
+
+# the files an upgrade rewrites, put in a plan, leave its lock as it was
 def edits_put_lock(
   refuses: Bool,
   +eds: List<&2, P.Effect>,
@@ -380,7 +442,28 @@ def edits_put_lock(
     case False{}:
       match pl:
         case P.Plan{+es, _outcome}:
-          put_skip(eds, es, P.lockfile(), em)
+          before_lock(es, eds, em)
+
+# the plan of an upgrade whose World and writes are these leaves the lock its
+# planner does on that World
+def up_lock_of(
+  +w2: W.World,
+  +ss: List<&2, U.Swap>,
+  +fl: List<&2, K.Source>,
+  +book: Book.Book,
+  +spec: WWorkspace.Spec,
+  +fs: List<&2, J.Found>,
+  +lock: String
+) -> {P.put.plan(UUp.plan.up(UUp.Up{w2, Mv.edits(ss, fl)}, UUp.Back{book, spec, fs, lock}), P.lockfile())
+    == P.put(w2, P.lockfile()) : P.Wrote}:
+  +pb = UUp.plan.back(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)))
+  Equal.trans(P.Wrote,
+    P.put.plan(UUp.edits.put(P.refuses(w2), Mv.edits(ss, fl), pb), P.lockfile()),
+    P.put.plan(pb, P.lockfile()),
+    P.put(w2, P.lockfile()),
+    edits_put_lock(P.refuses(w2), Mv.edits(ss, fl), pb, edits_miss(ss, fl)),
+    up_lock_plan(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)),
+      joint_miss(P.ledger.next(w2), book, spec, fs)))
 
 # a workspace's plan writes the lock its planner does on the World it plans
 # on, upgrade or not
@@ -396,16 +479,10 @@ def up_lock_at(
     == P.put(UUp.world.at(up, book, fs, lock, world), P.lockfile()) : P.Wrote}:
   match up:
     case True{}:
+      +moved = UUp.felt(UUp.moves.up(world), UUp.keep([], book, fs, lock, world))
+      +ms = UUp.cascaded(moved, book, fs, lock, world)
       +w2 = UUp.up.world(UUp.up.of(book, fs, lock, world))
-      +ss = Mv.swaps(Mv.cascade(Mv.ctx(book, fs, UUp.files.of(world), lock, W.args.only(world))))
-      +pb = UUp.plan.back(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)))
-      Equal.trans(P.Wrote,
-        P.put.plan(UUp.edits.put(P.refuses(w2), Mv.edits(ss, UUp.files.of(world)), pb), P.lockfile()),
-        P.put.plan(pb, P.lockfile()),
-        P.put(w2, P.lockfile()),
-        edits_put_lock(P.refuses(w2), Mv.edits(ss, UUp.files.of(world)), pb, edits_miss(ss, UUp.files.of(world))),
-        up_lock_plan(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)),
-          joint_miss(P.ledger.next(w2), book, spec, fs)))
+      up_lock_of(w2, Mv.swaps(ms), Mv.after(moved, UUp.files.of(world)), book, spec, fs, lock)
     case False{}:
       %Equal.sym(String, Mv.stale.world(lock, world), "", es)
         : {P.put.plan(UUp.plan.plain(String.is_empty(_), _, world), P.lockfile())

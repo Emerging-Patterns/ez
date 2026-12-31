@@ -578,7 +578,7 @@ def Laws.joint_walks_listed(book, spec, fs, files, es):
         J.tree(fs, files)) : J.Joint}
   {==}
 
-def Laws.moved_walks_listed(_jj, _fs, _files, _args, _ledger, _listing, _replies, _ups):
+def Laws.moved_walks_listed(_jj, _fs, _listed, _walked, _args, _ledger, _listing, _replies, _ups):
   {==}
 
 def Laws.doctor_walks_listed(_book, _found, _fs, _lock):

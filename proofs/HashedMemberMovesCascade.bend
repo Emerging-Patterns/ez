@@ -1,12 +1,15 @@
 # proofs of laws/HashedMemberMovesCascade.bend
 import Base
 import ../src/check/str.bend as Str
+import ../src/check/eq.bend as Eq
 import ../src/lock/plan.bend as P
 import ../src/ledger/upgrade.bend as U
 import ../src/lock/world.bend as W
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
 import ../src/ws/moved.bend as Mv
+import ../src/add/moves.bend as Mvs
+import ./WorkspaceUpgradeKeptOnce.bend as Kp
 import ../laws/HashedMemberMovesCascade.bend as Laws
 
 # ---------------------------------------------------------------------------
@@ -121,17 +124,125 @@ def Laws.cascade_goes_on(fuel, ctx, ms, es):
       == Mv.cascade.go(fuel, ctx, Mv.round(ctx, ms)) : List<&2, Mv.Shift>}
   {==}
 
-def Laws.up_plans_moved(text, _spec, fs, lock, world, ev):
+def Laws.after_rewrites(_es, _more, _at, _text, _tl):
+  {==}
+
+def Laws.after_still(_fs):
+  {==}
+
+def Laws.cascade_from_moved(es, book, fs, lock, world):
+  Kp.cascaded_from(es, book, fs, lock, world)
+
+def Laws.line_rewritten(es, text, tl, e):
+  %Equal.sym(Bool, String.eq(U.reimport.many(es, text), text), False{}, e)
+    : {Bool.or(Bool.not(_), Mv.rewrites(es, tl)) == True{} : Bool}
+  {==}
+
+# LAW: whatever one side of an `or` is, it holds when the other does
+law or_holds:
+  for bb: Bool
+  {Bool.or(bb, True{}) == True{} : Bool}
+
+def or_holds(bb):
+  match bb:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
+
+def Laws.line_rewritten_later(es, text, tl, e):
+  %Equal.sym(Bool, Mv.rewrites(es, tl), True{}, e)
+    : {Bool.or(Bool.not(String.eq(U.reimport.many(es, text), text)), _) == True{} : Bool}
+  or_holds(Bool.not(String.eq(U.reimport.many(es, text), text)))
+
+def Laws.texts_of_members(_ask, _how, _manifest, _srcs, _tl):
+  {==}
+
+def Laws.felt_members(es, _jj, _files, seeds, eds, e):
+  %Equal.sym(Bool, Mv.rewrites(es, Mv.texts(seeds)), True{}, e)
+    : {UUp.felt.at(Bool.or(Bool.not(List.is_empty(&2, P.Effect, eds)), _), es) == es : List<&2, U.Swap>}
+  %Equal.sym(Bool, Bool.or(Bool.not(List.is_empty(&2, P.Effect, eds)), True{}), True{},
+    or_holds(Bool.not(List.is_empty(&2, P.Effect, eds))))
+    : {UUp.felt.at(_, es) == es : List<&2, U.Swap>}
+  {==}
+
+def Laws.felt_standing(_es, _jj, _files, _seeds, _ed, _eds):
+  {==}
+
+def Laws.up_plans_moved(book, _spec, fs, lock, world, es, ev, ef):
   %Equal.sym(Bool, W.args.upgrade(world), True{}, ev)
-    : {UUp.world.at(_, text, fs, lock, world)
+    : {UUp.world.at(_, book, fs, lock, world)
       == Mv.world.moved(
-        J.joint(text, fs, Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(text, fs, UUp.files.of(world), lock,
-          W.args.only(world)))), UUp.files.of(world))),
+        J.joint(book, fs, Mv.rewrite(Mv.swaps(UUp.cascaded(es, book, fs, lock, world)),
+          Mv.after(es, UUp.files.of(world)))),
         fs,
-        Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(text, fs, UUp.files.of(world), lock, W.args.only(world)))),
-          UUp.files.of(world)),
+        Mv.rewrite(Mv.swaps(UUp.cascaded(es, book, fs, lock, world)), UUp.files.of(world)),
+        Mv.rewrite(Mv.swaps(UUp.cascaded(es, book, fs, lock, world)), Mv.after(es, UUp.files.of(world))),
+        world) : W.World}
+  %Equal.sym(List<&2, U.Swap>, UUp.felt(UUp.moves.up(world), UUp.keep([], book, fs, lock, world)), es, ef)
+    : {UUp.up.world(UUp.up.with(_, book, fs, lock, world))
+      == Mv.world.moved(
+        J.joint(book, fs, Mv.rewrite(Mv.swaps(UUp.cascaded(es, book, fs, lock, world)),
+          Mv.after(es, UUp.files.of(world)))),
+        fs,
+        Mv.rewrite(Mv.swaps(UUp.cascaded(es, book, fs, lock, world)), UUp.files.of(world)),
+        Mv.rewrite(Mv.swaps(UUp.cascaded(es, book, fs, lock, world)), Mv.after(es, UUp.files.of(world))),
         world) : W.World}
   {==}
+
+# LAW: a write that is not the lock's keeps its place ahead of the writes put
+# before the lock's
+law other_write:
+  for hit: Bool
+  for +eds: List<&2, P.Effect>
+  for +hd: P.Effect
+  for +tl: List<&2, P.Effect>
+  for +rest: List<&2, P.Effect>
+  for +out: List<&2, P.Effect>
+  for e: {hit == False{} : Bool}
+  for ih: {rest == out : List<&2, P.Effect>}
+  {UUp.lock.at(hit, eds, hd, tl, rest) == hd <> out : List<&2, P.Effect>}
+
+def other_write(hit, eds, hd, tl, rest, out, e, ih):
+  match hit:
+    case False{}:
+      Equal.cong(List<&2, P.Effect>, List<&2, P.Effect>, xs => hd <> xs, rest, out, ih)
+    case True{}:
+      Eq.bit.absurd2(&2, {UUp.lock.at(True{}, eds, hd, tl, rest) == hd <> out : List<&2, P.Effect>}, e)
+
+def Laws.members_written_last(eds, front, text, e):
+  match front:
+    case []:
+      {==}
+    case P.Write{+at, +body} <> +tl:
+      other_write(String.eq(at, P.lockfile()), eds, P.Write{at, body},
+        List.append(&2, P.Effect, tl, [P.Write{P.lockfile(), text}]),
+        UUp.edits.before(eds, List.append(&2, P.Effect, tl, [P.Write{P.lockfile(), text}])),
+        List.append(&2, P.Effect, tl, List.append(&2, P.Effect, eds, [P.Write{P.lockfile(), text}])),
+        Eq.not.true(String.eq(at, P.lockfile()),
+          Eq.and.left(Bool.not(String.eq(at, P.lockfile())), Laws.unlocked(tl), e)),
+        Laws.members_written_last(eds, tl, text,
+          Eq.and.right(Bool.not(String.eq(at, P.lockfile())), Laws.unlocked(tl), e)))
+    case P.Lay{pl, hash, files} <> +tl:
+      Equal.cong(List<&2, P.Effect>, List<&2, P.Effect>, xs => P.Lay{pl, hash, files} <> xs,
+        UUp.edits.before(eds, List.append(&2, P.Effect, tl, [P.Write{P.lockfile(), text}])),
+        List.append(&2, P.Effect, tl, List.append(&2, P.Effect, eds, [P.Write{P.lockfile(), text}])),
+        Laws.members_written_last(eds, tl, text, e))
+    case P.Drop{hash} <> +tl:
+      Equal.cong(List<&2, P.Effect>, List<&2, P.Effect>, xs => P.Drop{hash} <> xs,
+        UUp.edits.before(eds, List.append(&2, P.Effect, tl, [P.Write{P.lockfile(), text}])),
+        List.append(&2, P.Effect, tl, List.append(&2, P.Effect, eds, [P.Write{P.lockfile(), text}])),
+        Laws.members_written_last(eds, tl, text, e))
+    case P.Say{say} <> +tl:
+      Equal.cong(List<&2, P.Effect>, List<&2, P.Effect>, xs => P.Say{say} <> xs,
+        UUp.edits.before(eds, List.append(&2, P.Effect, tl, [P.Write{P.lockfile(), text}])),
+        List.append(&2, P.Effect, tl, List.append(&2, P.Effect, eds, [P.Write{P.lockfile(), text}])),
+        Laws.members_written_last(eds, tl, text, e))
+    case P.Name{nv, hash} <> +tl:
+      Equal.cong(List<&2, P.Effect>, List<&2, P.Effect>, xs => P.Name{nv, hash} <> xs,
+        UUp.edits.before(eds, List.append(&2, P.Effect, tl, [P.Write{P.lockfile(), text}])),
+        List.append(&2, P.Effect, tl, List.append(&2, P.Effect, eds, [P.Write{P.lockfile(), text}])),
+        Laws.members_written_last(eds, tl, text, e))
 
 def Laws.edits_write_changed(ss, at, text, tl, ec, el):
   %Equal.sym(Bool, String.eq(U.reimport.many(ss, text), text), False{}, ec)
