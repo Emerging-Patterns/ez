@@ -966,11 +966,17 @@ def ledgers(fs: List<&2, Found>) -> List<&2, W.Ledger>:
     case Found{+pp, +book} <> tl:
       ledgers.put(W.ledger.of(pp, Book.text(book)), ledgers(tl))
 
+# why a member's ledger could not be read: its syntax error, or the entry it
+# would lose
+def member.why(+dir: String, +why: String) -> String:
+  Bool.pick(String, String.starts_with(why, "ez: "), "ez: workspace member " ++ dir ++ ": " ++ M.bare(why),
+    "ez: workspace member " ++ dir ++ " has an ez.toml that does not parse: " ++ why)
+
 # a member read in front of the rest, unless the rest could not be read
 def read.cons(+dir: List<&2, String>, rd: M.Read, rest: Read) -> Read:
   match rd:
     case M.Bad{why}:
-      Unread{"ez: workspace member " ++ W.segs.text(dir) ++ " has an ez.toml that does not parse: " ++ why}
+      Unread{member.why(W.segs.text(dir), why)}
     case M.Good{mm}:
       match rest:
         case Unread{why}:

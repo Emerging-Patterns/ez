@@ -15,6 +15,7 @@ import Base
 import emerging-eztoml@0.11.0.0/main.bend as E
 import ../toml/toml.bend as T
 import ../ledger/manifest.bend as M
+import ../ledger/sections.bend as S
 
 # a path, as the segments between its `/`s
 def segs.of(+path: String) -> List<&2, String>:
@@ -589,58 +590,14 @@ def shared.rows(rows: List<&2, E.Val>) -> List<&2, M.Dep>:
     case _hd <> tl:
       shared.rows(tl)
 
-# whether a value is a table
-def is.table(val: E.Val) -> Bool:
-  match val:
-    case E.VHead{_path, _rows}:
-      True{}
-    case _:
-      False{}
-
-# the hub package an inline table or a bare value names, "" for none
-def inline.hub(val: E.Val) -> String:
-  match val:
-    case E.VInl{rows}:
-      T.value(T.pairs.of(rows), "hub")
-    case _:
-      T.value(T.pair.of("hub", val), "hub")
-
-# a `<name>@<version>`, or the form of one when none was written
-def hub.or(+hub: String, +name: String) -> String:
-  Bool.pick(String, String.is_empty(hub), name ++ "@<version>", hub)
-
-# why a key under `deps` that holds no section is refused, naming it and what
-# to write
-def entry.why(+name: String, val: E.Val) -> String:
-  "ez: [workspace.deps] " ++ name ++ " is not a section; write a [workspace.deps." ++ name ++
-    "] section with hub = \"" ++ hub.or(inline.hub(val), name) ++ "\" under it"
-
-# why this key is refused, or the reason further on when it holds a section
-def entry.first(section: Bool, +name: String, val: E.Val, rest: String) -> String:
-  match section:
-    case True{}:
-      rest
-    case False{}:
-      entry.why(name, val)
-
 # why the first key under `deps` that holds no section is refused, "" when
 # each holds one
 def shared.all.why(rows: List<&2, E.Val>) -> String:
-  match rows:
-    case []:
-      ""
-    case E.VPair{+name, +val} <> tl:
-      entry.first(is.table(val), name, val, shared.all.why(tl))
-    case _hd <> tl:
-      shared.all.why(tl)
+  S.entries.why(True{}, "workspace.deps", rows)
 
 # why what `deps` holds cannot be read as shared dependencies, "" when it can
 def shared.val.why(val: E.Val) -> String:
-  match val:
-    case E.VHead{_path, rows}:
-      shared.all.why(rows)
-    case _:
-      "ez: [workspace] deps is not a table; write each shared dependency as a [workspace.deps.<name>] section"
+  S.table.why(True{}, "[workspace] deps", "shared dependency", "workspace.deps", val)
 
 # this reason when the key is `deps`, otherwise the rest's
 def shared.at.why(hit: Bool, val: E.Val, rest: String) -> String:

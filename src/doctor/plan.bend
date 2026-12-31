@@ -167,7 +167,7 @@ def deps.count(ledger: M.Read) -> Nat:
 def ledger.note(ledger: M.Read) -> Note:
   match ledger:
     case M.Bad{why}:
-      Note{True{}, DW.toml() ++ ": " ++ why}
+      Note{True{}, DW.toml() ++ ": " ++ M.bare(why)}
     case M.Good{m}:
       M.Manifest{n, e, _b, _h, _pa, _pv, ds, _ts} = m
       Note{False{}, DW.toml() ++ ": " ++ n ++ ", entry " ++ e ++ ", " ++

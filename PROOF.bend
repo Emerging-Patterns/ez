@@ -102,6 +102,7 @@ import ./proofs/LedgerNamesFirst.bend as PLedgerNamesFirst
 import ./proofs/LedgerRemoveIdempotent.bend as PLedgerRemoveIdempotent
 import ./proofs/LedgerTextOpensWithPackage.bend as PLedgerTextOpensWithPackage
 import ./proofs/LedgerWithoutDepsNeedsNoLock.bend as PLedgerWithoutDepsNeedsNoLock
+import ./proofs/LedgerKeepsEveryEntry.bend as PLedgerKeepsEveryEntry
 import ./proofs/LiarHidesAnswerWhenMute.bend as PLiarHidesAnswerWhenMute
 import ./proofs/LibJudgedAsClone.bend as PLibJudgedAsClone
 import ./proofs/LicenseAsked.bend as PLicenseAsked

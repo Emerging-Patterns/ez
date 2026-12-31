@@ -249,7 +249,7 @@ def read.root(
 ) -> Read:
   match rd:
     case M.Bad{why}:
-      Stop{"ez: error: " ++ why}
+      Stop{M.said(why)}
     case M.Good{root}:
       read.members(J.read.all(fs, dirs), want, root, lock)
 

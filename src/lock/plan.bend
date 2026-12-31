@@ -417,7 +417,7 @@ def closures(rs: List<&2, Reach>) -> List<&2, L.Closure>:
 def need.why(ledger: M.Read) -> String:
   match ledger:
     case M.Bad{why}:
-      "ez: " ++ M.show(M.Bad{why})
+      M.said(why)
     case M.Good{m}:
       M.Manifest{_n, _e, _b, _h, _pa, _pv, _ds, ts} = m
       Pin.gaps(ts)

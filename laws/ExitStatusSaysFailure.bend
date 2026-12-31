@@ -284,7 +284,7 @@ law start_needs_parse:
   for +t: String
   for +why: String
   for bad: {M.Bad{why} == M.parse(t) : M.Read}
-  {S.start(ask, Some{t}) == S.Refused{"ez: error: " ++ why} : S.Start}
+  {S.start(ask, Some{t}) == S.Refused{M.said(why)} : S.Start}
 
 # LAW: `ez run` that refused exits 1, whatever a program would have said,
 # since none was started
