@@ -45,6 +45,15 @@ def locked(held: Maybe<&2, H.Held>, +back: U.Back, +world: W.World, pl: P.Plan) 
   +now = U.ran(back, pl, world)
   V.with(now, lock(held, back, world, now))
 
+# `lock`, over the World made of what was kept
+def lock.kept(kp: U.Kept, held: Maybe<&2, H.Held>, back: U.Back, +world: W.World, pl: P.Plan) -> List<&2, String>:
+  V.noted(held.text(held), P.lockfile(), U.plans.kept(kp, back, world), pl)
+
+# `locked`, from what was kept (laws/WorkspaceUpgradeKeptOnce.bend)
+def locked.kept(+kp: U.Kept, held: Maybe<&2, H.Held>, +back: U.Back, +world: W.World, pl: P.Plan) -> P.Plan:
+  +now = U.ran.kept(kp, back, pl, world)
+  V.with(now, lock.kept(kp, held, back, world, now))
+
 # after an upgrade that took a package along, over the World it leaves, which
 # its lock was made on (lock/along.bend)
 def left(held: Maybe<&2, H.Held>, +only: String, +now: W.World, pl: P.Plan) -> List<&2, String>:
@@ -65,6 +74,21 @@ def ended(
     case Al.Upgraded{uback, +uworld}:
       +now = Al.plan.of(R.refuses(pl), Al.Upgraded{uback, uworld}, world, pl)
       V.with(now, left(held, W.args.only(uworld), world, now))
+
+# `ended`, from what was kept
+def ended.kept(
+  kp: U.Kept,
+  from: Al.From,
+  held: Maybe<&2, H.Held>,
+  +back: U.Back,
+  +world: W.World,
+  +pl: P.Plan
+) -> P.Plan:
+  match from:
+    case Al.Plain{}:
+      locked.kept(kp, held, back, world, pl)
+    case Al.Upgraded{uback, uworld}:
+      ended(Al.Upgraded{uback, uworld}, held, back, world, pl)
 
 # where the lock `ez add` and `ez remove` write is: beside ez.toml, or, in a
 # workspace, at its root
