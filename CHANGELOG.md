@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.60.0](https://github.com/Emerging-Patterns/ez/compare/v1.59.0...v1.60.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* a one-line dependency is refused, not lost ([#285](https://github.com/Emerging-Patterns/ez/issues/285)) ([420bfdb](https://github.com/Emerging-Patterns/ez/commit/420bfdbeb4794260d44ee0a25d3c205f4d4edfec))
+* a workspace table that can't be read is never taken for no workspace ([#283](https://github.com/Emerging-Patterns/ez/issues/283)) ([cf90769](https://github.com/Emerging-Patterns/ez/commit/cf9076987f1006a28e32f0c8f922eee251b0eea6))
+
 ## [1.59.0](https://github.com/Emerging-Patterns/ez/compare/v1.58.0...v1.59.0) (2026-12-31)
 
 
