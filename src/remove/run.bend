@@ -80,7 +80,7 @@ def loop.step(
 # the planner's step where the loop stands
 def at.step(+ws: Rel.Ws, at: At) -> RR.Next:
   At{left, _known} = at
-  Rd.left.round(ws, left)
+  Rd.left.round.now(ws, left)
 
 # the loop, under fuel. Every round adds an answer, since the lock never asks
 # what the World answers already, so the fuel (`Run.rounds`) is only a guard.

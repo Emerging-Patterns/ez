@@ -16,12 +16,14 @@
 # the one it writes.
 import Base
 import ../src/lock/world.bend as W
+import ../src/lock/plan.bend as LP
 import ../src/lock/up.bend as Up
 import ../src/pkg/pkg.bend as K
 import ../src/add/world.bend as A
 import ../src/add/plan.bend as AP
 import ../src/add/hub.bend as H
 import ../src/add/relock.bend as AR
+import ../src/remove/relock.bend as RR
 import ../src/ws/relock.bend as Rel
 import ../src/ws/rounds.bend as Rd
 
@@ -77,3 +79,21 @@ law hub_round_settles:
   for +rs: List<&2, W.Reply>
   for asked: {Rd.round(ws, Rd.settle(ws, world)) == AR.AskHub{asks} : AR.Next}
   {Rd.more.hub(ws, Rd.settle(ws, world), rs) == Rd.settle(ws, AR.more.hub(world, rs)) : Rd.At}
+
+# LAW: the plan a round takes from the step it took is the lock's plan of that
+# World, so it is not planned again
+law step_plan_is_the_plan:
+  for +lk: Rel.Lock
+  {Rd.ran.plan(Rel.lock.step(lk), lk) == Rel.lock.plan(lk) : LP.Plan}
+
+# LAW: and the rounds ez runs, which take it, are the rounds
+law add_round_as_run:
+  for +ws: Rel.Ws
+  for at: Rd.At
+  {Rd.round.now(ws, at) == Rd.round(ws, at) : AR.Next}
+
+# LAW: a remove's too
+law remove_round_as_run:
+  for +ws: Rel.Ws
+  for at: Rd.Left
+  {Rd.left.round.now(ws, at) == Rd.left.round(ws, at) : RR.Next}

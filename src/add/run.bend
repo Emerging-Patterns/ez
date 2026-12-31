@@ -124,7 +124,7 @@ def rounds() -> Nat:  # noqa: L001 the IO loop's fuel
 # the planner's step where the loop stands
 def stands.step(+ws: Rel.Ws, now: Stands) -> AR.Next:
   Stands{at, _known} = now
-  Rd.round(ws, at)
+  Rd.round.now(ws, at)
 
 # the loop, under fuel. Every round adds an answer, since the planner never
 # asks what the World answers already, so the fuel is only a guard.

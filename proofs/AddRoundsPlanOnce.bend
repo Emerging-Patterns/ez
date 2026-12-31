@@ -19,9 +19,101 @@ import ../src/ws/joint.bend as J
 import ../src/lock/book.bend as Book
 import ../src/ws/relock.bend as Rel
 import ../src/ws/rounds.bend as Rd
+import ../src/ws/moved.bend as Mv
+import ../src/remove/relock.bend as RR
+import ../laws/StepRunsThePlan.bend as Ran
+import ./StepRunsThePlan.bend as PStepRunsThePlan
 import ../laws/PlainLockReadsImporters.bend as L1
 import ../laws/AddRoundsPlanOnce.bend as Laws
 import ./PlainLockReadsImporters.bend as PPlainLockReadsImporters
+
+# ---------------------------------------------------------------------------
+# the plan a round takes from its step
+
+# the plain lock's, on the project's own World
+law step_own:
+  for st: P.Step
+  for +world: W.World
+  for run: {Ran.ran.lock(st, U.Alone{}, world, U.plan(U.Alone{}, world)) == U.plan(U.Alone{}, world) : P.Plan}
+  for +lk: Rel.Lock
+  for el: {Rel.lock.plan(lk) == P.plan(world) : P.Plan}
+  {Rd.ran.still(st, lk) == Rel.lock.plan(lk) : P.Plan}
+
+def step_own(st, world, run, lk, el):
+  match st:
+    case P.Asking{_asks, _ups, _names}:
+      {==}
+    case P.Run{_pl}:
+      Equal.trans(P.Plan, _pl, P.plan(world), Rel.lock.plan(lk), run,
+        Equal.sym(P.Plan, Rel.lock.plan(lk), P.plan(world), el))
+
+# at a workspace root, whether or not a line is stale
+law step_back:
+  for fine: Bool
+  for +why: String
+  for +world: W.World
+  for +lk: Rel.Lock
+  for el: {Rel.lock.plan(lk) == U.plan.plain(fine, why, world) : P.Plan}
+  {Rd.ran.still(U.step.plain(fine, why, world), lk) == Rel.lock.plan(lk) : P.Plan}
+
+def step_back(fine, why, world, lk, el):
+  match fine:
+    case True{}:
+      step_own(P.step(world), world, Ran.lock_step_runs_plan(U.Alone{}, world), lk, el)
+    case False{}:
+      Equal.sym(P.Plan, Rel.lock.plan(lk), U.refused(why), el)
+
+# and a lock of any kind that upgrades nothing
+law step_lock:
+  for up: Bool
+  for +back: U.Back
+  for +world: W.World
+  for +eu: {W.args.upgrade(world) == up : Bool}
+  {Rd.ran.on(up, U.step(back, world), Rel.Lock{back, world}) == Rel.lock.plan(Rel.Lock{back, world}) : P.Plan}
+
+def step_lock(up, back, world, eu):
+  match up:
+    case True{}:
+      {==}
+    case False{}:
+      match back:
+        case U.Alone{}:
+          step_own(P.step(world), world, Ran.lock_step_runs_plan(U.Alone{}, world), Rel.Lock{U.Alone{}, world}, {==})
+        case U.Back{+book, +spec, +fs, +lock}:
+          +why = Mv.stale.world(lock, world)
+          +here : Rel.Lock = Rel.Lock{U.Back{book, spec, fs, lock}, world}
+          +el : {Rel.lock.plan(here) == U.plan.plain(String.is_empty(why), why, world) : P.Plan} =
+            Equal.cong(Bool, P.Plan, b => U.plan.at(b, U.Back{book, spec, fs, lock}, world),
+              W.args.upgrade(world), False{}, eu)
+          %Equal.sym(Bool, W.args.upgrade(world), False{}, eu)
+            : {Rd.ran.still(U.step.plain(String.is_empty(U.stale.at(_, lock, world)), U.stale.at(_, lock, world),
+                  U.world.at(_, book, fs, lock, world)), here) == Rel.lock.plan(here) : P.Plan}
+          step_back(String.is_empty(why), why, world, here, el)
+
+def Laws.step_plan_is_the_plan(lk):
+  match lk:
+    case Rel.Stop{_why}:
+      {==}
+    case Rel.Lock{+back, +world}:
+      step_lock(W.args.upgrade(world), back, world, {==})
+
+def Laws.add_round_as_run(ws, at):
+  match at:
+    case Rd.Open{_world, _next}:
+      {==}
+    case Rd.Locking{+edit, +moves, +hash, +lk}:
+      Equal.cong(P.Plan, AR.Next,
+        p => AR.next.asks(R.asks(Rel.lock.step(lk)), _u => Rd.joined.on(ws, edit, moves, hash, lk, p)),
+        Rd.ran.plan(Rel.lock.step(lk), lk), Rel.lock.plan(lk), Laws.step_plan_is_the_plan(lk))
+
+def Laws.remove_round_as_run(ws, at):
+  match at:
+    case Rd.Refused{_pl}:
+      {==}
+    case Rd.Relocking{+edit, +lk}:
+      Equal.cong(P.Plan, RR.Next,
+        p => RR.next.asks(R.asks(Rel.lock.step(lk)), _u => Rd.left.on(ws, edit, p)),
+        Rd.ran.plan(Rel.lock.step(lk), lk), Rel.lock.plan(lk), Laws.step_plan_is_the_plan(lk))
 
 # ---------------------------------------------------------------------------
 # the lock's rounds
