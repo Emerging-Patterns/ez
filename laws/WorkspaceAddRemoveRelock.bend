@@ -35,6 +35,7 @@ import ../src/ws/up.bend as UUp
 import ../src/ws/moved.bend as Mv
 import ../src/ws/spread.bend as Sp
 import ../src/ws/relock.bend as Rel
+import ../src/ws/shared.bend as Sh
 
 # ---------------------------------------------------------------------------
 # `ez add` and `ez remove` in a workspace (ws/relock.bend)
@@ -140,12 +141,14 @@ law edit_member:
   {Rel.edit.at(hd <> tl, old, pl) == pl : P.Plan}
 
 # LAW: the ledgers a command at the root leaves are the one it writes as the
-# root's, and every other as git lists it
+# root's, read with the pins of the shared entries too
+# (laws/WorkspaceRootKeepsSharedPins.bend), and every other as git lists it
 law ledgers_root:
   for +new: Book.Book
   for +book: Book.Book
   for +fs: List<&2, J.Found>
-  {Rel.ledgers.at([], new, book, fs) == Rel.Ledgers{new, fs} : Rel.Ledgers}
+  {Rel.ledgers.at([], new, book, fs)
+    == Rel.Ledgers{Sh.left.pinned(new, book, WWorkspace.shared.of(Book.text(book))), fs} : Rel.Ledgers}
 
 # LAW: and those a command in a member leaves are the root's, and every
 # other, the member's ez.toml holding the one it writes

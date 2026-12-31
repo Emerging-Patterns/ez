@@ -38,6 +38,7 @@ import ../remove/plan.bend as RP
 import ../remove/relock.bend as RR
 import ./workspace.bend as W
 import ./joint.bend as J
+import ./shared.bend as Sh
 import ./up.bend as U
 import ./moved.bend as Mv
 import ./spread.bend as Sp
@@ -234,7 +235,7 @@ def put.found(fs: List<&2, J.Found>, +path: String, +book: Book.Book) -> List<&2
 def ledgers.at(rel: List<&2, String>, +new: Book.Book, +book: Book.Book, +fs: List<&2, J.Found>) -> Ledgers:
   match rel:
     case []:
-      Ledgers{new, fs}
+      Ledgers{Sh.left.pinned(new, book, W.shared.of(Book.text(book))), fs}
     case hd <> tl:
       Ledgers{book, put.found(fs, P.join(W.segs.text(hd <> tl), R.toml()), new)}
 
