@@ -688,6 +688,39 @@ def file.sort(fs: List<&2, Item>) -> List<&2, Item>:
 def files_of(fs: List<&2, Item>) -> List<&2, Item>:
   dedup(file.sort(fs))
 
+# a file into a list that is sorted and holds each path once: dropped when its
+# path is there, put where it sorts when not, and the list past it left alone
+def ins.kept.put(
+  le: Bool,
+  item: Item,
+  +head: Item,
+  tail: List<&2, Item>,
+  rest: Unit -> List<&2, Item>
+) -> List<&2, Item>:
+  match le:
+    case True{}:
+      dedup.head(item, head <> tail)
+    case False{}:
+      head <> rest(Unit{})
+
+# `file.ins`, on a list each path is in once, which it stays
+def ins.kept(fs: List<&2, Item>, +item: Item) -> List<&2, Item>:
+  match fs:
+    case []:
+      [item]
+    case Con{+h, +t}:
+      ins.kept.put(file.le(item, h), item, h, t, _u => ins.kept(t, item))
+
+# `files_of` for a list that names a few paths many times over, like the names
+# a lock resolved: no longer a list is sorted than the paths there are
+# (laws/RepeatedFileKeptOnce.bend)
+def files.kept(fs: List<&2, Item>) -> List<&2, Item>:
+  match fs:
+    case []:
+      []
+    case Con{h, t}:
+      ins.kept(files.kept(t), h)
+
 # a path that leaves the package behind, which no package may hold
 def escapes(+at: String) -> Bool:
   Bool.or(String.starts_with(at, "/"), String.starts_with(at, ".."))
