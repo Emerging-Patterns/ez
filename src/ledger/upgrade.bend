@@ -216,9 +216,57 @@ def reimport.many.lines(+ss: List<&2, Swap>, ls: List<&2, String>) -> List<&2, S
     case +h <> t:
       reimport.many.line(ss, h) <> reimport.many.lines(ss, t)
 
+# the swaps as what a line starts with before and after, made once for every
+# line: an empty old hash names no package and is left out
+def reimport.heads.put(empty: Bool, head: Swap, rest: List<&2, Swap>) -> List<&2, Swap>:
+  match empty:
+    case True{}:
+      rest
+    case False{}:
+      head <> rest
+
+def reimport.heads(ss: List<&2, Swap>) -> List<&2, Swap>:
+  match ss:
+    case []:
+      []
+    case Swap{+old, new} <> t:
+      reimport.heads.put(String.is_empty(old), Swap{reimport.head(old), reimport.head(new)}, reimport.heads(t))
+
+# one line through one of them
+def reimport.turn(hit: Bool, +line: String, +old: String, new: String) -> String:
+  match hit:
+    case True{}:
+      String.append(new, String.drop(line, String.length(old)))
+    case False{}:
+      line
+
+# one line through all of them
+def reimport.turns(hs: List<&2, Swap>, +line: String) -> String:
+  match hs:
+    case []:
+      line
+    case Swap{+old, new} <> t:
+      reimport.turns(t, reimport.turn(String.starts_with(line, old), line, old, new))
+
+# only a line that begins an import can name a hash
+def reimport.fast.line(imports: Bool, hs: List<&2, Swap>, line: String) -> String:
+  match imports:
+    case True{}:
+      reimport.turns(hs, line)
+    case False{}:
+      line
+
+def reimport.fast.lines(+hs: List<&2, Swap>, ls: List<&2, String>) -> List<&2, String>:
+  match ls:
+    case []:
+      []
+    case +h <> t:
+      reimport.fast.line(String.starts_with(h, "import "), hs, h) <> reimport.fast.lines(hs, t)
+
 # a source file with every moved import hash replaced, in order. The text is
 # cut at its newlines once and joined back with them, so a line that names no
 # moved hash is left as it was, and so is the newline the file ends with, or
-# its lack of one.
-def reimport.many(+ss: List<&2, Swap>, +text: String) -> String:
-  String.join(reimport.many.lines(ss, String.lines(text)), "\n")
+# its lack of one. It is `reimport.many.lines` over the lines
+# (laws/RewriteGoesLineByLine.bend), with each swap's two starts made once.
+def reimport.many(ss: List<&2, Swap>, text: String) -> String:
+  String.join(reimport.fast.lines(reimport.heads(ss), String.lines(text)), "\n")

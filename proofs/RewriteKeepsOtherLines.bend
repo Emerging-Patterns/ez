@@ -83,6 +83,9 @@ def many_lines_keep(ss, ls, none):
             Laws.names.none.all(ss, t), none))))
 
 def Laws.rewrite_nothing_named(ss, text, none):
+  %Equal.sym(String, U.reimport.many(ss, text),
+      String.join(U.reimport.many.lines(ss, String.lines(text)), "\n"), L1.rewrite_joined(ss, text))
+    : {_ == text : String}
   Equal.trans(String,
     String.join(U.reimport.many.lines(ss, String.split(text, '\n')), "\n"),
     String.join(String.split(text, '\n'), "\n"),
