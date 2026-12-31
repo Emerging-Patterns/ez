@@ -81,7 +81,8 @@ law named_skips:
   for en: {String.eq(J.member.name(hd), name) == False{} : Bool}
   {J.named(hd <> ms, name) == J.named(ms, name) : Maybe<&2, J.Member>}
 
-# LAW: a section naming no member is refused
+# LAW: a section naming no member is refused. A shared dependency's section
+# was written out before this (laws/WorkspaceSharesDependencies.bend).
 law member_dep_unknown:
   for +name: String
   for +ms: List<&2, J.Member>
@@ -89,8 +90,8 @@ law member_dep_unknown:
   for +files: List<&2, K.Source>
   for ef: {J.named(ms, name) == None{} : Maybe<&2, J.Member>}
   {J.dep.res(M.Dep{name, "", "", M.Member{"", ""}}, ms, self, files)
-    == J.Bad{"ez: " ++ J.ledger.at(self) ++ " names " ++ name ++ " as a workspace member, and no member's " ++
-      "[package] is named " ++ name} : J.Res}
+    == J.Bad{"ez: " ++ J.ledger.at(self) ++ " says workspace = true for " ++ name ++
+      ", and the workspace shares no dependency and has no member of that name"} : J.Res}
 
 # LAW: and so is one naming the member it is written in
 law member_dep_own:

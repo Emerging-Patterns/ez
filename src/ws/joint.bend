@@ -13,7 +13,12 @@
 # dependency, or one tool, across the workspace: the first declaration of it
 # is the one the joint ledger holds, and every other must agree with it.
 #
-# A dependency section with `workspace = true` names another member by its
+# A workspace may also share a dependency: the root's `[workspace.deps.<name>]`
+# section, which a `[deps.<name>]` section with `workspace = true` takes. Such
+# a section is written out before the ledgers are resolved (ws/shared.bend,
+# laws/WorkspaceSharesDependencies.bend).
+#
+# Otherwise a dependency section with `workspace = true` names another member by its
 # `[package] name` (laws/WorkspaceMemberDependency.bend). Before the ledgers
 # are joined, each such section is given the member's package: its hash, the
 # `0x` name of the walk from the member's entry over the committed files,
@@ -30,6 +35,7 @@ import ../lock/world.bend as LW
 import ../lock/book.bend as Book
 import ../pub/plan.bend as PP
 import ./workspace.bend as W
+import ./shared.bend as Sh
 
 # one file git lists under the root that is no `.bend` file: an ez.toml other
 # than the root's own, with its path from the root and what it is read from,
@@ -326,6 +332,10 @@ def pins.clash.go(ds: List<&2, M.Dep>, +all: List<&2, M.Dep>) -> String:
       rest = pins.clash.go(tl, all)
       Bool.pick(String, pin.same(src, pin.of(all, M.source.url(src))), rest, M.source.url(src))
 
+# a member's ledger, as a path from the root
+def ledger.path(+dir: List<&2, String>) -> String:
+  P.join(W.segs.text(dir), "ez.toml")
+
 # ---------------------------------------------------------------------------
 # the hub
 
@@ -369,20 +379,81 @@ def ok(+root: M.Manifest, +ms: List<&2, Member>) -> Bool:
     Bool.and(Bool.and(agree(all.deps(root, ms)), pins(all.deps(root, ms))),
       tools.agree(all.tools(root, ms))))
 
+# a ledger of the workspace that declares a dependency: its path, and the
+# declaration as the root reads it
+type Said is Data:
+  Said{at: String, dep: M.Dep}
+
+# every dependency of one ledger, said by it
+def said.of(+at: String, ds: List<&2, M.Dep>) -> List<&2, Said>:
+  match ds:
+    case []:
+      []
+    case hd <> tl:
+      Said{at, hd} <> said.of(at, tl)
+
+# every declaration of every member, as `members.deps` has them
+def said.members(ms: List<&2, Member>) -> List<&2, Said>:
+  match ms:
+    case []:
+      []
+    case Member{+ds, mm} <> tl:
+      M.Manifest{_n, _e, _b, _h, _pa, _pv, xs, _ts} = mm
+      List.append(&2, Said, said.of(ledger.path(ds), deps.at(W.segs.text(ds), xs)), said.members(tl))
+
+# the ledger that first declares a name, "" for none
+def said.first(ss: List<&2, Said>, +name: String) -> String:
+  match ss:
+    case []:
+      ""
+    case Said{at, dep} <> tl:
+      Sh.first(Bool.pick(String, String.eq(M.dep.name(dep), name), at, ""), said.first(tl, name))
+
+# the ledger of the first declaration that does not agree with the first of
+# its name, with that declaration
+def said.odd(ss: List<&2, Said>, +all: List<&2, M.Dep>) -> String:
+  match ss:
+    case []:
+      ""
+    case Said{at, +dep} <> tl:
+      Sh.first(Bool.pick(String, dep.eq(dep, M.find(all, M.dep.name(dep))), "", at ++ " asks for " ++ Sh.version(dep)),
+        said.odd(tl, all))
+
+# why two ledgers that declare one name differently are refused, naming both
+# and what each asks for
+def clash.why(+root: M.Manifest, +ms: List<&2, Member>, +name: String) -> String:
+  M.Manifest{_n, _e, _b, _h, _pa, _pv, +ds, _ts} = root
+  +all = all.deps(root, ms)
+  +said = List.append(&2, Said, said.of("ez.toml", ds), said.members(ms))
+  "ez: workspace members depend on " ++ name ++ " differently: " ++ said.first(said, name) ++ " asks for " ++
+    Sh.version(M.find(all, name)) ++ ", and " ++ said.odd(said, all)
+
+# why the dependencies or tools cannot be joined, `same` when every ledger
+# that declares a name declares it alike
+def why.deps(
+  same: Bool,
+  +root: M.Manifest,
+  +ms: List<&2, Member>,
+  +dep: String
+) -> String:
+  match same:
+    case False{}:
+      clash.why(root, ms, dep)
+    case True{}:
+      +pin = pins.clash.go(all.deps(root, ms), all.deps(root, ms))
+      +tool = tools.clash.go(all.tools(root, ms), all.tools(root, ms))
+      Bool.pick(String, String.is_empty(pin),
+        "ez: workspace members pin the tool " ++ tool ++ " differently",
+        "ez: workspace members pin " ++ pin ++ " at different commits; " ++
+          "move it for all of them with ez lock --upgrade --package")
+
 # why the members cannot be joined
 def why(+root: M.Manifest, +ms: List<&2, Member>) -> String:
   +other = hubs.other(root.hub(root), ms)
   +dep = clash.go(all.deps(root, ms), all.deps(root, ms))
-  +pin = pins.clash.go(all.deps(root, ms), all.deps(root, ms))
-  +tool = tools.clash.go(all.tools(root, ms), all.tools(root, ms))
-  Bool.pick(String, String.is_empty(other),
-    Bool.pick(String, String.is_empty(dep),
-      Bool.pick(String, String.is_empty(pin),
-        "ez: workspace members pin the tool " ++ tool ++ " differently",
-        "ez: workspace members pin " ++ pin ++ " at different commits; " ++
-          "move it for all of them with ez lock --upgrade --package"),
-      "ez: workspace members depend on " ++ dep ++ " differently"),
-    "ez: workspace member " ++ other ++ " names another hub than the root's")
+  Sh.first(Bool.pick(String, String.is_empty(other), "",
+      "ez: workspace member " ++ other ++ " names another hub than the root's"),
+    why.deps(String.is_empty(dep), root, ms, dep))
 
 # the joint ledger: the root's package, and every dependency and tool, each
 # name at its first declaration
@@ -424,7 +495,7 @@ def entry.at(+dir: List<&2, String>, +entry: String) -> String:
 
 # the ledger a member's section is written in, as a path from the root
 def ledger.at(+dir: List<&2, String>) -> String:
-  P.join(W.segs.text(dir), "ez.toml")
+  ledger.path(dir)
 
 # a member's `[package] name`
 def member.name(mb: Member) -> String:
@@ -505,8 +576,8 @@ def target(
 ) -> Res:
   match found:
     case None{}:
-      Bad{"ez: " ++ ledger.at(self) ++ " names " ++ name ++ " as a workspace member, and no member's " ++
-        "[package] is named " ++ name}
+      Bad{"ez: " ++ ledger.at(self) ++ " says workspace = true for " ++ name ++
+        ", and the workspace shares no dependency and has no member of that name"}
     case Some{mb}:
       Member{+dir, mm} = mb
       target.at(W.segs.eq(dir, self), name, mm, dir, files, self)
@@ -697,6 +768,106 @@ def resolve(+root: M.Manifest, ms: List<&2, Member>, +files: List<&2, K.Source>)
   res.read(res.all(all, all, files), names.deps(all, files))
 
 # ---------------------------------------------------------------------------
+# the dependencies the workspace shares (laws/WorkspaceSharesDependencies.bend)
+
+# the first entry that is a member's name too, "" for none
+def shared.both(+shared: List<&2, M.Dep>, ms: List<&2, Member>) -> String:
+  match ms:
+    case []:
+      ""
+    case Member{+dir, mm} <> tl:
+      M.Manifest{+nn, _e, _b, _h, _pa, _pv, _ds, _ts} = mm
+      Sh.first(Bool.pick(String, Bool.and(Bool.not(String.is_empty(nn)), Sh.has(shared, nn)),
+          "ez: " ++ nn ++ " is both a dependency the workspace shares ([workspace.deps." ++ nn ++
+            "] in ez.toml) and a workspace member (the [package] name in " ++ ledger.at(dir) ++ "); rename one", ""),
+        shared.both(shared, tl))
+
+# whether a section of the ledger in `dir` writes out another version of a
+# name the workspace shares. A section that says `workspace = true` writes
+# none out.
+def shared.differs(+shared: List<&2, M.Dep>, +dir: String, +dep: M.Dep) -> Bool:
+  match dep:
+    case M.Dep{_n, _h, _e, src}:
+      match src:
+        case M.Member{_path, _nv}:
+          False{}
+        case _:
+          Bool.and(Sh.has(shared, M.dep.name(dep)),
+            Bool.not(dep.eq(dep.at(dir, dep), dep.at("", M.find(shared, M.dep.name(dep))))))
+
+# why a ledger that asks for another version is refused
+def shared.odd.why(+at: String, +dep: M.Dep, +entry: M.Dep) -> String:
+  "ez: " ++ at ++ " asks for " ++ Sh.version(dep) ++ ", and the workspace shares " ++ Sh.version(entry) ++
+    "; write workspace = true there, or give it a name of its own"
+
+# the first such section of one ledger, "" for none
+def shared.odd.deps(+shared: List<&2, M.Dep>, +dir: List<&2, String>, ds: List<&2, M.Dep>) -> String:
+  match ds:
+    case []:
+      ""
+    case +hd <> tl:
+      Sh.first(Bool.pick(String, shared.differs(shared, W.segs.text(dir), hd),
+          shared.odd.why(ledger.at(dir), hd, M.find(shared, M.dep.name(hd))), ""),
+        shared.odd.deps(shared, dir, tl))
+
+# the first such section of any ledger, "" for none
+def shared.odd(+shared: List<&2, M.Dep>, ms: List<&2, Member>) -> String:
+  match ms:
+    case []:
+      ""
+    case Member{dir, mm} <> tl:
+      Sh.first(shared.odd.deps(shared, dir, deps.of(mm)), shared.odd(shared, tl))
+
+# why a workspace cannot be joined for what it shares, "" when it can: an
+# entry that cannot be shared, a shared name that is a member's too, or a
+# section that asks for another version. `ms` holds the root.
+def shared.why(+shared: List<&2, M.Dep>, +ms: List<&2, Member>) -> String:
+  +bad = Sh.bad(shared)
+  +both = shared.both(shared, ms)
+  +odd = shared.odd(shared, ms)
+  Bool.pick(String, String.is_empty(bad),
+    Bool.pick(String, String.is_empty(both), odd, both), bad)
+
+# every member with its shared sections written out
+def shared.members(+shared: List<&2, M.Dep>, ms: List<&2, Member>) -> List<&2, Member>:
+  match ms:
+    case []:
+      []
+    case Member{+dir, mm} <> tl:
+      Member{dir, Sh.out.manifest(shared, W.segs.text(dir), mm)} <> shared.members(shared, tl)
+
+# the root and the members resolved and joined with their shared sections
+# written out, once it is known whether they may be
+def shared.go(
+  fine: Bool,
+  +why: String,
+  +shared: List<&2, M.Dep>,
+  +root: M.Manifest,
+  +ms: List<&2, Member>,
+  +files: List<&2, K.Source>
+) -> Joint:
+  match fine:
+    case True{}:
+      resolve(Sh.out.manifest(shared, "", root), shared.members(shared, ms), files)
+    case False{}:
+      Clash{why}
+
+# the root's ledger and every member's, joined, `shared` the entries the
+# workspace shares, each with its pin
+def resolve.shared(
+  +shared: List<&2, M.Dep>,
+  +root: M.Manifest,
+  +ms: List<&2, Member>,
+  +files: List<&2, K.Source>
+) -> Joint:
+  +why = shared.why(shared, with.root(root, ms))
+  shared.go(String.is_empty(why), why, shared, root, ms, files)
+
+# the entries the workspace at `book` shares, with the pins of its lock
+def shared.read(+book: Book.Book) -> List<&2, M.Dep>:
+  Sh.fill(W.shared.of(Book.text(book)), Book.held(book))
+
+# ---------------------------------------------------------------------------
 # the answers the lock reads a member's package from
 
 # a member's package as the lock is to read it: fresh from the committed
@@ -835,25 +1006,26 @@ def read.all(fs: List<&2, Found>, +dirs: List<&2, List<&2, String>>) -> Read:
 
 # the members joined with the root, once each was read and every member's
 # section resolved
-def joint.read(rd: Read, +root: M.Manifest, +files: List<&2, K.Source>) -> Joint:
+def joint.read(rd: Read, +root: M.Manifest, +files: List<&2, K.Source>, +shared: List<&2, M.Dep>) -> Joint:
   match rd:
     case Unread{why}:
       Clash{why}
     case Read{ms}:
-      resolve(root, ms, files)
+      resolve.shared(shared, root, ms, files)
 
 # the members joined with the root, once the root's ledger was read
 def joint.root(
   rd: M.Read,
   +fs: List<&2, Found>,
   +dirs: List<&2, List<&2, String>>,
-  +files: List<&2, K.Source>
+  +files: List<&2, K.Source>,
+  +shared: List<&2, M.Dep>
 ) -> Joint:
   match rd:
     case M.Bad{why}:
       Clash{why}
     case M.Good{root}:
-      joint.read(read.all(fs, dirs), root, files)
+      joint.read(read.all(fs, dirs), root, files, shared)
 
 # the members joined, once the member set is known
 def joint.members(
@@ -866,7 +1038,7 @@ def joint.members(
     case W.Refused{why}:
       Clash{why}
     case W.Members{_root, dirs}:
-      joint.root(Book.asked(book), fs, dirs, files)
+      joint.root(Book.asked(book), fs, dirs, files, shared.read(book))
 
 # what the root's `[workspace]` table says, against the ledgers git lists
 def joint.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Joint:
@@ -883,26 +1055,41 @@ def joint.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>, +files: List<
 
 # the members resolved, once each was read: the root first, as the member at
 # its own directory
-def resolved.read(rd: Read, +root: M.Manifest, +files: List<&2, K.Source>) -> Read:
+def resolved.shared(
+  fine: Bool,
+  +why: String,
+  +all: List<&2, Member>,
+  +files: List<&2, K.Source>
+) -> Read:
+  match fine:
+    case True{}:
+      res.all(all, all, files)
+    case False{}:
+      Unread{why}
+
+# the members resolved with their shared sections written out
+def resolved.read(rd: Read, +root: M.Manifest, +files: List<&2, K.Source>, +shared: List<&2, M.Dep>) -> Read:
   match rd:
     case Unread{why}:
       Unread{why}
     case Read{ms}:
       +all = with.root(root, ms)
-      res.all(all, all, files)
+      +why = shared.why(shared, all)
+      resolved.shared(String.is_empty(why), why, shared.members(shared, all), files)
 
 # the members resolved, once the root's ledger was read
 def resolved.root(
   rd: M.Read,
   +fs: List<&2, Found>,
   +dirs: List<&2, List<&2, String>>,
-  +files: List<&2, K.Source>
+  +files: List<&2, K.Source>,
+  +shared: List<&2, M.Dep>
 ) -> Read:
   match rd:
     case M.Bad{why}:
       Unread{why}
     case M.Good{+root}:
-      resolved.read(read.all(fs, dirs), root, files)
+      resolved.read(read.all(fs, dirs), root, files, shared)
 
 # the members resolved, once the member set is known
 def resolved.members(ms: W.Members, +book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
@@ -910,7 +1097,7 @@ def resolved.members(ms: W.Members, +book: Book.Book, +fs: List<&2, Found>, +fil
     case W.Refused{why}:
       Unread{why}
     case W.Members{_root, dirs}:
-      resolved.root(Book.asked(book), fs, dirs, files)
+      resolved.root(Book.asked(book), fs, dirs, files, shared.read(book))
 
 # the members resolved, by what the root's `[workspace]` table says
 def resolved.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
@@ -927,6 +1114,76 @@ def resolved.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>, +files: Li
 # them; none for a project of its own
 def resolved(+book: Book.Book, +fs: List<&2, Found>, +files: List<&2, K.Source>) -> Read:
   resolved.spec(W.spec.of(Book.text(book)), book, fs, tree(fs, files))
+
+# ---------------------------------------------------------------------------
+# who takes a shared entry
+
+# whether a ledger takes the shared entry of a name: it has a
+# `[deps.<name>]` section with `workspace = true`
+def takes(ds: List<&2, M.Dep>, +name: String) -> Bool:
+  match ds:
+    case []:
+      False{}
+    case +hd <> tl:
+      rest = takes(tl, name)
+      Bool.or(Bool.and(String.eq(M.dep.name(hd), name), Sh.bare(hd)), rest)
+
+# the paths of the ledgers that take it, in order
+def users(ms: List<&2, Member>, +name: String) -> List<&2, String>:
+  match ms:
+    case []:
+      []
+    case Member{+dir, mm} <> tl:
+      +rest = users(tl, name)
+      Bool.pick(List<&2, String>, takes(deps.of(mm), name), ledger.at(dir) <> rest, rest)
+
+# the ledgers as they are written, the root's first, once each was read
+def written.read(rd: Read, +root: M.Manifest) -> List<&2, Member>:
+  match rd:
+    case Unread{_why}:
+      []
+    case Read{ms}:
+      with.root(root, ms)
+
+# once the root's ledger was read
+def written.root(rd: M.Read, +fs: List<&2, Found>, +dirs: List<&2, List<&2, String>>) -> List<&2, Member>:
+  match rd:
+    case M.Bad{_why}:
+      []
+    case M.Good{+root}:
+      written.read(read.all(fs, dirs), root)
+
+# once the member set is known
+def written.members(ms: W.Members, +book: Book.Book, +fs: List<&2, Found>) -> List<&2, Member>:
+  match ms:
+    case W.Refused{_why}:
+      []
+    case W.Members{_root, dirs}:
+      written.root(Book.asked(book), fs, dirs)
+
+# by what the root's `[workspace]` table says
+def written.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, Found>) -> List<&2, Member>:
+  match rd:
+    case W.Lone{}:
+      []
+    case W.Bad{_why}:
+      []
+    case W.Root{+spec}:
+      written.members(W.members(spec, W.root.of(Book.text(book)), ledgers(fs)), book, fs)
+
+# every ledger of a workspace as it is written, the root's first
+def written(+book: Book.Book, +fs: List<&2, Found>) -> List<&2, Member>:
+  written.spec(W.spec.of(Book.text(book)), book, fs)
+
+# the shared names no ledger takes, `ms` every ledger as written
+def unused(shared: List<&2, M.Dep>, +ms: List<&2, Member>) -> List<&2, String>:
+  match shared:
+    case []:
+      []
+    case hd <> tl:
+      +name = M.dep.name(hd)
+      +rest = unused(tl, ms)
+      Bool.pick(List<&2, String>, List.is_empty(&2, String, users(ms, name)), name <> rest, rest)
 
 # what a project is locked from: its own ledger when it is no workspace root,
 # the joint ledger of the root and every member when it is one, or why there

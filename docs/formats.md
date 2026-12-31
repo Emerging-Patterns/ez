@@ -94,8 +94,31 @@ A root ledger with no `[package]` table is a virtual workspace root.
 | :--- | :--- |
 | `members` | directories relative to the root, each a path or `<dir>/*` for every directory directly under `<dir>` |
 | `exclude` | directories taken back out |
+| `deps` | a table of dependencies the workspace shares |
 
 A member's own ez.toml must not have a `[workspace]` table.
+
+Each `[workspace.deps.<name>]` section is a shared dependency. It is written
+as a `[deps.<name>]` section is, from a hub package or a git repository, and
+a relative repository path in it is read from the root. A ledger of the
+workspace takes it with `[deps.<name>]` saying `workspace = true` and nothing
+else. Its `<name>` is letters, digits, `-` and `_`. A name that needs quotes,
+and a key under `deps` that is no section, are refused, and nothing is written.
+
+```toml
+[workspace]
+members = ["libs/*"]
+
+[workspace.deps]
+
+[workspace.deps.ezjson]
+hub = "ezjson@1.15.0.0"
+```
+
+The lock records a shared dependency as it records any other: its
+`[deps.<name>]` is what it would be had every one of those sections written
+the entry out. An older ez does not read the table, and refuses to lock such
+a workspace, writing nothing.
 
 ### `[deps.<name>]`
 
@@ -131,9 +154,10 @@ to a commit.
 | `entry` | the file the package starts from, when a person chose one, on `ez add`'s command line or here, or when the package is in a directory of its repository; without it, the entry of the package at the top |
 | `vendor` | `true` when the package is committed under `.ez/lib` |
 
-**Workspace member.** `workspace = true`, and no `hash` and no other source
-key. The section's name is the member's `[package] name`, and its package
-is the member's committed tree.
+**The workspace says which.** `workspace = true`, and no `hash` and no other
+source key. The section's name is either a dependency the workspace shares
+(`[workspace.deps.<name>]`, see above) or a member's `[package] name`, whose
+package is the member's committed tree.
 
 **A section that holds its own pin.** An older ez wrote every key of the pin
 into ez.toml: `hash`, `entry`, and a git section's `rev`, `root` and

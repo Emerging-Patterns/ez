@@ -217,8 +217,8 @@ def Laws.named_skips(hd, ms, name, en):
 def Laws.member_dep_unknown(name, ms, self, files, ef):
   %Equal.sym(Maybe<&2, J.Member>, J.named(ms, name), None{}, ef)
     : {J.target(_, self, name, files)
-      == J.Bad{"ez: " ++ J.ledger.at(self) ++ " names " ++ name ++ " as a workspace member, and no member's " ++
-        "[package] is named " ++ name} : J.Res}
+      == J.Bad{"ez: " ++ J.ledger.at(self) ++ " says workspace = true for " ++ name ++
+        ", and the workspace shares no dependency and has no member of that name"} : J.Res}
   {==}
 
 def Laws.member_dep_own(name, ms, self, files, dir, mm, ef, eo):

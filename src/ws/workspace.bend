@@ -14,6 +14,7 @@
 import Base
 import emerging-eztoml@0.11.0.0/main.bend as E
 import ../toml/toml.bend as T
+import ../ledger/manifest.bend as M
 
 # a path, as the segments between its `/`s
 def segs.of(+path: String) -> List<&2, String>:
@@ -197,9 +198,11 @@ def has(xs: List<&2, List<&2, String>>, +ds: List<&2, String>) -> Bool:
 # ---------------------------------------------------------------------------
 # the member set
 
-# what `[workspace]` says: its entries and the directories it excludes
+# what `[workspace]` says: its entries, the directories it excludes, and the
+# dependencies the workspace shares, one for each `[workspace.deps.<name>]`
+# section, as it was written (ws/shared.bend)
 type Spec is Data:
-  Spec{members: List<&2, Entry>, exclude: List<&2, List<&2, String>>}
+  Spec{members: List<&2, Entry>, exclude: List<&2, List<&2, String>>, shared: List<&2, M.Dep>}
 
 # the root's ledger: one with a `[package]` table is a member, under its
 # name, and one with none is a virtual root, which holds the workspace and
@@ -245,7 +248,7 @@ def dirs.of(ls: List<&2, Ledger>) -> List<&2, List<&2, String>>:
 
 # whether a directory is a member: an entry names it and no exclusion does
 def chosen(+spec: Spec, +ds: List<&2, String>) -> Bool:
-  Spec{es, ex} = spec
+  Spec{es, ex, _sh} = spec
   Bool.and(listed(es, ds), Bool.not(has(ex, ds)))
 
 # this ledger in front of the rest, when its directory is a member
@@ -380,14 +383,14 @@ def root.member(root: Root) -> Bool:
 # committed ez.toml, no member is a workspace root of its own, and no two
 # members have one package name
 def ok(+spec: Spec, +root: Root, +ls: List<&2, Ledger>) -> Bool:
-  Spec{es, _ex} = spec
+  Spec{es, _ex, _sh} = spec
   Bool.and(entries.ok(es),
     Bool.and(present(es, dirs.of(ls)),
       Bool.and(unnested(picks(spec, ls)), distinct(names(root, picks(spec, ls))))))
 
 # why a workspace has no member set, said for the first thing found wrong
 def why(+spec: Spec, +root: Root, +ls: List<&2, Ledger>) -> String:
-  Spec{es, _ex} = spec
+  Spec{es, _ex, _sh} = spec
   +bad = entries.bad(es)
   +gone = absent(es, dirs.of(ls))
   +deep = nested(picks(spec, ls))
@@ -479,8 +482,127 @@ def paths.of(ts: List<&2, String>) -> List<&2, List<&2, String>>:
     case +hd <> tl:
       segs.of(hd) <> paths.of(tl)
 
+# a shared dependency's table in front of the rest, when its value is one
+def shared.put(+name: String, val: E.Val, rest: List<&2, M.Dep>) -> List<&2, M.Dep>:
+  match val:
+    case E.VHead{_path, rows}:
+      M.dep_of("deps." ++ name, T.pairs.of(rows)) <> rest
+    case _:
+      rest
+
+# every table under `deps`, as a dependency
+def shared.all(rows: List<&2, E.Val>) -> List<&2, M.Dep>:
+  match rows:
+    case []:
+      []
+    case E.VPair{+name, val} <> tl:
+      shared.put(name, val, shared.all(tl))
+    case _hd <> tl:
+      shared.all(tl)
+
+# the tables under `deps`, when the value is a table
+def shared.val(val: E.Val) -> List<&2, M.Dep>:
+  match val:
+    case E.VHead{_path, rows}:
+      shared.all(rows)
+    case _:
+      []
+
+# these dependencies when the key is `deps`, otherwise the rest's
+def shared.at(hit: Bool, val: E.Val, rest: List<&2, M.Dep>) -> List<&2, M.Dep>:
+  match hit:
+    case True{}:
+      shared.val(val)
+    case False{}:
+      rest
+
+# the dependencies a `[workspace]` table's rows share
+def shared.rows(rows: List<&2, E.Val>) -> List<&2, M.Dep>:
+  match rows:
+    case []:
+      []
+    case E.VPair{+name, val} <> tl:
+      shared.at(String.eq(name, "deps"), val, shared.rows(tl))
+    case _hd <> tl:
+      shared.rows(tl)
+
+# whether a value is a table
+def is.table(val: E.Val) -> Bool:
+  match val:
+    case E.VHead{_path, _rows}:
+      True{}
+    case _:
+      False{}
+
+# the hub package an inline table or a bare value names, "" for none
+def inline.hub(val: E.Val) -> String:
+  match val:
+    case E.VInl{rows}:
+      T.value(T.pairs.of(rows), "hub")
+    case _:
+      T.value(T.pair.of("hub", val), "hub")
+
+# a `<name>@<version>`, or the form of one when none was written
+def hub.or(+hub: String, +name: String) -> String:
+  Bool.pick(String, String.is_empty(hub), name ++ "@<version>", hub)
+
+# why a key under `deps` that holds no section is refused, naming it and what
+# to write
+def entry.why(+name: String, val: E.Val) -> String:
+  "ez: [workspace.deps] " ++ name ++ " is not a section; write a [workspace.deps." ++ name ++
+    "] section with hub = \"" ++ hub.or(inline.hub(val), name) ++ "\" under it"
+
+# why this key is refused, or the reason further on when it holds a section
+def entry.first(section: Bool, +name: String, val: E.Val, rest: String) -> String:
+  match section:
+    case True{}:
+      rest
+    case False{}:
+      entry.why(name, val)
+
+# why the first key under `deps` that holds no section is refused, "" when
+# each holds one
+def shared.all.why(rows: List<&2, E.Val>) -> String:
+  match rows:
+    case []:
+      ""
+    case E.VPair{+name, +val} <> tl:
+      entry.first(is.table(val), name, val, shared.all.why(tl))
+    case _hd <> tl:
+      shared.all.why(tl)
+
+# why what `deps` holds cannot be read as shared dependencies, "" when it can
+def shared.val.why(val: E.Val) -> String:
+  match val:
+    case E.VHead{_path, rows}:
+      shared.all.why(rows)
+    case _:
+      "ez: [workspace] deps is not a table; write each shared dependency as a [workspace.deps.<name>] section"
+
+# this reason when the key is `deps`, otherwise the rest's
+def shared.at.why(hit: Bool, val: E.Val, rest: String) -> String:
+  match hit:
+    case True{}:
+      shared.val.why(val)
+    case False{}:
+      rest
+
+# why a `[workspace]` table's rows cannot be read as what it shares
+def shared.why(rows: List<&2, E.Val>) -> String:
+  match rows:
+    case []:
+      ""
+    case E.VPair{+name, val} <> tl:
+      shared.at.why(String.eq(name, "deps"), val, shared.why(tl))
+    case _hd <> tl:
+      shared.why(tl)
+
 # the table, once both arrays were read
-def table.go(ms: Maybe<&2, List<&2, String>>, ex: Maybe<&2, List<&2, String>>) -> Read:
+def table.go(
+  ms: Maybe<&2, List<&2, String>>,
+  ex: Maybe<&2, List<&2, String>>,
+  sh: List<&2, M.Dep>
+) -> Read:
   match ms:
     case None{}:
       Bad{"ez: [workspace] members is not a list of strings"}
@@ -489,11 +611,20 @@ def table.go(ms: Maybe<&2, List<&2, String>>, ex: Maybe<&2, List<&2, String>>) -
         case None{}:
           Bad{"ez: [workspace] exclude is not a list of strings"}
         case Some{xx}:
-          Root{Spec{entries.of(mm), paths.of(xx)}}
+          Root{Spec{entries.of(mm), paths.of(xx), sh}}
+
+# the table read, once it is known whether what it shares can be
+def table.shared(fine: Bool, why: String, +rows: List<&2, E.Val>) -> Read:
+  match fine:
+    case True{}:
+      table.go(array(rows, "members"), array(rows, "exclude"), shared.rows(rows))
+    case False{}:
+      Bad{why}
 
 # a `[workspace]` table's rows read
 def table(+rows: List<&2, E.Val>) -> Read:
-  table.go(array(rows, "members"), array(rows, "exclude"))
+  +why = shared.why(rows)
+  table.shared(String.is_empty(why), why, rows)
 
 # this table when it is `[workspace]`, otherwise the rest's
 def spec.at(hit: Bool, +sub: List<&2, E.Val>, rest: Read) -> Read:
@@ -517,6 +648,22 @@ def spec.rows(rows: List<&2, E.Val>) -> Read:
 # says nothing here; the command that reads it refuses it as it always has.
 def spec.of(text: String) -> Read:
   spec.rows(E.root(E.parse(text)))
+
+# the dependencies a `[workspace]` table read so shares, none when there is
+# none
+def shared.read(rd: Read) -> List<&2, M.Dep>:
+  match rd:
+    case Root{spec}:
+      Spec{_es, _ex, sh} = spec
+      sh
+    case Lone{}:
+      []
+    case Bad{_why}:
+      []
+
+# and those a ledger's text shares
+def shared.of(text: String) -> List<&2, M.Dep>:
+  shared.read(spec.of(text))
 
 # a section's name
 def sect.name(sect: T.Sect) -> String:

@@ -168,6 +168,7 @@ import ./proofs/PackagePrintedWithHash.bend as PPackagePrintedWithHash
 import ./proofs/ParseReadsTheSections.bend as PParseReadsTheSections
 import ./proofs/PathBaseIsLastComponent.bend as PPathBaseIsLastComponent
 import ./proofs/PathTargetRecordedAsGiven.bend as PPathTargetRecordedAsGiven
+import ./proofs/PathThereAndBack.bend as PPathThereAndBack
 import ./proofs/PlaceShownOnOneLine.bend as PPlaceShownOnOneLine
 import ./proofs/PlainComponentKept.bend as PPlainComponentKept
 import ./proofs/PlainLockAsksNoUpgrade.bend as PPlainLockAsksNoUpgrade
@@ -290,6 +291,13 @@ import ./proofs/WorkspaceMembersChosen.bend as PWorkspaceMembersChosen
 import ./proofs/WorkspaceOnePinPerSource.bend as PWorkspaceOnePinPerSource
 import ./proofs/WorkspaceRemoveRefusalWritesNothing.bend as PWorkspaceRemoveRefusalWritesNothing
 import ./proofs/WorkspaceRootFound.bend as PWorkspaceRootFound
+import ./proofs/WorkspaceSharedMoves.bend as PWorkspaceSharedMoves
+import ./proofs/WorkspaceSharedEveryEntry.bend as PWorkspaceSharedEveryEntry
+import ./proofs/WorkspaceSharedEveryLedger.bend as PWorkspaceSharedEveryLedger
+import ./proofs/WorkspaceSharedKeepsPlan.bend as PWorkspaceSharedKeepsPlan
+import ./proofs/WorkspaceSharedFoldsBack.bend as PWorkspaceSharedFoldsBack
+import ./proofs/WorkspaceSharedFoldSteps.bend as PWorkspaceSharedFoldSteps
+import ./proofs/WorkspaceSharesDependencies.bend as PWorkspaceSharesDependencies
 import ./proofs/WorkspaceToolPins.bend as PWorkspaceToolPins
 import ./proofs/WorkspaceUpgradeKeptOnce.bend as PWorkspaceUpgradeKeptOnce
 import ./proofs/WorkspaceUpgradeRefusalWritesNothing.bend as PWorkspaceUpgradeRefusalWritesNothing

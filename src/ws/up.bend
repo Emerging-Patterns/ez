@@ -21,10 +21,12 @@ import ../lock/plan.bend as LP
 import ../lock/heard.bend as H
 import ../lock/book.bend as Book
 import ../lock/asks.bend as Asks
+import ../lock/lock.bend as L
 import ../pkg/pkg.bend as K
 import ../relock/relock.bend as R
 import ./workspace.bend as W
 import ./joint.bend as J
+import ./shared.bend as Sh
 import ./moved.bend as Mv
 
 # what the write-back needs: nothing, for a project of its own, or the
@@ -149,9 +151,9 @@ def paths.text(ps: List<&2, List<&2, String>>) -> List<&2, String>:
 
 # the `[workspace]` table, as it says what it says
 def spec.text(spec: W.Spec) -> String:
-  W.Spec{es, ex} = spec
+  W.Spec{es, ex, sh} = spec
   "[workspace]\nmembers = [" ++ array.items(entries.text(es)) ++ "]\nexclude = [" ++
-    array.items(paths.text(ex)) ++ "]\n"
+    array.items(paths.text(ex)) ++ "]\n" ++ Sh.text(sh)
 
 # the root's ledger as a file: its package table when it has one, which a
 # virtual root does not, its dependencies and tools, and its `[workspace]`
@@ -216,19 +218,69 @@ def members.write(
       List.append(&2, LP.Effect, found.write(W.ledger.of(pp, Book.text(book)), book, dirs, joint),
         members.write(tl, dirs, joint))
 
+# ---------------------------------------------------------------------------
+# the shared entries after the upgrade (laws/WorkspaceSharedMoves.bend)
+
+# a shared entry, with its pin, after the upgrade: the pin the joint ledger
+# gives its name, or, for one no ledger takes, the pin it had
+def shared.back(+filled: M.Dep, +js: List<&2, M.Dep>) -> M.Dep:
+  Bool.pick(M.Dep, Sh.has(js, M.dep.name(filled)), dep.back(filled, js), filled)
+
+# an entry as ez.toml is to hold it, `filled` it with its pin before
+def shared.ask(+entry: M.Dep, +filled: M.Dep, +after: M.Dep) -> M.Dep:
+  Sh.ask.after(String.eq(Rend.dep(after), Rend.dep(filled)), [entry], entry, after)
+
+# one entry after the upgrade, `recs` the pins of the lock before it
+def shared.moved.one(+entry: M.Dep, +recs: List<&2, M.Dep>, +js: List<&2, M.Dep>) -> M.Dep:
+  +filled = Sh.fill.one(entry, recs)
+  shared.ask(entry, filled, shared.back(filled, js))
+
+# every entry, so
+def shared.moved.all(ds: List<&2, M.Dep>, +recs: List<&2, M.Dep>, +js: List<&2, M.Dep>) -> List<&2, M.Dep>:
+  match ds:
+    case []:
+      []
+    case hd <> tl:
+      shared.moved.one(hd, recs, js) <> shared.moved.all(tl, recs, js)
+
+# what `[workspace]` says after the upgrade, `pins` those of the lock before
+# it and `joint` the joint ledger it leaves
+def spec.moved(spec: W.Spec, pins: L.Pins, joint: M.Manifest) -> W.Spec:
+  W.Spec{es, ex, sh} = spec
+  L.Pins{recs, _tools} = pins
+  M.Manifest{_n, _e, _b, _h, _pa, _pv, js, _ts} = joint
+  W.Spec{es, ex, shared.moved.all(sh, recs, js)}
+
+# whether the upgrade changes the root's ledger: a section of it, or a shared
+# entry
+def root.moves(+mm: M.Manifest, +joint: M.Manifest, +spec: W.Spec, +next: W.Spec) -> Bool:
+  Bool.not(Bool.and(String.eq(Rend.show(mm), Rend.show(ledger.back(mm, joint))),
+    String.eq(spec.text(spec), spec.text(next))))
+
+# the root's ledger written, once it is known whether the upgrade changes it
+def root.put(moves: Bool, +text: String) -> List<&2, LP.Effect>:
+  match moves:
+    case True{}:
+      [LP.Write{"ez.toml", text}]
+    case False{}:
+      []
+
 # the root's ledger, written back when the upgrade changed it
 def root.write(
   rd: M.Read,
   +was: List<&2, M.Dep>,
   +spec: W.Spec,
   +root: W.Root,
-  +joint: M.Manifest
+  +joint: M.Manifest,
+  +pins: L.Pins
 ) -> List<&2, LP.Effect>:
   match rd:
     case M.Bad{_why}:
       []
     case M.Good{+mm}:
-      write.if(mm, joint, "ez.toml", root.text(Asks.ledger(was, ledger.back(mm, joint)), spec, root))
+      +next = spec.moved(spec, pins, joint)
+      root.put(root.moves(mm, joint, spec, next),
+        root.text(Asks.ledger(was, ledger.back(mm, joint)), next, root))
 
 # every ledger the upgrade changed, the root's first, once the member set is
 # known
@@ -244,7 +296,7 @@ def writes.members(
       []
     case W.Members{_root, +dirs}:
       List.append(&2, LP.Effect, root.write(Book.read(book), Asks.written(Some{book}), spec,
-        W.root.of(Book.text(book)), joint),
+        W.root.of(Book.text(book)), joint, Book.held(book)),
         members.write(fs, dirs, joint))
 
 # every ledger the upgrade changed, once the joint ledger it leaves was read

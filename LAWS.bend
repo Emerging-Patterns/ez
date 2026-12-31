@@ -192,6 +192,7 @@ import ./laws/PackagePrintedWithHash.bend as PackagePrintedWithHash
 import ./laws/ParseReadsTheSections.bend as ParseReadsTheSections
 import ./laws/PathBaseIsLastComponent.bend as PathBaseIsLastComponent
 import ./laws/PathTargetRecordedAsGiven.bend as PathTargetRecordedAsGiven
+import ./laws/PathThereAndBack.bend as PathThereAndBack
 import ./laws/PlaceShownOnOneLine.bend as PlaceShownOnOneLine
 import ./laws/PlainComponentKept.bend as PlainComponentKept
 import ./laws/PlainLockAsksNoUpgrade.bend as PlainLockAsksNoUpgrade
@@ -314,6 +315,13 @@ import ./laws/WorkspaceMembersChosen.bend as WorkspaceMembersChosen
 import ./laws/WorkspaceOnePinPerSource.bend as WorkspaceOnePinPerSource
 import ./laws/WorkspaceRemoveRefusalWritesNothing.bend as WorkspaceRemoveRefusalWritesNothing
 import ./laws/WorkspaceRootFound.bend as WorkspaceRootFound
+import ./laws/WorkspaceSharedMoves.bend as WorkspaceSharedMoves
+import ./laws/WorkspaceSharedEveryEntry.bend as WorkspaceSharedEveryEntry
+import ./laws/WorkspaceSharedEveryLedger.bend as WorkspaceSharedEveryLedger
+import ./laws/WorkspaceSharedKeepsPlan.bend as WorkspaceSharedKeepsPlan
+import ./laws/WorkspaceSharedFoldsBack.bend as WorkspaceSharedFoldsBack
+import ./laws/WorkspaceSharedFoldSteps.bend as WorkspaceSharedFoldSteps
+import ./laws/WorkspaceSharesDependencies.bend as WorkspaceSharesDependencies
 import ./laws/WorkspaceToolPins.bend as WorkspaceToolPins
 import ./laws/WorkspaceUpgradeKeptOnce.bend as WorkspaceUpgradeKeptOnce
 import ./laws/WorkspaceUpgradeRefusalWritesNothing.bend as WorkspaceUpgradeRefusalWritesNothing

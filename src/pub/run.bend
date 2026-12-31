@@ -19,6 +19,8 @@
 # the text: whether the hub answered 200, and the body or why not.
 # It decides nothing; that it reads and executes faithfully is trusted in
 # ez/app.bend.
+# Trusted, not proved: the ledger publish reads in a workspace is the one with
+# each shared section written out (`Fold.seen`, ws/folded.bend).
 import Base
 import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
@@ -31,6 +33,8 @@ import ../share/env.bend as Env
 import ./world.bend as PW
 import ./plan.bend as PP
 import ../ws/run.bend as WsRun
+import ../ws/relock.bend as Rel
+import ../ws/folded.bend as Fold
 
 # what a program printed, and whether it exited 0
 def ran(+out: String) -> PW.Answer:  # noqa: L001 reads snap's exec output, which no law can import
@@ -110,4 +114,5 @@ def run() -> IO(Unit):  # noqa: L001 IO entry of the command
     lib : String <- Env.lib()
     +pwd : String <- R.exec(["pwd"])
     led : Maybe<&2, Book.Book> <- WsRun.book.here()
-    loop(rounds(), lib, PW.World{String.trim(R.text(pwd)), led, []})
+    ws : Rel.Ws <- WsRun.relock.ws()
+    loop(rounds(), lib, PW.World{String.trim(R.text(pwd)), Fold.seen(ws, led), []})

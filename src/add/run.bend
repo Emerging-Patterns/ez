@@ -15,6 +15,11 @@
 # repository's package is settled before the add of it is planned
 # (add/package.bend). It decides nothing; that it reads and executes
 # faithfully is trusted in ez/app.bend.
+# Trusted, not proved: in a workspace that shares a dependency the planner is
+# run over the workspace with each shared section written out (`Fold.plain`,
+# `Fold.seen`), and its plan is folded back before it is run (`Fold.folded`).
+# ws/folded.bend decides both; that they are applied in that order, to these
+# inputs, is read off this file.
 import Base
 import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
@@ -31,6 +36,7 @@ import ./newest.bend as N
 import ./package.bend as P
 import ./world.bend as A
 import ../ws/run.bend as WsRun
+import ../ws/folded.bend as Fold
 import ./relock.bend as AR
 import ../ws/relock.bend as Rel
 import ../ws/rounds.bend as Rd
@@ -46,6 +52,7 @@ type Stands is Data:  # noqa: L001 carried between the IO driver's steps
 def loop.end(
   mv: Al.Moved,
   +lib: String,
+  +real: Rel.Ws,
   +ws: Rel.Ws,
   at: Rd.At,
   pl: LP.Plan,
@@ -55,7 +62,7 @@ def loop.end(
     case Al.Stays{}:
       do IO<Unit>:
         was : Maybe<&2, String> <- F.read(Said.path(ws))
-        Run.exec.plan(lib, Said.added(ws, at, F.text_of(was), pl))
+        Run.exec.plan(lib, Fold.folded(real, Said.added(ws, at, F.text_of(was), pl)))
     case Al.Moves{world, known}:
       go(Stands{Rd.at.onto(at, world), known})
 
@@ -66,6 +73,7 @@ def loop.step(
   st: AR.Next,
   +lib: String,
   +line: Net.Line,
+  +real: Rel.Ws,
   +ws: Rel.Ws,
   now: Stands,
   go: Stands -> IO(Unit)
@@ -90,7 +98,7 @@ def loop.step(
       Stands{+at, known} = now
       do IO<Unit>:
         mv : Al.Moved <- Run.along.read(Rd.at.reads(at), lib, line, pl, known)
-        loop.end(mv, lib, ws, at, pl, go)
+        loop.end(mv, lib, real, ws, at, pl, go)
 
 # the rounds the loop may take. The add asks at most three rounds for a git
 # target and two for a name; the lock after it asks a round per level of the
@@ -110,6 +118,7 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
   fuel: Nat,
   +lib: String,
   +line: Net.Line,
+  +real: Rel.Ws,
   +ws: Rel.Ws,
   +now: Stands
 ) -> IO(Unit):
@@ -117,7 +126,7 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
     case 0n:
       IO.die(Unit, 1, "ez: ez add kept asking questions")
     case 1n+f:
-      loop.step(stands.step(ws, now), lib, line, ws, now, to => loop(f, lib, line, ws, to))
+      loop.step(stands.step(ws, now), lib, line, real, ws, now, to => loop(f, lib, line, real, ws, to))
 
 # the package stage's step (add/package.bend): its questions answered and the
 # stage gone round again, or the World the add goes on with
@@ -164,12 +173,13 @@ def run.started(
   +to: String
 ) -> IO(Unit):
   do IO<Unit>:
+    +out : Rel.Ws <- IO.pure(Rel.Ws, Fold.plain(ws))
     now : A.World <- packaged(rounds(), lib, line, name,
-      A.aimed(aw, to, O.ref(ws, A.home(aw), to, A.ref(aw))))
+      Fold.seen.add(ws, A.aimed(aw, to, O.ref(ws, A.home(aw), to, A.ref(aw)))))
     was : Maybe<&2, String> <- F.read(Said.path(ws))
     +known : Al.Known <- IO.pure(Al.Known, Al.Known{Al.held.text(F.text_of(was)), []})
-    loop(rounds(), lib, line, ws,
-      Stands{Rd.at.along(Rd.settle(ws, AR.World{now, ls, []}), Al.known.pool(known)), known})
+    loop(rounds(), lib, line, ws, out,
+      Stands{Rd.at.along(Rd.settle(out, AR.World{now, ls, []}), Al.known.pool(known)), known})
 
 # whether anything by this name is where ez runs, asked only of a word that
 # can name a hub package
