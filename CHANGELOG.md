@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.57.0](https://github.com/Emerging-Patterns/ez/compare/v1.56.0...v1.57.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* an upgrade that changes a workspace member moves the imports of it ([#276](https://github.com/Emerging-Patterns/ez/issues/276)) ([442f83f](https://github.com/Emerging-Patterns/ez/commit/442f83fb6792fedc120dc13b77c6fdb5ad8a732a))
+
 ## [1.56.0](https://github.com/Emerging-Patterns/ez/compare/v1.55.0...v1.56.0) (2026-12-31)
 
 
