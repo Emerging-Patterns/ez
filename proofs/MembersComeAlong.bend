@@ -1395,7 +1395,38 @@ def Laws.upgrade_stays_one(_was, _back, _world):
 def Laws.remove_edits_kept(_edit, _back, _was, _world):
   {==}
 
-# LAW: a remove whose own plan refuses ends on that refusal, whatever its lock
+# LAW: a remove stopped before its lock, by its own plan, `bad`, or by the
+# files it reports, `still`, has one plan whatever that lock would be
+law stopped_same:
+  for bad: Bool
+  for still: List<&2, String>
+  for +edit: P.Plan
+  for +old: P.Plan
+  for +new: P.Plan
+  for +e: {R.refuses(edit) == bad : Bool}
+  for s: {Bool.or(bad, Bool.not(List.is_empty(&2, String, still))) == True{} : Bool}
+  {Rel.remove.unless(still, R.join(edit, old, [], RR.tail()))
+    == Rel.remove.unless(still, R.join(edit, new, [], RR.tail())) : P.Plan}
+
+def stopped_same(bad, still, edit, old, new, e, s):
+  match bad:
+    case True{}:
+      match still:
+        case _hd <> _tl:
+          {==}
+        case []:
+          %Equal.sym(Bool, R.refuses(edit), True{}, e)
+            : {R.join.edit(_, edit, old, [], RR.tail()) == R.join.edit(_, edit, new, [], RR.tail()) : P.Plan}
+          {==}
+    case False{}:
+      match still:
+        case _hd <> _tl:
+          {==}
+        case []:
+          Eq.bit.absurd(&2, {Rel.remove.unless([], R.join(edit, old, [], RR.tail()))
+            == Rel.remove.unless([], R.join(edit, new, [], RR.tail())) : P.Plan}, s)
+
+# LAW: a remove stopped before its lock ends on that refusal, whatever its lock
 # would be
 law refused_left:
   for ws: Rel.Ws
@@ -1404,7 +1435,7 @@ law refused_left:
   for +listing: W.Listing
   for +locks: List<&2, W.Reply>
   for +more: List<&2, W.Reply>
-  for r: {R.refuses(RP.plan(rw)) == True{} : Bool}
+  for r: {Rel.remove.stops(ws, rw) == True{} : Bool}
   {Rel.remove.planned(ws, RR.World{rw, here, listing, locks})
     == Rel.remove.planned(ws, RR.World{rw, here, listing, more}) : P.Plan}
 
@@ -1421,17 +1452,14 @@ def refused_left(ws, rw, here, listing, locks, more, r):
       +edit = Rel.remove.edit(root, rw)
       +old = Rel.at.plan(Rel.rooted.at(root), Rel.lock.plan(Rel.remove.lock(root, RR.World{rw, here, listing, locks})))
       +new = Rel.at.plan(Rel.rooted.at(root), Rel.lock.plan(Rel.remove.lock(root, RR.World{rw, here, listing, more})))
-      %Equal.sym(Bool, R.refuses(edit), R.refuses(RP.plan(rw)), Rounds.edit_refuses(root, RP.plan(rw)))
-        : {R.join.edit(_, edit, old, [], RR.tail()) == R.join.edit(_, edit, new, [], RR.tail()) : P.Plan}
-      %Equal.sym(Bool, R.refuses(RP.plan(rw)), True{}, r)
-        : {R.join.edit(_, edit, old, [], RR.tail()) == R.join.edit(_, edit, new, [], RR.tail()) : P.Plan}
-      {==}
+      stopped_same(R.refuses(RP.plan(rw)), Rel.remove.still(root, rw), edit, old, new,
+        Rounds.edit_refuses(root, RP.plan(rw)), r)
 
 # LAW: a refused remove takes its step, wherever it runs
 law refused_step:
   for ws: Rel.Ws
   for +world: RR.World
-  for r: {R.refuses(RP.plan(RR.remove(world))) == True{} : Bool}
+  for r: {Rel.remove.stops(ws, RR.remove(world)) == True{} : Bool}
   {RR.Planned{Rel.remove.planned(ws, world)} == Rel.remove.next(ws, world) : RR.Next}
 
 def refused_step(ws, world, r):
@@ -1441,9 +1469,27 @@ def refused_step(ws, world, r):
         : {RR.Planned{RR.plan(world)} == RR.next.made(_, world) : RR.Next}
       {==}
     case Rel.Inside{+root}:
-      %Equal.sym(Bool, R.refuses(RP.plan(RR.remove(world))), True{}, r)
+      %Equal.sym(Bool, Rel.remove.stops(Rel.Inside{root}, RR.remove(world)), True{}, r)
         : {RR.Planned{Rel.remove.plan(root, world)} == Rel.remove.next.made(_, root, world) : RR.Next}
       {==}
+
+# LAW: a remove nothing stops has no file to report
+law none_stops:
+  for edit: Bool
+  for still: List<&2, String>
+  for s: {Bool.or(edit, Bool.not(List.is_empty(&2, String, still))) == False{} : Bool}
+  {still == [] : List<&2, String>}
+
+def none_stops(edit, still, s):
+  match edit:
+    case True{}:
+      Eq.bit.absurd2(&2, {still == [] : List<&2, String>}, s)
+    case False{}:
+      match still:
+        case []:
+          {==}
+        case hd <> tl:
+          Eq.bit.absurd2(&2, {hd <> tl == [] : List<&2, String>}, s)
 
 # LAW: and one that is not refused does, with every answer its lock was given
 law going_step:
@@ -1453,7 +1499,7 @@ law going_step:
   for +listing: W.Listing
   for +locks: List<&2, W.Reply>
   for +rs: List<&2, W.Reply>
-  for r: {R.refuses(RP.plan(rw)) == False{} : Bool}
+  for +r: {Rel.remove.stops(ws, rw) == False{} : Bool}
   {Rd.left.round(ws, Rd.left.more(Rd.left.at(False{}, ws, RR.World{rw, here, listing, locks}), rs))
     == Rel.remove.next(ws, RR.World{rw, here, listing, List.append(&2, W.Reply, locks, rs)}) : RR.Next}
 
@@ -1472,12 +1518,17 @@ def going_step(ws, rw, here, listing, locks, rs, r):
       +at = Rd.left.at(False{}, Rel.Inside{root}, RR.World{rw, here, listing, locks})
       +edit = Rel.remove.edit(root, rw)
       +lg = Rel.ledgers(root, edit, RP.left(rw), RR.ledger.was(rw))
-      %Equal.sym(Bool, R.refuses(RP.plan(rw)), False{}, r)
+      %Equal.sym(Bool, Rel.remove.stops(Rel.Inside{root}, rw), False{}, r)
         : {Rd.left.round(Rel.Inside{root}, Rd.left.more(at, rs)) == Rel.remove.next.made(_, root, new) : RR.Next}
       %Equal.sym(Rel.Lock, Rd.heard(Rel.lock.of(lg, root, locks), rs), Rel.lock.of(lg, root, all),
         Rounds.lock_heard(lg, root, locks, rs))
         : {Rd.left.round(Rel.Inside{root}, Rd.Relocking{edit, _}) == Rel.remove.next.made(False{}, root, new)
           : RR.Next}
+      %Equal.sym(List<&2, String>, Rel.remove.still(root, rw), [],
+        none_stops(R.refuses(RP.plan(rw)), Rel.remove.still(root, rw), r))
+        : {Rd.left.round(Rel.Inside{root}, Rd.Relocking{edit, Rel.lock.of(lg, root, all)})
+          == RR.next.asks(R.asks(Rel.lock.step(Rel.remove.lock(root, new))),
+            _u => Rel.remove.unless(_, Rel.remove.joined(root, new))) : RR.Next}
       {==}
 
 # LAW: whether it is refused or not
@@ -1489,7 +1540,7 @@ law either_step:
   for +listing: W.Listing
   for +locks: List<&2, W.Reply>
   for +rs: List<&2, W.Reply>
-  for +r: {R.refuses(RP.plan(rw)) == refused : Bool}
+  for +r: {Rel.remove.stops(ws, rw) == refused : Bool}
   {Rd.left.round(ws, Rd.left.more(Rd.left.at(refused, ws, RR.World{rw, here, listing, locks}), rs))
     == Rel.remove.next(ws, RR.World{rw, here, listing, List.append(&2, W.Reply, locks, rs)}) : RR.Next}
 
@@ -1507,7 +1558,7 @@ def either_step(refused, ws, rw, here, listing, locks, rs, r):
 def Laws.remove_round_is_step(ws, world, rs):
   match world:
     case RR.World{+rw, +here, +listing, +locks}:
-      either_step(R.refuses(RP.plan(rw)), ws, rw, here, listing, locks, rs, {==})
+      either_step(Rel.remove.stops(ws, rw), ws, rw, here, listing, locks, rs, {==})
 
 # LAW: an upgrade's plan, made over any World, writes the lock of that World
 law upgraded_lock:

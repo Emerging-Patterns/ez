@@ -123,12 +123,20 @@ def nvs.of(xs: List<&2, J.Member>) -> List<&2, String>:
     case hd <> tl:
       List.append(&2, String, nv.of(J.member.naming(hd)), nvs.of(tl))
 
+# what a member's import lines may name: what its own ledger does, and every
+# name a member is imported by
+def named(+ds: List<&2, M.Dep>, +nvs: List<&2, String>) -> List<&2, String>:
+  List.append(&2, String, DP.pinned(ds), nvs)
+
+# what a member's import lines name that none of that does
+def unnamed(+hs: List<&2, String>, +ds: List<&2, M.Dep>, +nvs: List<&2, String>) -> List<&2, String>:
+  DP.missing(hs, named(ds, nvs))
+
 # both directions of a member's disagreement: a hash its own import lines
 # name that its own ledger does not, and a dependency of its ledger none of
 # them names
 def drift(+hs: List<&2, String>, +ds: List<&2, M.Dep>, +nvs: List<&2, String>) -> List<&2, String>:
-  List.append(&2, String, DP.unrecorded(DP.missing(hs, List.append(&2, String, DP.pinned(ds), nvs))),
-    DP.unused(ds, hs))
+  List.append(&2, String, DP.unrecorded(unnamed(hs, ds, nvs)), DP.unused(ds, hs))
 
 # a member's line, said for the member
 def at.lines(+place: String, ls: List<&2, String>) -> List<&2, String>:

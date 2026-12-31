@@ -219,19 +219,51 @@ def Laws.add_inside(_root, _w):
 def Laws.remove_ws_locks_what_it_writes(_root, _rw, _here, _listing, _locks):
   {==}
 
+# the effects of a plan `ez remove` makes that succeeds, with which files it
+# reports given as `still`
+law unless_effects:
+  for still: List<&2, String>
+  for +e: P.Plan
+  for +l: P.Plan
+  for ok: {R.refuses(Rel.remove.unless(still, R.join(e, l, [], RR.tail()))) == False{} : Bool}
+  {P.effects(Rel.remove.unless(still, R.join(e, l, [], RR.tail())))
+    == List.append(&2, P.Effect, P.effects(e), P.effects(l)) : List<&2, P.Effect>}
+
+def unless_effects(still, e, l, ok):
+  match still:
+    case []:
+      M1.join_effects(e, l, [], RR.tail(), ok)
+    case hd <> tl:
+      Eq.bit.absurd2(&2, {P.effects(Rel.remove.unless(hd <> tl, R.join(e, l, [], RR.tail())))
+        == List.append(&2, P.Effect, P.effects(e), P.effects(l)) : List<&2, P.Effect>}, ok)
+
 def Laws.remove_ws_runs_remove_then_lock(root, w, ok):
   match w:
     case RR.World{+r, +here, +listing, +locks}:
-      M1.join_effects(Rel.remove.edit(root, r),
-        Rel.at.plan(Rel.rooted.at(root), Rel.lock.plan(Rel.remove.lock(root, RR.World{r, here, listing, locks}))),
-        [], RR.tail(), ok)
+      unless_effects(Rel.remove.still(root, r), Rel.remove.edit(root, r),
+        Rel.at.plan(Rel.rooted.at(root), Rel.lock.plan(Rel.remove.lock(root, RR.World{r, here, listing, locks}))), ok)
+
+# a plan `ez remove` makes refuses when the one under it does
+law unless_refused:
+  for still: List<&2, String>
+  for +pl: P.Plan
+  for r: {R.refuses(pl) == True{} : Bool}
+  {R.refuses(Rel.remove.unless(still, pl)) == True{} : Bool}
+
+def unless_refused(still, pl, r):
+  match still:
+    case []:
+      r
+    case _hd <> _tl:
+      {==}
 
 def Laws.remove_ws_refuses_with_lock(root, w, rf):
   match w:
     case RR.World{+r, +here, +listing, +locks}:
       +lk = Rel.lock.plan(Rel.remove.lock(root, RR.World{r, here, listing, locks}))
-      M1.join_refuses_lock(Rel.remove.edit(root, r), Rel.at.plan(Rel.rooted.at(root), lk), [], RR.tail(),
-        at_plan_refused(Rel.rooted.at(root), lk, rf))
+      unless_refused(Rel.remove.still(root, r), Rel.remove.joined(root, RR.World{r, here, listing, locks}),
+        M1.join_refuses_lock(Rel.remove.edit(root, r), Rel.at.plan(Rel.rooted.at(root), lk), [], RR.tail(),
+          at_plan_refused(Rel.rooted.at(root), lk, rf)))
 
 def Laws.remove_own(_w):
   {==}
@@ -251,4 +283,4 @@ def Laws.add_ws_asks_something(root, w, _asks, round):
 
 def Laws.remove_ws_asks_something(root, w, _asks, round):
   %round : {M9.remove.idle(_) == False{} : Bool}
-  M9.remove_ws_made(R.refuses(RP.plan(RR.remove(w))), root, w)
+  M9.remove_ws_made(Rel.remove.stops(Rel.Inside{root}, RR.remove(w)), root, w)

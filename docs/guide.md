@@ -485,6 +485,15 @@ the ledger it leaves, in the same command. A listed `.bend` file
 that still imports the dependency makes that lock refuse, and the remove with
 it, writing nothing: drop the import first.
 
+In a workspace the files that count are those of the package the command runs
+in. The remove stops when it would leave one of them an import that `ez doctor`
+calls drift and did not before, even when another package records the same
+dependency. So a dependency on another member stops it while a file imports the
+member by its hash. A file that imports the member by the name it publishes
+under doesn't, since that name needs no section. What only other packages
+import doesn't stop it either. The refusal names the first three files and
+counts the rest.
+
 For a dependency a workspace shares, see [Sharing a dependency's
 version](#sharing-a-dependencys-version).
 
