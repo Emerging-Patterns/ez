@@ -92,12 +92,12 @@ def entry.text(entry: Entry) -> String:
 
 # whether a segment can be part of a member's path: it is not empty, which a
 # leading `/` or a `//` would make it, it is neither `.` nor `..`, which
-# would name a directory by where it is from here, and it is not `*`, which
-# only ends an entry
+# would name a directory by where it is from here, and it holds no `*`, which
+# only ends an entry, as a segment of its own
 def seg.ok(+seg: String) -> Bool:
   Bool.and(Bool.not(String.is_empty(seg)),
     Bool.and(Bool.not(String.eq(seg, ".")),
-      Bool.and(Bool.not(String.eq(seg, "..")), Bool.not(String.eq(seg, "*")))))
+      Bool.and(Bool.not(String.eq(seg, "..")), Bool.not(String.contains(seg, "*")))))
 
 # whether every segment can be part of a member's path
 def segs.ok(ss: List<&2, String>) -> Bool:
@@ -130,6 +130,69 @@ def entries.bad(es: List<&2, Entry>) -> String:
     case +hd <> tl:
       rest = entries.bad(tl)
       Bool.pick(String, dir.ok(entry.dir(hd)), rest, entry.text(hd))
+
+# one segment in front of the rest, while it is one a member's path can have
+def literal.put(fine: Bool, seg: String, rest: List<&2, String>) -> List<&2, String>:
+  match fine:
+    case True{}:
+      seg <> rest
+    case False{}:
+      []
+
+# what an entry names before its first segment no member's path can have
+def literal(ss: List<&2, String>) -> List<&2, String>:
+  match ss:
+    case []:
+      []
+    case +hd <> tl:
+      literal.put(seg.ok(hd), hd, literal(tl))
+
+# whether one path starts another
+def starts(as: List<&2, String>, bs: List<&2, String>) -> Bool:
+  match as:
+    case []:
+      True{}
+    case +ah <> at:
+      match bs:
+        case []:
+          False{}
+        case +bh <> bt:
+          rest = starts(at, bt)
+          Bool.and(String.eq(ah, bh), rest)
+
+# whether an entry that names no directory could have meant this one: the
+# directory lies under what the entry does name
+def meant(+entry: Entry, +ds: List<&2, String>) -> Bool:
+  Bool.and(Bool.not(dir.ok(entry.dir(entry))), starts(literal(entry.dir(entry)), ds))
+
+# this entry, when it is the one in doubt, otherwise the rest's
+def doubt.at(hit: Bool, text: String, rest: Maybe<&2, String>) -> Maybe<&2, String>:
+  match hit:
+    case True{}:
+      Some{text}
+    case False{}:
+      rest
+
+# the first entry that names no directory and could have meant this one, or
+# none (laws/WorkspaceRootFound.bend)
+def doubt(es: List<&2, Entry>, +ds: List<&2, String>) -> Maybe<&2, String>:
+  match es:
+    case []:
+      None{}
+    case +hd <> tl:
+      doubt.at(meant(hd, ds), entry.text(hd), doubt(tl, ds))
+
+# whether no entry is in doubt
+def undoubted(bad: Maybe<&2, String>) -> Bool:
+  match bad:
+    case None{}:
+      True{}
+    case Some{_bad}:
+      False{}
+
+# why the entry is refused, as `ez lock` says it
+def bad.why(bad: String) -> String:
+  "ez: workspace member " ++ bad ++ " is not a directory under the root"
 
 # ---------------------------------------------------------------------------
 # matching a directory
@@ -401,7 +464,7 @@ def why(+spec: Spec, +root: Root, +ls: List<&2, Ledger>) -> String:
         "ez: two workspace members are both named " ++ dup,
         "ez: workspace member " ++ deep ++ " has a [workspace] table of its own"),
       "ez: workspace member " ++ gone ++ " has no committed ez.toml"),
-    "ez: workspace member " ++ bad ++ " is not a directory under the root")
+    bad.why(bad))
 
 # the member set, once it is known whether there is one
 def members.go(fine: Bool, +spec: Spec, +root: Root, +ls: List<&2, Ledger>) -> Members:
@@ -648,6 +711,79 @@ def spec.rows(rows: List<&2, E.Val>) -> Read:
 # says nothing here; the command that reads it refuses it as it always has.
 def spec.of(text: String) -> Read:
   spec.rows(E.root(E.parse(text)))
+
+# a `[workspace]` table's members and exclude alone, whatever else it holds
+def bare.table(+rows: List<&2, E.Val>) -> Read:
+  table.go(array(rows, "members"), array(rows, "exclude"), [])
+
+# this table's members and exclude when it is `[workspace]`, otherwise the
+# rest's
+def bare.at(hit: Bool, +sub: List<&2, E.Val>, rest: Read) -> Read:
+  match hit:
+    case True{}:
+      bare.table(sub)
+    case False{}:
+      rest
+
+# the `[workspace]` table among a document's rows, read for its members and
+# exclude alone, or none
+def bare.rows(rows: List<&2, E.Val>) -> Read:
+  match rows:
+    case []:
+      Lone{}
+    case E.VPair{+name, E.VHead{_path, +sub}} <> tl:
+      bare.at(String.eq(name, "workspace"), sub, bare.rows(tl))
+    case _hd <> tl:
+      bare.rows(tl)
+
+# which directories a ledger's workspace chooses, whatever is wrong with what
+# it shares (laws/WorkspaceRootFound.bend)
+def bare.of(text: String) -> Read:
+  bare.rows(E.root(E.parse(text)))
+
+# why a ledger's text does not parse, "" when it does
+def unparsed(text: String) -> String:
+  E.bad(E.parse(text))
+
+# one character in front of the rest, unless it is a blank
+def squeeze.put(blank: Bool, c: Char, rest: String) -> String:
+  match blank:
+    case True{}:
+      rest
+    case False{}:
+      SCon{c, rest}
+
+# a line with its spaces and tabs left out
+def squeeze(line: String) -> String:
+  match line:
+    case SNil{}:
+      SNil{}
+    case SCon{+c, rest}:
+      squeeze.put(Bool.or(Char.is_eq(c, ' '), Char.is_eq(c, '\t')), c, squeeze(rest))
+
+# whether a line, blanks left out, names `workspace`: as a table header
+# anywhere, or as a key above every header
+def declares.line(inside: Bool, +line: String) -> Bool:
+  Bool.or(
+    Bool.or(String.starts_with(line, "[workspace"), String.starts_with(line, "[[workspace")),
+    Bool.or(
+      Bool.or(String.starts_with(line, "[\"workspace\""), String.starts_with(line, "['workspace'")),
+      Bool.and(Bool.not(inside), Bool.or(String.starts_with(line, "workspace"),
+        Bool.or(String.starts_with(line, "\"workspace\""), String.starts_with(line, "'workspace'"))))))
+
+# whether any of these lines does, `inside` once a header has been passed
+def declares.from(ls: List<&2, String>, +inside: Bool) -> Bool:
+  match ls:
+    case []:
+      False{}
+    case hd <> tl:
+      +line = squeeze(hd)
+      Bool.or(declares.line(inside, line), declares.from(tl, Bool.or(inside, String.starts_with(line, "["))))
+
+# whether a ledger that does not parse still says it declares a workspace
+# (laws/WorkspaceRootFound.bend)
+def declares(text: String) -> Bool:
+  declares.from(String.lines(text), False{})
 
 # the dependencies a `[workspace]` table read so shares, none when there is
 # none

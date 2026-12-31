@@ -127,6 +127,12 @@ law seg_star_refused:
   for qs: List<&2, String>
   {WWorkspace.segs.ok(List.append(&2, String, ps, "*" <> qs)) == False{} : Bool}
 
+# LAW: and so is a segment with a `*` in it, as `**` or `ez*` have
+law seg_glob_refused:
+  for +before: String
+  for +after: String
+  {WWorkspace.seg.ok(before ++ "*" ++ after) == False{} : Bool}
+
 # LAW: an entry that names a directory names it wherever it stands among the
 # entries
 law listed_anywhere:

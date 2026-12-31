@@ -1130,6 +1130,15 @@ exclude = ["libs/scratch"]
 Run in a directory, ez takes as its root the nearest directory at or above
 it, up to the top of the git checkout, whose `[workspace]` names it as a
 member. With none, the directory is a project of its own, as before.
+
+When the root's `[workspace]` can't be read, every command in the workspace
+says why and writes nothing. That holds for a `members` that is no list of
+strings, a shared dependency that is no section, and an entry that names no
+directory, such as `libs/**` or `./libs/a`. A directory the table still
+plainly leaves out is not stopped. When the root's ez.toml does not parse at
+all and declares a workspace, ez can't tell who its members are, so every
+command below it refuses.
+
 From any member:
 
 | Command | Acts on |

@@ -1,9 +1,21 @@
 # A command run in a directory takes as its workspace root the nearest
 # directory at or above it, up to the top of its git checkout, whose ledger is
 # a workspace root that makes the directory a member, the root itself
-# included. With none, the directory is a project of its own, as before. A
-# `[workspace]` table that cannot be read, in the directory or above it and
-# nearer than its root, is refused. `ez lock`, `ez fetch` and `ez doctor` act
+# included. With none, the directory is a project of its own, as before.
+#
+# A `[workspace]` table that cannot be read, in the directory or above it and
+# nearer than its root, is refused by every command that looks for the root,
+# with the message the root gives, so a member is never taken for a project of
+# its own. One thing spares a directory: when the table's `members` and
+# `exclude` still read, and do not choose it, it is left out as before. An
+# entry that names no directory, `./libs/a`, `libs/a/` or `libs/**`, leaves
+# open whom it meant: a directory under what it does name, that no entry
+# chooses, is refused with the reason `ez lock` gives for it. A
+# ledger that does not parse has no table to read, so what counts is whether
+# its text declares a workspace, by a `[workspace` header or a `workspace` key
+# above every header. If it does, a command below it refuses; if not, it is
+# passed by. Where ez runs, such a ledger is left to the command that reads it,
+# which refuses its own ledger, and `ez doctor` reports it. `ez lock`, `ez fetch` and `ez doctor` act
 # on the whole workspace from any member. `ez add`, `ez remove`, `ez check`,
 # `ez build`, `ez run` and `ez publish` act on the member's own ledger and
 # entry, with the root's BEND_LIB and lock.
@@ -16,6 +28,7 @@ import ../src/pkg/path.bend as Path
 import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/root.bend as RRoot
 import ../src/ws/hop.bend as HHop
+import ../src/ledger/manifest.bend as MM
 import ./defs/DirectorySplits.bend as D1
 import ./defs/LockInputs.bend as D2
 import ./defs/WorldAfterLock.bend as D3
@@ -71,20 +84,141 @@ law root_skips_lone:
   for +rs: List<&2, String>
   for +tt: String
   for +ups: List<&2, RRoot.Up>
+  for ep: {WWorkspace.unparsed(tt) == "" : String}
   for ev: {WWorkspace.spec.of(tt) == WWorkspace.Lone{} : WWorkspace.Read}
   {RRoot.root.go(RRoot.Up{ds, rs, Some{tt}} <> ups) == RRoot.root.go(ups) : RRoot.Found}
 
-# LAW: a `[workspace]` table that could not be read stops the search, so a
-# command never takes a directory for a project of its own because the table
-# above it was broken
+# LAW: a `[workspace]` table that could not be read stops the search unless it
+# leaves the directory out, so a command never takes a directory for a project
+# of its own because the table above it was broken
 law root_bad_refuses:
   for +ds: List<&2, String>
   for +rs: List<&2, String>
   for +tt: String
   for +ups: List<&2, RRoot.Up>
   for +why: String
+  for ep: {WWorkspace.unparsed(tt) == "" : String}
   for ev: {WWorkspace.spec.of(tt) == WWorkspace.Bad{why} : WWorkspace.Read}
+  for el: {RRoot.spared(WWorkspace.bare.of(tt), rs) == False{} : Bool}
   {RRoot.root.go(RRoot.Up{ds, rs, Some{tt}} <> ups) == RRoot.Broken{why} : RRoot.Found}
+
+# LAW: nothing spares the directory whose own ledger it is
+law root_never_spared:
+  for bare: WWorkspace.Read
+  {RRoot.spared(bare, []) == False{} : Bool}
+
+# LAW: and members or an exclude that cannot be read spare no directory
+law unread_members_spare_none:
+  for why: String
+  for rs: List<&2, String>
+  {RRoot.spared(WWorkspace.Bad{why}, rs) == False{} : Bool}
+
+# LAW: a table whose members and exclude read spares exactly the directories
+# they do not choose and no bad entry could have meant
+law read_members_spare:
+  for +es: List<&2, WWorkspace.Entry>
+  for +ex: List<&2, List<&2, String>>
+  for +sh: List<&2, MM.Dep>
+  for +rs: List<&2, String>
+  {RRoot.spared(WWorkspace.Root{WWorkspace.Spec{es, ex, sh}}, rs)
+    == Bool.and(Bool.not(RRoot.claims(WWorkspace.Spec{es, ex, sh}, rs)), WWorkspace.undoubted(WWorkspace.doubt(es, rs)))
+    : Bool}
+
+# LAW: a directory that is spared is passed by
+law root_bad_passes_by:
+  for +ds: List<&2, String>
+  for +rs: List<&2, String>
+  for +tt: String
+  for +ups: List<&2, RRoot.Up>
+  for +why: String
+  for ep: {WWorkspace.unparsed(tt) == "" : String}
+  for ev: {WWorkspace.spec.of(tt) == WWorkspace.Bad{why} : WWorkspace.Read}
+  for el: {RRoot.spared(WWorkspace.bare.of(tt), rs) == True{} : Bool}
+  {RRoot.root.go(RRoot.Up{ds, rs, Some{tt}} <> ups) == RRoot.root.go(ups) : RRoot.Found}
+
+# LAW: the members and exclude a table is spared by are the ones a table that
+# reads is read with
+law bare_reads_members:
+  for +tt: String
+  for +es: List<&2, WWorkspace.Entry>
+  for +ex: List<&2, List<&2, String>>
+  for +sh: List<&2, MM.Dep>
+  for ev: {WWorkspace.spec.of(tt) == WWorkspace.Root{WWorkspace.Spec{es, ex, sh}} : WWorkspace.Read}
+  {WWorkspace.bare.of(tt) == WWorkspace.Root{WWorkspace.Spec{es, ex, []}} : WWorkspace.Read}
+
+# LAW: a ledger above that does not parse and declares a workspace stops the
+# search, saying which file and why
+law root_unparsed_refuses:
+  for +ds: List<&2, String>
+  for +hd: String
+  for +tl: List<&2, String>
+  for +tt: String
+  for +ups: List<&2, RRoot.Up>
+  for +ch: Char
+  for +more: String
+  for ep: {WWorkspace.unparsed(tt) == SCon{ch, more} : String}
+  for ed: {WWorkspace.declares(tt) == True{} : Bool}
+  {RRoot.root.go(RRoot.Up{ds, hd <> tl, Some{tt}} <> ups) == RRoot.Broken{RRoot.unsure(ds, SCon{ch, more})}
+    : RRoot.Found}
+
+# LAW: where ez runs, such a ledger is left to the command that reads it
+law root_unparsed_own:
+  for +ds: List<&2, String>
+  for +tt: String
+  for +ups: List<&2, RRoot.Up>
+  for +ch: Char
+  for +more: String
+  for ep: {WWorkspace.unparsed(tt) == SCon{ch, more} : String}
+  for ed: {WWorkspace.declares(tt) == True{} : Bool}
+  {RRoot.root.go(RRoot.Up{ds, [], Some{tt}} <> ups) == RRoot.Alone{} : RRoot.Found}
+
+# LAW: and one that declares no workspace stops nothing
+law root_unparsed_undeclared:
+  for +ds: List<&2, String>
+  for +rs: List<&2, String>
+  for +tt: String
+  for +ups: List<&2, RRoot.Up>
+  for +ch: Char
+  for +more: String
+  for ep: {WWorkspace.unparsed(tt) == SCon{ch, more} : String}
+  for ed: {WWorkspace.declares(tt) == False{} : Bool}
+  {RRoot.root.go(RRoot.Up{ds, rs, Some{tt}} <> ups) == RRoot.root.go(ups) : RRoot.Found}
+
+# LAW: a `[workspace` header declares a workspace, whatever came before it
+law declares_header:
+  for inside: Bool
+  for rest: String
+  for tl: List<&2, String>
+  {WWorkspace.declares.from(("[workspace" ++ rest) <> tl, inside) == True{} : Bool}
+
+# LAW: and so does a `workspace` key above every header
+law declares_key:
+  for rest: String
+  for tl: List<&2, String>
+  {WWorkspace.declares.from(("workspace" ++ rest) <> tl, False{}) == True{} : Bool}
+
+# LAW: a `workspace` key inside a table, as a member writes to take a shared
+# version, declares none
+law declares_no_key_in_table:
+  for rest: String
+  {WWorkspace.declares.from([("workspace" ++ rest)], True{}) == False{} : Bool}
+
+# LAW: a line after a table's header is inside that table
+law declares_past_header:
+  for +inside: Bool
+  for +name: String
+  for +tl: List<&2, String>
+  for ev: {WWorkspace.declares.from(tl, True{}) == False{} : Bool}
+  {WWorkspace.declares.from(("[deps." ++ name) <> tl, inside) == False{} : Bool}
+
+# LAW: whatever a line is, the lines after it are read too
+law declares_reads_on:
+  for +inside: Bool
+  for +hd: String
+  for +tl: List<&2, String>
+  for ev: {WWorkspace.declares.from(tl, Bool.or(inside, String.starts_with(WWorkspace.squeeze(hd), "["))) == True{}
+    : Bool}
+  {WWorkspace.declares.from(hd <> tl, inside) == True{} : Bool}
 
 # LAW: a workspace root that claims where ez runs is its root, whatever is
 # above it
@@ -94,20 +228,76 @@ law root_claims_it:
   for +tt: String
   for +ups: List<&2, RRoot.Up>
   for +spec: WWorkspace.Spec
+  for ep: {WWorkspace.unparsed(tt) == "" : String}
   for ev: {WWorkspace.spec.of(tt) == WWorkspace.Root{spec} : WWorkspace.Read}
   for ec: {RRoot.claims(spec, rs) == True{} : Bool}
   {RRoot.root.go(RRoot.Up{ds, rs, Some{tt}} <> ups) == RRoot.Within{ds, rs} : RRoot.Found}
 
-# LAW: and one that does not is passed by
+# LAW: and one that does not is passed by, when no entry that names no
+# directory could have meant it
 law root_passes_by:
   for +ds: List<&2, String>
   for +rs: List<&2, String>
   for +tt: String
   for +ups: List<&2, RRoot.Up>
-  for +spec: WWorkspace.Spec
-  for ev: {WWorkspace.spec.of(tt) == WWorkspace.Root{spec} : WWorkspace.Read}
-  for ec: {RRoot.claims(spec, rs) == False{} : Bool}
+  for +es: List<&2, WWorkspace.Entry>
+  for +ex: List<&2, List<&2, String>>
+  for +sh: List<&2, MM.Dep>
+  for ep: {WWorkspace.unparsed(tt) == "" : String}
+  for ev: {WWorkspace.spec.of(tt) == WWorkspace.Root{WWorkspace.Spec{es, ex, sh}} : WWorkspace.Read}
+  for ec: {RRoot.claims(WWorkspace.Spec{es, ex, sh}, rs) == False{} : Bool}
+  for ed: {WWorkspace.doubt(es, rs) == None{} : Maybe<&2, String>}
   {RRoot.root.go(RRoot.Up{ds, rs, Some{tt}} <> ups) == RRoot.root.go(ups) : RRoot.Found}
+
+# LAW: a directory an entry that names no directory could have meant is
+# refused, not taken for a project of its own
+law root_doubt_refuses:
+  for +ds: List<&2, String>
+  for +rs: List<&2, String>
+  for +tt: String
+  for +ups: List<&2, RRoot.Up>
+  for +es: List<&2, WWorkspace.Entry>
+  for +ex: List<&2, List<&2, String>>
+  for +sh: List<&2, MM.Dep>
+  for +bad: String
+  for ep: {WWorkspace.unparsed(tt) == "" : String}
+  for ev: {WWorkspace.spec.of(tt) == WWorkspace.Root{WWorkspace.Spec{es, ex, sh}} : WWorkspace.Read}
+  for ec: {RRoot.claims(WWorkspace.Spec{es, ex, sh}, rs) == False{} : Bool}
+  for ed: {WWorkspace.doubt(es, rs) == Some{bad} : Maybe<&2, String>}
+  {RRoot.root.go(RRoot.Up{ds, rs, Some{tt}} <> ups) == RRoot.Broken{WWorkspace.bad.why(bad)}
+    : RRoot.Found}
+
+# LAW: an entry with a segment no member's path has could have meant any
+# directory under the segments before it
+law meant_under_named:
+  for +ee: WWorkspace.Entry
+  for +named: List<&2, String>
+  for +bad: String
+  for +more: List<&2, String>
+  for +below: List<&2, String>
+  for ed: {WWorkspace.entry.dir(ee) == List.append(&2, String, named, bad <> more) : List<&2, String>}
+  for +en: {WWorkspace.segs.ok(named) == True{} : Bool}
+  for +eb: {WWorkspace.seg.ok(bad) == False{} : Bool}
+  {WWorkspace.meant(ee, List.append(&2, String, named, below)) == True{} : Bool}
+
+# LAW: an entry that names no directory, and under whose named part a
+# directory lies, is found wherever it stands after entries that leave no doubt
+law doubt_found:
+  for +before: List<&2, WWorkspace.Entry>
+  for +ee: WWorkspace.Entry
+  for +after: List<&2, WWorkspace.Entry>
+  for +rs: List<&2, String>
+  for eb: {WWorkspace.doubt(before, rs) == None{} : Maybe<&2, String>}
+  for em: {WWorkspace.meant(ee, rs) == True{} : Bool}
+  {WWorkspace.doubt(List.append(&2, WWorkspace.Entry, before, ee <> after), rs) == Some{WWorkspace.entry.text(ee)}
+    : Maybe<&2, String>}
+
+# LAW: and entries that each name a directory leave no doubt
+law doubt_none:
+  for +es: List<&2, WWorkspace.Entry>
+  for +rs: List<&2, String>
+  for +ev: {WWorkspace.entries.ok(es) == True{} : Bool}
+  {WWorkspace.doubt(es, rs) == None{} : Maybe<&2, String>}
 
 # LAW: with no workspace above it, a directory is a project of its own
 law root_none:
@@ -165,13 +355,28 @@ law hop_keeps_words:
 # ---------------------------------------------------------------------------
 # a member's own commands use the root's library (laws/WorkspaceRootFound.bend)
 
-# LAW: a library the environment sets is kept, wherever ez runs
+# LAW: a library the environment sets is kept, in a workspace
 law lib_keeps_env:
   for top: String
-  for found: RRoot.Found
+  for root: List<&2, String>
+  for rel: List<&2, String>
   for +ch: Char
   for +tt: String
-  {HHop.lib(top, found, SCon{ch, tt}) == HHop.Keep{} : HHop.Lib}
+  {HHop.lib(top, RRoot.Within{root, rel}, SCon{ch, tt}) == HHop.Keep{} : HHop.Lib}
+
+# LAW: and in a project of its own
+law lib_keeps_env_alone:
+  for top: String
+  for env: String
+  {HHop.lib(top, RRoot.Alone{}, env) == HHop.Keep{} : HHop.Lib}
+
+# LAW: a member's own command whose search was refused runs nowhere, whatever
+# the environment sets, saying why
+law lib_broken:
+  for top: String
+  for why: String
+  for env: String
+  {HHop.lib(top, RRoot.Broken{why}, env) == HHop.Refuse{why} : HHop.Lib}
 
 # LAW: with none set, a command run in a member uses the root's `.ez/lib`
 law lib_member:
