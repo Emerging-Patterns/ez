@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.55.0](https://github.com/Emerging-Patterns/ez/compare/v1.54.0...v1.55.0) (2026-12-31)
+
+
+### Features
+
+* add Nix flake template under examples/flake ([#270](https://github.com/Emerging-Patterns/ez/issues/270)) ([8bcfeb5](https://github.com/Emerging-Patterns/ez/commit/8bcfeb53173e0edc3651c86342a94ebc87a0677b))
+
+
+### Bug Fixes
+
+* ez tool finds a workspace's tools from any of its packages ([#273](https://github.com/Emerging-Patterns/ez/issues/273)) ([7bae58b](https://github.com/Emerging-Patterns/ez/commit/7bae58bc5ca6a7dc66b4ab2777d4eb566766a83f))
+
 ## [1.54.0](https://github.com/Emerging-Patterns/ez/compare/v1.53.0...v1.54.0) (2026-12-30)
 
 
