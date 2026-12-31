@@ -1535,21 +1535,21 @@ law moved_lock:
   for +spec: Ws.Spec
   for +fs: List<&2, J.Found>
   for +lock: String
-  for +world: W.World
+  for +fl: List<&2, K.Source>
   for +now: W.World
-  {P.put.plan(Al.rejoined(U.Up{w2, Mv.edits(ss, U.files.of(world))}, U.Back{book, spec, fs, lock}, now),
+  {P.put.plan(Al.rejoined(U.Up{w2, Mv.edits(ss, fl)}, U.Back{book, spec, fs, lock}, now),
     P.lockfile()) == P.put.plan(P.plan(now), P.lockfile()) : P.Wrote}
 
-def moved_lock(w2, ss, book, spec, fs, lock, world, now):
+def moved_lock(w2, ss, book, spec, fs, lock, fl, now):
   match w2:
     case W.World{+args, +ledger, +listing, +rs, +ups}:
       +after : W.World = W.World{args, ledger, listing, rs, ups}
       +pl = Al.upgraded(W.next(args, ledger, ups), now)
       +ws = U.writes(U.Back{book, spec, fs, lock}, P.ledger.next(after))
-      +eds = Mv.edits(ss, U.files.of(world))
+      +eds = Mv.edits(ss, fl)
       Equal.trans(P.Wrote, P.put.plan(U.edits.put(R.refuses(pl), eds, U.plan.back(pl, ws)), P.lockfile()),
         P.put.plan(U.plan.back(pl, ws), P.lockfile()), P.put.plan(P.plan(now), P.lockfile()),
-        Joint.edits_put_lock(R.refuses(pl), eds, U.plan.back(pl, ws), Joint.edits_miss(ss, U.files.of(world))),
+        Joint.edits_put_lock(R.refuses(pl), eds, U.plan.back(pl, ws), Joint.edits_miss(ss, fl)),
         Equal.trans(P.Wrote, P.put.plan(U.plan.back(pl, ws), P.lockfile()), P.put.plan(pl, P.lockfile()),
           P.put.plan(P.plan(now), P.lockfile()),
           Joint.up_lock_plan(pl, ws, Joint.joint_miss(P.ledger.next(after), book, spec, fs)),
@@ -1563,8 +1563,9 @@ def Laws.upgrade_writes_plain_lock(back, world, now):
           upgraded_lock(W.next(args, ledger, ups), now)
     case U.Back{+book, +spec, +fs, +lock}:
       +w2 = U.up.world(U.up.of(book, fs, lock, world))
-      +ss = Mv.swaps(Mv.cascade(Mv.ctx(book, fs, U.files.of(world), lock, W.args.only(world))))
-      moved_lock(w2, ss, book, spec, fs, lock, world, now)
+      +moved = U.felt(U.moves.up(world), U.keep([], book, fs, lock, world))
+      +ss = Mv.swaps(U.cascaded(moved, book, fs, lock, world))
+      moved_lock(w2, ss, book, spec, fs, lock, Mv.after(moved, U.files.of(world)), now)
 
 # LAW: what a made plan leaves at a path other than the lock's is what the
 # upgrade writes there, whatever the lock holds and whatever is laid

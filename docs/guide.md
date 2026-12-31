@@ -1211,7 +1211,9 @@ package from outside:
   refuses, naming the file, the member and `ez lock --upgrade --package
   <name>`, and writes nothing. That upgrade rewrites the lines, and carries
   on to every member imported by hash whose files it rewrote, until no line
-  names an old hash.
+  names an old hash. An upgrade that moves a dependency such a member imports
+  moves the member too, and does the same with the lines that name it, in one
+  run, with `--package <dependency>` as well.
 
 `ez fetch` lays a member from the committed tree, and only when its walk
 hashes to what the lock records; a member edited since the lock was written

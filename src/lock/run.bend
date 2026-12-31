@@ -1020,6 +1020,14 @@ def loop.end(
       +was = H.world(hw)
       go(At{WsUp.Alone{}, WsUp.Unkept{}, H.start(world), now, Al.from(W.args.upgrade(was), from, back, was)})
 
+# what is kept, made again after a round that asked the upgrade something
+def loop.kept(ups: List<&2, Plan.Query>, kp: WsUp.Kept, back: WsUp.Back, hw: H.World) -> WsUp.Kept:
+  match ups:
+    case []:
+      kp
+    case _h <> _t:
+      WsUp.renewed(kp, back, H.world(hw))
+
 # the planner's step: its questions answered and the loop gone round again,
 # or its plan, which is the caller's to run
 def loop.step(
@@ -1031,13 +1039,14 @@ def loop.step(
   go: At -> IO(Plan.Plan)
 ) -> IO(Plan.Plan):
   match st:
-    case Plan.Asking{asks, ups, names}:
-      At{back, kp, hw, known, from} = at
+    case Plan.Asking{asks, +ups, names}:
+      At{+back, kp, hw, known, from} = at
       do IO<Plan.Plan>:
         rs : List<&2, H.Heard> <- answer.round(lib, line, held, asks)
         us : List<&2, Up.Reply> <- answer.queries(lib, line, ups)
         ns : List<&2, H.Heard> <- answer.round(lib, line, held, names)
-        go(At{back, kp, H.more(hw, List.append(&2, H.Heard, rs, ns), us), known, from})
+        +more : H.World <- IO.pure(H.World, H.more(hw, List.append(&2, H.Heard, rs, ns), us))
+        go(At{back, loop.kept(ups, kp, back, more), more, known, from})
     case Plan.Run{+pl}:
       At{+back, +kp, +hw, +known, +from} = at
       do IO<Plan.Plan>:
@@ -1114,7 +1123,8 @@ def loop.from(bg: WsUp.Begin, +lib: String, +line: Net.Line) -> IO(Plan.Plan):
     +held : H.Held <- held.read()
     +known : Al.Known <- IO.pure(Al.Known, Al.known(H.held.deps(held)))
     loop(rounds(), lib, line, Some{held},
-      At{back, WsUp.kept(back, world), H.start(Al.begin(world, Al.known.pool(known))), known, Al.Plain{}})
+      At{back, WsUp.renewed(WsUp.kept.begin(back, world), back, world),
+        H.start(Al.begin(world, Al.known.pool(known))), known, Al.Plain{}})
 
 # the loop, on the ledger the lock is planned from, with the workspace's
 # members already answered

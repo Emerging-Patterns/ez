@@ -7,6 +7,23 @@
 # in turn every member imported by hash whose files it rewrote, until no
 # import line names a moved member's old hash.
 #
+# Every file an upgrade rewrites counts, for whatever reason it is rewritten.
+# The upgrade moves dependencies too, and a member whose files hold an import
+# line of one has another hash before any line naming a member is rewritten.
+# So when such a move rewrites a line of a member's package, the rounds begin
+# from the files as the dependencies' moves leave them, weighed against the
+# members as they were before; an import of a member's hash, the lock's
+# recorded one or the one it had when the upgrade began, is rewritten; and the
+# lock records each member as the upgrade leaves it. A file both kinds of
+# move rewrite is written with both, after every write the lock planner makes
+# and ahead of the lock.
+#
+# What is not proved is that the members a round walks are the only members a
+# move can reach, and that moves rewriting no line of a member's package
+# leave every member's hash (trusted in src/ws/up.bend, `felt`). The laws say
+# what a round does, not that the rounds reach a fixed point: the fuel is one
+# round for every hash the lock and the ledger record.
+#
 # also rests on: laws/WorkspaceUpgradeRefusalWritesNothing.bend,
 # laws/WorkspaceUpgradeWritesJointLock.bend
 import Base
@@ -19,6 +36,7 @@ import ../src/ws/workspace.bend as WWorkspace
 import ../src/ws/joint.bend as J
 import ../src/ws/up.bend as UUp
 import ../src/ws/moved.bend as Mv
+import ../src/add/moves.bend as Mvs
 
 # ---------------------------------------------------------------------------
 # a member imported by its hash, once it moved
@@ -198,24 +216,132 @@ law cascade_goes_on:
   for es: {Mv.moves.eq(ms, Mv.round(ctx, ms)) == False{} : Bool}
   {Mv.cascade.go((1n + fuel : Nat), ctx, ms) == Mv.cascade.go(fuel, ctx, Mv.round(ctx, ms)) : List<&2, Mv.Shift>}
 
-# LAW: an upgrade at a workspace root plans on the committed files rewritten
-# with every move, the joint ledger and its members' answers made again over
-# them
+# LAW: the files an upgrade's rounds begin from are each committed file as
+# the upgrade's moves of its dependencies leave it
+law after_rewrites:
+  for +es: U.Swap
+  for +more: List<&2, U.Swap>
+  for +at: String
+  for +text: String
+  for +tl: List<&2, K.Source>
+  {Mv.after(es <> more, K.Source{at, text} <> tl)
+    == K.Source{at, Mvs.next(at, es <> more, text)} <> Mv.after.all(es <> more, tl) : List<&2, K.Source>}
+
+# LAW: and as they are when no dependency moves
+law after_still:
+  for +fs: List<&2, K.Source>
+  {Mv.after([], fs) == fs : List<&2, K.Source>}
+
+# LAW: the members an upgrade moves are the rounds' from the moves of the
+# members as the dependencies' moves leave them, weighed against the members
+# as the ledger had them, whose hashes count beside the lock's as hashes an
+# import may name
+law cascade_from_moved:
+  for +es: List<&2, U.Swap>
+  for +book: Book.Book
+  for +fs: List<&2, J.Found>
+  for +lock: String
+  for +world: W.World
+  {UUp.cascaded(es, book, fs, lock, world)
+    == Mv.cascade.from(
+      Mv.Ctx{book, fs, Mv.after(es, UUp.files.of(world)),
+        List.append(&2, Mv.Held, Mv.locked(lock), Mv.now.ledger(W.ledger.of(world))),
+        Mv.now.ledger(W.ledger.of(world)), W.args.only(world)},
+      Mv.moves(List.append(&2, Mv.Held, Mv.locked(lock), Mv.now.ledger(W.ledger.of(world))),
+        Mv.now(J.joint(book, fs, Mv.after(es, UUp.files.of(world)))), Mv.now.ledger(W.ledger.of(world)),
+        W.args.only(world))) : List<&2, Mv.Shift>}
+
+# LAW: a line of a text that a dependency's move rewrites is found
+law line_rewritten:
+  for +es: List<&2, U.Swap>
+  for +text: String
+  for +tl: List<&2, String>
+  for e: {String.eq(U.reimport.many(es, text), text) == False{} : Bool}
+  {Mv.rewrites(es, text <> tl) == True{} : Bool}
+
+# LAW: whatever text of the list holds it
+law line_rewritten_later:
+  for +es: List<&2, U.Swap>
+  for +text: String
+  for +tl: List<&2, String>
+  for e: {Mv.rewrites(es, tl) == True{} : Bool}
+  {Mv.rewrites(es, text <> tl) == True{} : Bool}
+
+# LAW: the texts looked through are every file of every member's package
+law texts_of_members:
+  for +ask: W.Ask
+  for +how: W.How
+  for +manifest: String
+  for +srcs: List<&2, String>
+  for +tl: List<&2, W.Reply>
+  {Mv.texts(W.Reply{ask, W.Got{how, manifest, srcs}} <> tl) == List.append(&2, String, srcs, Mv.texts(tl))
+    : List<&2, String>}
+
+# LAW: dependencies' moves that rewrite a line of a member's package are the
+# ones the members are worked out again for
+law felt_members:
+  for +es: List<&2, U.Swap>
+  for +jj: J.Joint
+  for +files: List<&2, W.Source>
+  for +seeds: List<&2, W.Reply>
+  for +eds: List<&2, P.Effect>
+  for e: {Mv.rewrites(es, Mv.texts(seeds)) == True{} : Bool}
+  {UUp.felt(es, UUp.Kept{jj, files, seeds, eds}) == es : List<&2, U.Swap>}
+
+# LAW: and so is every one when a member moves already, so that the files its
+# move writes hold theirs
+law felt_standing:
+  for +es: List<&2, U.Swap>
+  for +jj: J.Joint
+  for +files: List<&2, W.Source>
+  for +seeds: List<&2, W.Reply>
+  for +ed: P.Effect
+  for +eds: List<&2, P.Effect>
+  {UUp.felt(es, UUp.Kept{jj, files, seeds, ed <> eds}) == es : List<&2, U.Swap>}
+
+# LAW: an upgrade at a workspace root plans on the joint ledger and the
+# answers for its members made over the committed files as both kinds of move
+# leave them, and on the files rewritten with the members' moves, which the
+# planner rewrites with the dependencies'
 law up_plans_moved:
   for +book: Book.Book
   for spec: WWorkspace.Spec
   for +fs: List<&2, J.Found>
   for +lock: String
   for +world: W.World
+  for +es: List<&2, U.Swap>
   for ev: {W.args.upgrade(world) == True{} : Bool}
+  for ef: {UUp.felt(UUp.moves.up(world), UUp.keep([], book, fs, lock, world)) == es : List<&2, U.Swap>}
   {UUp.plans.on(UUp.Back{book, spec, fs, lock}, world)
     == Mv.world.moved(
-      J.joint(book, fs, Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(book, fs, UUp.files.of(world), lock,
-        W.args.only(world)))), UUp.files.of(world))),
+      J.joint(book, fs, Mv.rewrite(Mv.swaps(UUp.cascaded(es, book, fs, lock, world)),
+        Mv.after(es, UUp.files.of(world)))),
       fs,
-      Mv.rewrite(Mv.swaps(Mv.cascade(Mv.ctx(book, fs, UUp.files.of(world), lock, W.args.only(world)))),
-        UUp.files.of(world)),
+      Mv.rewrite(Mv.swaps(UUp.cascaded(es, book, fs, lock, world)), UUp.files.of(world)),
+      Mv.rewrite(Mv.swaps(UUp.cascaded(es, book, fs, lock, world)), Mv.after(es, UUp.files.of(world))),
       world) : W.World}
+
+# whether no effect of a list writes the lock
+def unlocked(es: List<&2, P.Effect>) -> Bool:
+  match es:
+    case []:
+      True{}
+    case P.Write{at, _text} <> tl:
+      Bool.and(Bool.not(String.eq(at, P.lockfile())), unlocked(tl))
+    case _hd <> tl:
+      unlocked(tl)
+
+# LAW: the files the members' moves write are written after every write the
+# lock planner makes, so none of its writes of one of them stands, and ahead
+# of the lock
+law members_written_last:
+  for +eds: List<&2, P.Effect>
+  for +front: List<&2, P.Effect>
+  for +text: String
+  for +e: {unlocked(front) == True{} : Bool}
+  {UUp.edits.before(eds, List.append(&2, P.Effect, front, [P.Write{P.lockfile(), text}]))
+    == List.append(&2, P.Effect, front, List.append(&2, P.Effect, eds, [P.Write{P.lockfile(), text}]))
+    : List<&2, P.Effect>}
 
 # LAW: and writes every committed file a move changes, with its lines
 # rewritten

@@ -70,9 +70,10 @@ def up_refused_at(
   match up:
     case True{}:
       +w2 = UUp.up.world(UUp.up.of(book, fs, lock, world))
+      +moved = UUp.felt(UUp.moves.up(world), UUp.keep([], book, fs, lock, world))
       %Equal.sym(Bool, P.refuses(w2), True{}, er)
-        : {P.writes(UUp.edits.put(_, Mv.edits(Mv.swaps(Mv.cascade(Mv.ctx(book, fs, UUp.files.of(world), lock,
-            W.args.only(world)))), UUp.files.of(world)),
+        : {P.writes(UUp.edits.put(_, Mv.edits(Mv.swaps(UUp.cascaded(moved, book, fs, lock, world)),
+            Mv.after(moved, UUp.files.of(world))),
           UUp.plan.back(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)))))
           == False{} : Bool}
       back_plan_writes_none(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)),

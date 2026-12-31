@@ -77,20 +77,22 @@ law joint_walks_listed:
     == J.joint.members(WWorkspace.members(spec, WWorkspace.root.of(Book.text(book)), J.ledgers(fs)), book, fs,
       J.tree(fs, files)) : J.Joint}
 
-# LAW: an upgrade answers for every member from that walk, over the lines it
-# rewrote
+# LAW: an upgrade answers for every member from that walk, over the files with
+# every line it rewrites rewritten, `walked`, and hands the lock planner the
+# files it is still to rewrite, `listed`
 law moved_walks_listed:
   for +jj: J.Joint
   for +fs: List<&2, J.Found>
-  for +files: List<&2, K.Source>
+  for +listed: List<&2, K.Source>
+  for +walked: List<&2, K.Source>
   for +args: W.Args
   for +ledger: Maybe<&2, Book.Book>
   for listing: W.Listing
   for +replies: List<&2, W.Reply>
   for +ups: List<&2, Up.Reply>
-  {Mv.world.moved(jj, fs, files, W.World{args, ledger, listing, replies, ups})
-    == W.World{args, J.joint.book(jj, ledger), W.Listed{Mv.sources(files)},
-      List.append(&2, W.Reply, replies, J.seeds(jj, J.tree(fs, files))), ups} : W.World}
+  {Mv.world.moved(jj, fs, listed, walked, W.World{args, ledger, listing, replies, ups})
+    == W.World{args, J.joint.book(jj, ledger), W.Listed{Mv.sources(listed)},
+      List.append(&2, W.Reply, replies, J.seeds(jj, J.tree(fs, walked))), ups} : W.World}
 
 # LAW: and `ez doctor` judges every member by it
 law doctor_walks_listed:
