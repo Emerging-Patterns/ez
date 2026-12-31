@@ -140,8 +140,7 @@ law add_keeps_tools:
   for +ok: {AP.refuses(w) == False{} : Bool}
   {P.put.plan(AP.plan(w), "ez.toml")
     == P.Put{Asks.show(AP.asks(w), M.Manifest{n, e, b, h, hpa, hpv,
-      List.append(&2, M.Dep, Rend.without(ds, M.dep.name(Rend.readd(ds, AP.added(w)))),
-        [Rend.readd(ds, AP.added(w))]), ts})} : P.Wrote}
+      Rend.put(ds, Rend.readd(ds, AP.added(w))), ts})} : P.Wrote}
 
 # LAW: `ez remove` drops a dependency and keeps the ledger's `[tools.*]`
 # pins as they were: the ledger it writes has the tools it read

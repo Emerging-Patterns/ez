@@ -104,11 +104,36 @@ def without(ds: List<&2, M.Dep>, +name: String) -> List<&2, M.Dep>:
     case +h <> t:
       without.put(String.eq(M.dep.name(h), name), h, without(t, name))
 
-# the ledger with a dependency added, replacing any of the same name, so adding
-# twice is the same as adding once
+# the dependency where the one of its name stood, or else the one there was
+def put.at(
+  hit: Bool,
+  there: M.Dep,
+  dependency: M.Dep,
+  dropped: List<&2, M.Dep>,
+  further: List<&2, M.Dep>
+) -> List<&2, M.Dep>:
+  match hit:
+    case True{}:
+      dependency <> dropped
+    case False{}:
+      there <> further
+
+# the dependencies with this one in the place of any of its name, or else
+# after them all
+def put(ds: List<&2, M.Dep>, +dependency: M.Dep) -> List<&2, M.Dep>:
+  match ds:
+    case []:
+      [dependency]
+    case +h <> +t:
+      +name = M.dep.name(dependency)
+      put.at(String.eq(M.dep.name(h), name), h, dependency, without(t, name), put(t, dependency))
+
+# the ledger with a dependency added, replacing any of the same name where it
+# stands (laws/DependencyKeepsItsPlace.bend), so adding twice is the same as
+# adding once
 def add(manifest: M.Manifest, +dependency: M.Dep) -> M.Manifest:
   M.Manifest{n, e, b, h, pa, pv, ds, ts} = manifest
-  M.Manifest{n, e, b, h, pa, pv, List.append(&2, M.Dep, without(ds, M.dep.name(dependency)), [dependency]), ts}
+  M.Manifest{n, e, b, h, pa, pv, put(ds, dependency), ts}
 
 # the ledger with a dependency dropped
 def remove(manifest: M.Manifest, name: String) -> M.Manifest:
