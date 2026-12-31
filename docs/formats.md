@@ -57,9 +57,9 @@ Both files are a subset of TOML that eztoml reads and writes:
 - ez writes the parent tables (`[deps]`, `[tools]`, `[packages]`) as empty
   headers. A reader must not depend on them.
 
-ez rewrites ez.toml from its model of the file, so a key this page does not
-define is dropped the next time ez writes the ledger. Comments are dropped
-too.
+ez reads a ledger into its own model of the file, which holds no comment and no
+key this page does not define. Writing an ez.toml that is there, it changes only
+what that model changed (see [Rewriting these files](#rewriting-these-files)).
 
 ## ez.toml
 
@@ -320,8 +320,9 @@ in `[closures]`.
 
 A tool that writes ez.toml keeps:
 
-- **Every key of every section it finds.** A section may still hold its own
-  pin, and dropping one key of it changes what it asks for.
+- **Every key of every section it finds**, keys and tables this page does not
+  define among them. A section may still hold its own pin, and dropping one key
+  of it changes what it asks for.
 - **`tag`.** `ez lock --upgrade` re-resolves it. A dependency with no `tag`
   is a commit pin, and its `rev` is what it asks for.
 - **`entry`.** It is there because a person chose the file, or the package.
@@ -329,6 +330,14 @@ A tool that writes ez.toml keeps:
 - **`hub` as `<name>@<version>`.**
 - **`[deps]` as direct dependencies only.**
 - **`[tools.*]` and `[workspace]`.**
+
+This is how ez keeps them. A section that ez has no reason to change stands byte
+for byte, and so does a table ez does not write. In a section that changes, a key
+ez has no reason to change, or does not write, stands byte for byte, and a key
+whose value changes keeps the rest of its line. A section that goes, as
+`ez remove` takes a dependency's, goes with its keys. Where a file is laid out so
+that this cannot be done, as with a dotted key (`snap.hub = "..."`), ez writes the
+file anew and says that its comments, and the keys ez does not write, are lost.
 
 ez.lock.toml is ez's output. Another tool may read it. A tool that writes it
 must write text `ez lock` would write from the same ledger, or `ez lock` will
