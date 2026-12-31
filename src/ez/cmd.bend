@@ -178,9 +178,10 @@ def add(  # noqa: L001 IO driver
   +ref: String,
   +entry: String,
   +rename: String,
-  +names: List<&2, String>
+  +names: List<&2, String>,
+  +share: Bool
 ) -> IO(Unit):
-  AddRun.run(target, ref, entry, rename, names)
+  AddRun.run(target, ref, entry, rename, names, share)
 
 # `ez remove <name>`, planned by remove/plan.bend
 def remove(+name: String) -> IO(Unit):  # noqa: L001 IO driver

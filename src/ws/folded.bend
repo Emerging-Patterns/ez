@@ -17,8 +17,9 @@ import ./up.bend as Up
 import ../lock/plan.bend as LP
 import ../lock/book.bend as Book
 import ../lock/asks.bend as Asks
-import ../pkg/path.bend as Path
+import ../lock/lock.bend as L
 import ../add/world.bend as A
+import ../pkg/path.bend as Path
 import ../add/relock.bend as AR
 import ./workspace.bend as W
 import ./joint.bend as J
@@ -473,6 +474,12 @@ def fold.at(bare: Bool, +dep: M.Dep) -> M.Dep:
     case False{}:
       dep
 
+# whether a section is one that takes the shared entry: the one the ledger
+# had under this key did, or it is in the command's own ledger, or its key is
+# the one the command shares
+def taking(had: Bool, own: Bool, shares: Bool) -> Bool:
+  Bool.or(had, Bool.or(own, shares))
+
 # whether the section the ledger had under this key took a shared entry
 def takes.had(was: List<&2, M.Dep>, +name: String) -> Bool:
   J.takes(was, name)
@@ -483,19 +490,64 @@ def stays(+shared: List<&2, M.Dep>, +dir: String, +dep: M.Dep) -> Bool:
   Bool.and(Sh.has(shared, M.dep.name(dep)),
     Bool.not(differs(J.dep.at(dir, dep), J.dep.at("", M.find(shared, M.dep.name(dep))))))
 
-def fold.dep(+was: List<&2, M.Dep>, +shared: List<&2, M.Dep>, +dir: String, +dep: M.Dep) -> M.Dep:
-  fold.at(Bool.and(takes.had(was, M.dep.name(dep)), stays(shared, dir, dep)), dep)
+def fold.dep(
+  +was: List<&2, M.Dep>,
+  +shared: List<&2, M.Dep>,
+  +dir: String,
+  +own: Bool,
+  +key: String,
+  +dep: M.Dep
+) -> M.Dep:
+  fold.at(Bool.and(taking(takes.had(was, M.dep.name(dep)), own, String.eq(M.dep.name(dep), key)),
+    stays(shared, dir, dep)), dep)
 
-def fold.deps(+was: List<&2, M.Dep>, +shared: List<&2, M.Dep>, +dir: String, ds: List<&2, M.Dep>) -> List<&2, M.Dep>:
+def fold.deps(
+  +was: List<&2, M.Dep>,
+  +shared: List<&2, M.Dep>,
+  +dir: String,
+  +own: Bool,
+  +key: String,
+  ds: List<&2, M.Dep>
+) -> List<&2, M.Dep>:
   match ds:
     case []:
       []
     case hd <> tl:
-      fold.dep(was, shared, dir, hd) <> fold.deps(was, shared, dir, tl)
+      fold.dep(was, shared, dir, own, key, hd) <> fold.deps(was, shared, dir, own, key, tl)
 
-def fold.manifest(+was: List<&2, M.Dep>, +shared: List<&2, M.Dep>, +dir: String, mm: M.Manifest) -> M.Manifest:
+def fold.manifest(
+  +was: List<&2, M.Dep>,
+  +shared: List<&2, M.Dep>,
+  +dir: String,
+  +own: Bool,
+  +key: String,
+  mm: M.Manifest
+) -> M.Manifest:
   M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts} = mm
-  M.Manifest{name, entry, bin, hub, pubas, pubver, fold.deps(was, shared, dir, ds), ts}
+  M.Manifest{name, entry, bin, hub, pubas, pubver, fold.deps(was, shared, dir, own, key, ds), ts}
+
+# whether a section is one a root with no package only had from the command:
+# the workspace shares its name, and the root had no section for it
+def only.shares(+was: List<&2, M.Dep>, +shared: List<&2, M.Dep>, +dep: M.Dep) -> Bool:
+  Bool.and(Sh.has(shared, M.dep.name(dep)), Bool.not(Sh.has(was, M.dep.name(dep))))
+
+# the sections of a root with no package, without those
+def fold.drop(+was: List<&2, M.Dep>, +shared: List<&2, M.Dep>, ds: List<&2, M.Dep>) -> List<&2, M.Dep>:
+  match ds:
+    case []:
+      []
+    case +hd <> tl:
+      +rest = fold.drop(was, shared, tl)
+      Bool.pick(List<&2, M.Dep>, only.shares(was, shared, hd), rest, hd <> rest)
+
+# a root's ledger, so when it has no package
+def fold.virtual(virtual: Bool, +was: List<&2, M.Dep>, +shared: List<&2, M.Dep>, +mm: M.Manifest) -> M.Manifest:
+  match virtual:
+    case False{}:
+      mm
+    case True{}:
+      M.Manifest{name, entry, bin, hub, pubas, pubver, ds, ts} = mm
+      M.Manifest{name, entry, bin, hub, pubas, pubver, fold.drop(was, shared, ds), ts}
 
 # why a section of the folded ledger in `dir` asks for another version than
 # the shared entry of its key, "" when none does
@@ -553,6 +605,11 @@ def fold.render(root: Bool, +mm: M.Manifest, +spec: W.Spec, +old: String) -> Str
     case False{}:
       Rend.show(mm)
 
+# what the command says of one ledger: whether nothing about the shared
+# entries changed, whether it is the command's own, and the name it shares
+type Told is Data:
+  Told{kept: Bool, own: Bool, key: String}
+
 def fold.good(
   rd: M.Read,
   +dir: String,
@@ -560,13 +617,15 @@ def fold.good(
   +was: M.Manifest,
   +shared: List<&2, M.Dep>,
   +spec: W.Spec,
-  +kept: Bool
+  cmd: Told
 ) -> Folded:
   match rd:
     case M.Bad{why}:
       Folded{dir, False{}, old, why}
     case M.Good{mm}:
-      +next = fold.manifest(J.deps.of(was), shared, dir, mm)
+      Told{+kept, +own, +key} = cmd
+      +next = fold.virtual(Bool.and(String.is_empty(dir), Bool.not(W.root.member(W.root.of(old)))), J.deps.of(was),
+        shared, fold.manifest(J.deps.of(was), shared, dir, own, key, mm))
       +same = Bool.and(String.eq(Rend.show(next), Rend.show(was)), Bool.or(Bool.not(String.is_empty(dir)), kept))
       Folded{dir, Bool.not(same), fold.text(same, old, fold.render(String.is_empty(dir), next, spec, old)),
         odd(J.deps.of(next), shared, dir)}
@@ -578,26 +637,33 @@ def fold.read(
   +wr: Wrote,
   +shared: List<&2, M.Dep>,
   +spec: W.Spec,
-  +kept: Bool
+  cmd: Told
 ) -> Folded:
   match rd:
     case M.Bad{_why}:
       Folded{dir, False{}, old, ""}
     case M.Good{+was}:
-      fold.good(after(wr, was), dir, old, was, shared, spec, kept)
+      fold.good(after(wr, was), dir, old, was, shared, spec, cmd)
 
 # one ledger folded back, `shared` the entries after the plan and `kept`
 # whether they are the ones there were
-def fold.one(led: Both, +shared: List<&2, M.Dep>, +spec: W.Spec, +kept: Bool) -> Folded:
+def fold.one(led: Both, +shared: List<&2, M.Dep>, +spec: W.Spec, +kept: Bool, +run: Run, +key: String) -> Folded:
   Both{+dir, +book, wr} = led
-  fold.read(M.parse(Book.text(book)), dir, Book.text(book), wr, shared, spec, kept)
+  fold.read(M.parse(Book.text(book)), dir, Book.text(book), wr, shared, spec, Told{kept, here(run, dir), key})
 
-def fold.all(bs: List<&2, Both>, +shared: List<&2, M.Dep>, +spec: W.Spec, +kept: Bool) -> List<&2, Folded>:
+def fold.all(
+  bs: List<&2, Both>,
+  +shared: List<&2, M.Dep>,
+  +spec: W.Spec,
+  +kept: Bool,
+  +run: Run,
+  +key: String
+) -> List<&2, Folded>:
   match bs:
     case []:
       []
     case hd <> tl:
-      fold.one(hd, shared, spec, kept) <> fold.all(tl, shared, spec, kept)
+      fold.one(hd, shared, spec, kept, run, key) <> fold.all(tl, shared, spec, kept, run, key)
 
 # ---------------------------------------------------------------------------
 # the plan with its writes folded
@@ -624,6 +690,23 @@ def names.moved(was: List<&2, M.Dep>, +now: List<&2, M.Dep>) -> List<&2, String>
       +rest = names.moved(tl, now)
       Bool.pick(List<&2, String>, String.eq(Rend.dep(hd), Rend.dep(M.find(now, M.dep.name(hd)))),
         rest, M.dep.name(hd) <> rest)
+
+# the names of the entries the workspace shares that it did not before
+def names.new(+was: List<&2, M.Dep>, +now: List<&2, M.Dep>) -> List<&2, String>:
+  match now:
+    case []:
+      []
+    case +hd <> tl:
+      +rest = names.new(was, tl)
+      Bool.pick(List<&2, String>, Sh.has(was, M.dep.name(hd)), rest, M.dep.name(hd) <> rest)
+
+# the line that says so, for each
+def shared.says(names: List<&2, String>) -> List<&2, LP.Effect>:
+  match names:
+    case []:
+      []
+    case hd <> tl:
+      LP.Say{hd ++ ": the workspace now shares it, in the root's ez.toml"} <> shared.says(tl)
 
 # the write of a ledger's path, folded: its folded text, at that ledger's
 # place among the ledgers, or the write as it was for any other path
@@ -703,7 +786,7 @@ def late.put(
 ) -> List<&2, LP.Effect>:
   match need:
     case True{}:
-      LP.Write{path, text} <> (LP.Say{names ++ said(shown)} <> rest)
+      LP.Write{path, text} <> say.put(String.is_empty(names), names ++ said(shown), rest)
     case False{}:
       rest
 
@@ -745,13 +828,14 @@ def fold.plan(
 
 # the plan folded, the shared entries after it known
 def fold.with(
+  +taken: String,
   +fs: List<&2, Folded>,
   +run: Run,
   +es: List<&2, LP.Effect>,
   +names: String,
   outcome: LP.Outcome
 ) -> LP.Plan:
-  +bad = why(fs)
+  +bad = Sh.first(taken, why(fs))
   fold.plan(String.is_empty(bad), bad, fs, run, es, names, outcome)
 
 # a `[workspace]` table sharing these
@@ -759,22 +843,207 @@ def spec.sharing(spec: W.Spec, sh: List<&2, M.Dep>) -> W.Spec:
   W.Spec{es, ex, _was} = spec
   W.Spec{es, ex, sh}
 
+# the directory the command runs in, from the root
+def rel.of(run: Run) -> String:
+  Run{_at, rel} = run
+  rel
+
+# what a lock's text records of its dependencies
+def recorded(pins: L.Pins) -> List<&2, M.Dep>:
+  L.Pins{ds, _tools} = pins
+  ds
+
+# the ledger's section of this key, once read
+def key.entry(+dir: String, +name: String, +ds: List<&2, M.Dep>) -> M.Dep:
+  J.dep.at(dir, M.find(ds, name))
+
+# the entries with one added for `key`, from the command's own ledger, when
+# the command shares it and the workspace does not yet
+def add.entry(
+  +key: String,
+  +ds: List<&2, M.Dep>,
+  +dir: String,
+  +next: List<&2, M.Dep>
+) -> List<&2, M.Dep>:
+  Bool.pick(List<&2, M.Dep>,
+    Bool.and(Bool.not(String.is_empty(key)), Bool.and(Bool.not(Sh.has(next, key)), Sh.has(ds, key))),
+    List.append(&2, M.Dep, next, [take(M.Dep{key, "", "", M.Hub{""}}, key.entry(dir, key, ds))]), next)
+
+# the text the plan leaves a ledger
+def written.or(wr: Wrote, +old: String) -> String:
+  Wrote{put, text} = wr
+  Bool.pick(String, put, text, old)
+
+# the command's own sections, or those found further on
+def own.pick(hit: Bool, mine: List<&2, M.Dep>, rest: List<&2, M.Dep>) -> List<&2, M.Dep>:
+  match hit:
+    case True{}:
+      mine
+    case False{}:
+      rest
+
+# the sections the command's own ledger holds once the plan has run
+def own.deps(bs: List<&2, Both>, +run: Run) -> List<&2, M.Dep>:
+  match bs:
+    case []:
+      []
+    case Both{+dir, book, wr} <> tl:
+      own.pick(here(run, dir), deps(written.or(wr, Book.text(book))), own.deps(tl, run))
+
+# the key the command recorded the package of `hash` under: the one it was
+# given, or the first section of its own ledger whose record in the lock holds
+# that hash
+def key.of(ds: List<&2, M.Dep>, +recs: List<&2, M.Dep>, +hash: String) -> String:
+  match ds:
+    case []:
+      ""
+    case +hd <> tl:
+      Sh.first(Bool.pick(String, String.eq(M.dep.hash(M.find(recs, M.dep.name(hd))), hash), M.dep.name(hd), ""),
+        key.of(tl, recs, hash))
+
+# the records of the lock the plan leaves, `old` the one there was
+def recs(+es: List<&2, LP.Effect>, +run: Run, +old: String) -> List<&2, M.Dep>:
+  Run{+at, _rel} = run
+  +wr = wrote(es, Path.join(at, "ez.lock.toml"), "ez.lock.toml", Wrote{False{}, ""})
+  recorded(Book.pins.read(written.or(wr, old)))
+
+# what `ez add` was told about sharing: nothing, or `--workspace`, with the
+# name `--rename` gave, the hash of the package recorded, and the lock there
+# was
+type Share is Data:
+  No{}
+  Yes{rename: String, hash: String, old: String}
+
+# the key the command shares, "" when it shares nothing: what it was told, and
+# under no name the one it recorded the package under
+def shares(share: Share, +es: List<&2, LP.Effect>, +run: Run, +bs: List<&2, Both>) -> String:
+  match share:
+    case No{}:
+      ""
+    case Yes{+rename, hash, old}:
+      Sh.first(rename, key.of(own.deps(bs, run), recs(es, run, old), hash))
+
+# whether this line is one of these
+def line.among(ls: List<&2, String>, +line: String) -> Bool:
+  match ls:
+    case []:
+      False{}
+    case hd <> tl:
+      Bool.or(String.eq(hd, line), line.among(tl, line))
+
+# whether the line is in a dropped table, by the table line before it: one
+# that opens a table says anew, and a blank one ends it
+def lock.drops(opens: Bool, +heads: List<&2, String>, +line: String, dropping: Bool) -> Bool:
+  match opens:
+    case True{}:
+      line.among(heads, line)
+    case False{}:
+      Bool.and(dropping, Bool.not(String.is_empty(line)))
+
+# a line put, unless it is in a dropped table
+def lock.line(drop: Bool, line: String, rest: List<&2, String>) -> List<&2, String>:
+  match drop:
+    case True{}:
+      rest
+    case False{}:
+      line <> rest
+
+# a lock's lines without the tables under these table lines
+def lock.skip(ls: List<&2, String>, +heads: List<&2, String>, dropping: Bool) -> List<&2, String>:
+  match ls:
+    case []:
+      []
+    case +hd <> tl:
+      +drop = lock.drops(String.starts_with(hd, "["), heads, hd, dropping)
+      lock.line(drop, hd, lock.skip(tl, heads, drop))
+
+# whether any ledger, as folded, has a section of this name
+def listed(fs: List<&2, Folded>, +name: String) -> Bool:
+  match fs:
+    case []:
+      False{}
+    case Folded{_dir, _moved, text, _why} <> tl:
+      +rest = listed(tl, name)
+      Bool.or(Sh.has(deps(text), name), rest)
+
+# the lock's table lines of the shared entries no ledger has a section for:
+# a lock records none of them
+def unlisted.heads(ds: List<&2, M.Dep>, +fs: List<&2, Folded>) -> List<&2, String>:
+  match ds:
+    case []:
+      []
+    case +hd <> tl:
+      +rest = unlisted.heads(tl, fs)
+      Bool.pick(List<&2, String>, listed(fs, M.dep.name(hd)), rest, ("[deps." ++ M.dep.name(hd) ++ "]") <> rest)
+
+# the lock's text, without those tables when this is its path
+def unlisted.text(here: Bool, +heads: List<&2, String>, text: String) -> String:
+  match here:
+    case True{}:
+      String.join(lock.skip(String.lines(text), heads, False{}), "\n")
+    case False{}:
+      text
+
+# an effect, a write of the lock at `a` or `b` without those tables
+def unlisted.effect(effect: LP.Effect, +a: String, +b: String, +heads: List<&2, String>) -> LP.Effect:
+  match effect:
+    case LP.Write{+path, +text}:
+      LP.Write{path, unlisted.text(Bool.or(String.eq(path, a), String.eq(path, b)), heads, text)}
+    case LP.Lay{pl, hash, files}:
+      LP.Lay{pl, hash, files}
+    case LP.Drop{hash}:
+      LP.Drop{hash}
+    case LP.Say{line}:
+      LP.Say{line}
+    case LP.Name{nv, hash}:
+      LP.Name{nv, hash}
+
+# every effect so
+def unlisted(es: List<&2, LP.Effect>, +a: String, +b: String, +heads: List<&2, String>) -> List<&2, LP.Effect>:
+  match es:
+    case []:
+      []
+    case hd <> tl:
+      unlisted.effect(hd, a, b, heads) <> unlisted(tl, a, b, heads)
+
+# the plan's effects with the lock recording no shared entry that no ledger
+# has a section for
+def fold.locked(+es: List<&2, LP.Effect>, +run: Run, +heads: List<&2, String>) -> List<&2, LP.Effect>:
+  Run{+at, _rel} = run
+  unlisted(es, Path.join(at, "ez.lock.toml"), "ez.lock.toml", heads)
+
 def fold.entries(
   +next: List<&2, M.Dep>,
   +was: List<&2, M.Dep>,
   +spec: W.Spec,
   +run: Run,
   +bs: List<&2, Both>,
+  +key: String,
+  +ms: List<&2, J.Member>,
   pl: LP.Plan
 ) -> LP.Plan:
   LP.Plan{+es, outcome} = pl
-  +names = names.moved(was, next)
-  fold.with(fold.all(bs, next, spec.sharing(spec, next), List.is_empty(&2, String, names)), run, es,
-    String.join(names, ", "), outcome)
+  +all = add.entry(key, own.deps(bs, run), rel.of(run), next)
+  +moved = names.moved(was, all)
+  +new = names.new(was, all)
+  +kept = Bool.and(List.is_empty(&2, String, moved), List.is_empty(&2, String, new))
+  +fs = fold.all(bs, all, spec.sharing(spec, all), kept, run, key)
+  +locked = fold.locked(es, run, unlisted.heads(all, fs))
+  fold.with(J.shared.both(all, ms), fs, run, List.append(&2, LP.Effect, shared.says(new), locked),
+    String.join(moved, ", "), outcome)
 
 # the plan folded over the workspace's ledgers
-def fold.over(+was: List<&2, M.Dep>, +spec: W.Spec, +run: Run, +bs: List<&2, Both>, +pl: LP.Plan) -> LP.Plan:
-  fold.entries(entries.after(was, run, bs), was, spec, run, bs, pl)
+def fold.over(
+  +was: List<&2, M.Dep>,
+  +spec: W.Spec,
+  +run: Run,
+  +bs: List<&2, Both>,
+  +share: Share,
+  +ms: List<&2, J.Member>,
+  +pl: LP.Plan
+) -> LP.Plan:
+  LP.Plan{+es, outcome} = pl
+  fold.entries(entries.after(was, run, bs), was, spec, run, bs, shares(share, es, run, bs), ms, LP.Plan{es, outcome})
 
 # a plan that refuses writes nothing, and is left as it is
 def fold.if(
@@ -783,6 +1052,7 @@ def fold.if(
   +book: Book.Book,
   +fs: List<&2, J.Found>,
   +run: Run,
+  +share: Share,
   +pl: LP.Plan
 ) -> LP.Plan:
   match skip:
@@ -790,7 +1060,8 @@ def fold.if(
       pl
     case False{}:
       LP.Plan{+es, outcome} = pl
-      fold.over(W.shared.of(Book.text(book)), spec, run, both(run, leds(spec, book, fs), es), LP.Plan{es, outcome})
+      fold.over(W.shared.of(Book.text(book)), spec, run, both(run, leds(spec, book, fs), es), share,
+        J.written(book, fs), LP.Plan{es, outcome})
 
 # whether a plan ends in a refusal
 def refused(pl: LP.Plan) -> Bool:
@@ -811,6 +1082,7 @@ def fold.fine(
   +book: Book.Book,
   +fs: List<&2, J.Found>,
   +run: Run,
+  +share: Share,
   +pl: LP.Plan
 ) -> LP.Plan:
   match fine:
@@ -818,10 +1090,17 @@ def fold.fine(
       LP.Plan{[], LP.Refused{why ++ AR.tail()}}
     case True{}:
       LP.Plan{+es, outcome} = pl
-      fold.if(refused(LP.Plan{es, outcome}), spec, book, fs, run, LP.Plan{es, outcome})
+      fold.if(refused(LP.Plan{es, outcome}), spec, book, fs, run, share, LP.Plan{es, outcome})
 
 # once the root's `[workspace]` table is read
-def fold.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>, +run: Run, +pl: LP.Plan) -> LP.Plan:
+def fold.spec(
+  rd: W.Read,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +run: Run,
+  +share: Share,
+  +pl: LP.Plan
+) -> LP.Plan:
   match rd:
     case W.Lone{}:
       pl
@@ -829,22 +1108,335 @@ def fold.spec(rd: W.Read, +book: Book.Book, +fs: List<&2, J.Found>, +run: Run, +
       pl
     case W.Root{+spec}:
       +why = J.shared.why(J.shared.read(book), J.written(book, fs))
-      fold.fine(String.is_empty(why), why, spec, book, fs, run, pl)
+      fold.fine(String.is_empty(why), why, spec, book, fs, run, share, pl)
 
 # once it is known whether the workspace shares anything
-def fold.root(none: Bool, +root: Rel.Rooted, pl: LP.Plan) -> LP.Plan:
+def fold.root(none: Bool, +root: Rel.Rooted, +share: Share, pl: LP.Plan) -> LP.Plan:
   match none:
     case True{}:
       pl
     case False{}:
       Rel.Rooted{at, rel, +book, fs, _listing, _lock} = root
-      fold.spec(W.spec.of(Book.text(book)), book, fs, Run{at, W.segs.text(rel)}, pl)
+      fold.spec(W.spec.of(Book.text(book)), book, fs, Run{at, W.segs.text(rel)}, share, pl)
+
+# whether the command shares a name
+def shares.any(share: Share) -> Bool:
+  match share:
+    case No{}:
+      False{}
+    case Yes{_rename, _hash, _old}:
+      True{}
 
 # the plan of a command run in `ws` over the workspace written out, folded
 # back into the workspace as it is
-def folded(ws: Rel.Ws, +pl: LP.Plan) -> LP.Plan:
+def folded(ws: Rel.Ws, +share: Share, +pl: LP.Plan) -> LP.Plan:
   match ws:
     case Rel.Own{}:
       pl
     case Rel.Inside{+root}:
-      fold.root(none(root), root, pl)
+      fold.root(Bool.and(none(root), Bool.not(shares.any(share))), root, share, pl)
+
+# ---------------------------------------------------------------------------
+# what `ez add` is asked for
+
+# the words of an add: its target, ref, entry file and `--rename`
+type Asked is Data:
+  Asked{target: String, ref: String, entry: String, rename: String}
+
+# a repository path as `ez add` reads it from the directory `rel`: a relative
+# one begins with `./` or `../`, so that it is no hub name
+def target.path(+url: String, +rel: String) -> String:
+  +back = Path.back(rel, Path.anchor("", url))
+  Bool.pick(String, Bool.or(Path.fixed(back), String.starts_with(back, ".")), back, "./" ++ back)
+
+def asked.src(src: M.Source, +name: String, +hash: String, +file: String, +rel: String) -> Asked:
+  match src:
+    case M.Hub{+nv}:
+      Asked{Bool.pick(String, String.is_empty(nv), hash, nv), "", file, name}
+    case M.Git{url, rev, +tag, _root, _nar, _vend}:
+      Asked{target.path(url, rel), Bool.pick(String, String.is_empty(tag), rev, tag), file, name}
+    case M.Member{_path, _nv}:
+      Asked{name, "", "", ""}
+
+# the add that records a shared entry from the directory `rel`: its hub
+# package at its version, or its repository at its tag or commit
+def asked.entry(entry: M.Dep, +rel: String) -> Asked:
+  M.Dep{name, hash, file, src} = entry
+  asked.src(src, name, hash, file, rel)
+
+# whether these words name a shared dependency and say no version: a bare
+# shared name, and nothing else
+def names.shared(+shared: List<&2, M.Dep>, +asked: Asked, near: Bool) -> Bool:
+  Asked{+target, ref, entry, rename} = asked
+  Bool.and(Bool.and(Sh.has(shared, target), Bool.not(near)),
+    Bool.and(String.is_empty(ref), Bool.and(String.is_empty(entry), String.is_empty(rename))))
+
+def words.pick(hit: Bool, +shared: List<&2, M.Dep>, +rel: String, asked: Asked) -> Asked:
+  match hit:
+    case True{}:
+      Asked{target, _ref, _entry, _rename} = asked
+      asked.entry(M.find(shared, target), rel)
+    case False{}:
+      asked
+
+# the words the add goes on with: those of the shared entry when its name is
+# all that was given, so no newer version is asked for, and otherwise as given.
+# `near` says something by the target's name is where the command runs.
+def words(ws: Rel.Ws, +asked: Asked, near: Bool) -> Asked:
+  match ws:
+    case Rel.Own{}:
+      asked
+    case Rel.Inside{root}:
+      Rel.Rooted{_at, rel, book, _fs, _listing, _lock} = root
+      +shared = W.shared.of(Book.text(book))
+      words.pick(names.shared(shared, asked, near), shared, W.segs.text(rel), asked)
+
+# whether `--workspace` was given, and the name `--rename` gave
+type Flag is Data:
+  Flag{on: Bool, rename: String}
+
+# the parts of an add's words
+def target.of(asked: Asked) -> String:
+  Asked{target, _ref, _entry, _rename} = asked
+  target
+
+def rename.of(asked: Asked) -> String:
+  Asked{_target, _ref, _entry, rename} = asked
+  rename
+
+# the words as the planner takes them
+def args(asked: Asked) -> A.Args:
+  Asked{target, ref, entry, rename} = asked
+  A.Args{target, ref, entry, rename, ""}
+
+# what the fold is told of `--workspace`: the name `--rename` gave, the hash
+# of the package the add records, and the root's lock as it was
+def share(flag: Flag, +hash: String, ws: Rel.Ws) -> Share:
+  match flag:
+    case Flag{False{}, _rename}:
+      No{}
+    case Flag{True{}, rename}:
+      match ws:
+        case Rel.Own{}:
+          No{}
+        case Rel.Inside{root}:
+          Rel.Rooted{_at, _rel, _book, _fs, _listing, old} = root
+          Yes{rename, hash, old}
+
+# why `--workspace` cannot run here, "" when it can
+def outside(on: Bool, ws: Rel.Ws) -> String:
+  match on:
+    case False{}:
+      ""
+    case True{}:
+      match ws:
+        case Rel.Own{}:
+          "ez: ez add --workspace shares a dependency with the packages of a workspace, and this directory " ++
+            "is in none; nothing was written"
+        case Rel.Inside{_root}:
+          ""
+
+# ---------------------------------------------------------------------------
+# `ez remove` of a shared dependency
+
+# whether any of these ledgers, as the plan leaves them, takes the shared
+# entry of this name
+def taken.by(bs: List<&2, Both>, +name: String) -> Bool:
+  match bs:
+    case []:
+      False{}
+    case Both{_dir, book, wr} <> tl:
+      +rest = taken.by(tl, name)
+      Bool.or(J.takes(deps(written.or(wr, Book.text(book))), name), rest)
+
+def entries.without(ds: List<&2, M.Dep>, +name: String) -> List<&2, M.Dep>:
+  match ds:
+    case []:
+      []
+    case +hd <> tl:
+      +rest = entries.without(tl, name)
+      Bool.pick(List<&2, M.Dep>, String.eq(M.dep.name(hd), name), rest, hd <> rest)
+
+# a `[workspace]` table with the entry of this name taken out
+def spec.without(spec: W.Spec, +name: String) -> W.Spec:
+  W.Spec{es, ex, sh} = spec
+  W.Spec{es, ex, entries.without(sh, name)}
+
+# the line that says an entry was taken out
+def unshared(+name: String) -> String:
+  name ++ ": no package takes it any more, so the root's ez.toml no longer shares it"
+
+# the root's ledger with the entry taken out, its own sections as `text` has
+# them
+def without.text(rd: M.Read, +spec: W.Spec, +old: String, +text: String) -> String:
+  match rd:
+    case M.Bad{_why}:
+      text
+    case M.Good{mm}:
+      Up.root.text(mm, spec, W.root.of(old))
+
+def rewrite.one(
+  effect: LP.Effect,
+  +a: String,
+  +b: String,
+  +text: String,
+  +rest: List<&2, LP.Effect>
+) -> List<&2, LP.Effect>:
+  match effect:
+    case LP.Write{+path, was}:
+      write.choose(Bool.or(String.eq(path, a), String.eq(path, b)), LP.Write{path, text} <> rest,
+        LP.Write{path, was} <> rest)
+    case LP.Lay{pl, hash, files}:
+      LP.Lay{pl, hash, files} <> rest
+    case LP.Drop{hash}:
+      LP.Drop{hash} <> rest
+    case LP.Say{line}:
+      LP.Say{line} <> rest
+    case LP.Name{nv, hash}:
+      LP.Name{nv, hash} <> rest
+
+# these effects with every write at `path` replaced by one of `text`, and
+# that write in front when there is none
+def rewrite(es: List<&2, LP.Effect>, +a: String, +b: String, +text: String) -> List<&2, LP.Effect>:
+  match es:
+    case []:
+      []
+    case hd <> tl:
+      +rest = rewrite(tl, a, b, text)
+      rewrite.one(hd, a, b, text, rest)
+
+# the root's write, replaced, or put in front when the plan made none
+def place(put: Bool, +es: List<&2, LP.Effect>, +a: String, +b: String, +text: String) -> List<&2, LP.Effect>:
+  match put:
+    case True{}:
+      rewrite(es, a, b, text)
+    case False{}:
+      LP.Write{a, text} <> es
+
+def removed.wrote(wr: Wrote) -> Bool:
+  Wrote{put, _text} = wr
+  put
+
+# a remove that succeeds, once it is known whether a ledger still takes the
+# entry: the entry goes in the same plan when none does
+def removed.last(
+  taken: Bool,
+  +name: String,
+  +spec: W.Spec,
+  +book: Book.Book,
+  +run: Run,
+  +es: List<&2, LP.Effect>,
+  outcome: LP.Outcome
+) -> LP.Plan:
+  match taken:
+    case True{}:
+      LP.Plan{es, outcome}
+    case False{}:
+      +path = seat(run, "")
+      +own = seat.own(here(run, ""), path)
+      +wr = wrote(es, path, own, Wrote{False{}, ""})
+      +now = written.or(wr, Book.text(book))
+      +text = without.text(M.parse(now), spec.without(spec, name), Book.text(book), now)
+      LP.Plan{List.append(&2, LP.Effect, place(removed.wrote(wr), es, path, own, text), [LP.Say{unshared(name)}]),
+        outcome}
+
+# why a root that has no section for a shared name cannot unshare it
+def still.taken(+name: String, users: List<&2, String>) -> String:
+  "ez: " ++ name ++ " is shared by the workspace and taken by " ++ String.join(users, ", ") ++
+    "; remove it there first"
+
+# at the root, of a shared name it has no section for: the entry goes when no
+# package takes it, and otherwise the packages that do are named
+def removed.entry(
+  none: Bool,
+  +users: List<&2, String>,
+  +name: String,
+  +spec: W.Spec,
+  +book: Book.Book
+) -> LP.Plan:
+  match none:
+    case False{}:
+      LP.Plan{[], LP.Refused{still.taken(name, users)}}
+    case True{}:
+      LP.Plan{[LP.Write{"ez.toml", without.text(M.parse(Book.text(book)), spec.without(spec, name), Book.text(book),
+        Book.text(book))}, LP.Say{unshared(name)}], LP.Success{}}
+
+# whether the command is run at the root, which has no section of this name
+def root.lacks(+rel: String, +book: Book.Book, +name: String) -> Bool:
+  Bool.and(String.is_empty(rel), Bool.not(Sh.has(deps(Book.text(book)), name)))
+
+def removed.if(
+  skip: Bool,
+  +name: String,
+  +spec: W.Spec,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +run: Run,
+  +es: List<&2, LP.Effect>,
+  outcome: LP.Outcome
+) -> LP.Plan:
+  match skip:
+    case True{}:
+      LP.Plan{es, outcome}
+    case False{}:
+      removed.last(taken.by(both(run, leds(spec, book, fs), es), name), name, spec, book, run, es, outcome)
+
+# a remove of a shared name, by whether it is the root's with no section of
+# its own, and by whether it refuses
+def removed.kind(
+  lacks: Bool,
+  +name: String,
+  +spec: W.Spec,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +run: Run,
+  +pl: LP.Plan
+) -> LP.Plan:
+  match lacks:
+    case True{}:
+      +users = J.users(J.written(book, fs), name)
+      removed.entry(List.is_empty(&2, String, users), users, name, spec, book)
+    case False{}:
+      LP.Plan{+es, +outcome} = pl
+      removed.if(refused(LP.Plan{es, outcome}), name, spec, book, fs, run, es, outcome)
+
+def removed.shared(
+  held: Bool,
+  +name: String,
+  +spec: W.Spec,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +run: Run,
+  pl: LP.Plan
+) -> LP.Plan:
+  match held:
+    case False{}:
+      pl
+    case True{}:
+      removed.kind(root.lacks(rel.of(run), book, name), name, spec, book, fs, run, pl)
+
+def removed.spec(
+  rd: W.Read,
+  +name: String,
+  +book: Book.Book,
+  +fs: List<&2, J.Found>,
+  +run: Run,
+  pl: LP.Plan
+) -> LP.Plan:
+  match rd:
+    case W.Lone{}:
+      pl
+    case W.Bad{_why}:
+      pl
+    case W.Root{+spec}:
+      removed.shared(Sh.has(W.shared.of(Book.text(book)), name), name, spec, book, fs, run, pl)
+
+# the plan of `ez remove <name>` run in `ws`, with the shared entry taken out
+# when it was the last to take it
+def removed(ws: Rel.Ws, +name: String, pl: LP.Plan) -> LP.Plan:
+  match ws:
+    case Rel.Own{}:
+      pl
+    case Rel.Inside{root}:
+      Rel.Rooted{at, rel, +book, fs, _listing, _lock} = root
+      removed.spec(W.spec.of(Book.text(book)), name, book, fs, Run{at, W.segs.text(rel)}, pl)

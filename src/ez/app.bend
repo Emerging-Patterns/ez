@@ -48,7 +48,8 @@ def dispatch.add(+matched: Shake.Matched) -> IO(Unit):
   +entry = L.get(matched, "entry")
   +rename = L.get(matched, "rename")
   +names = Shake.get_all(matched, "package")
-  WsRun.in.member(_u => Cmd.add(target, ref, entry, rename, names))
+  +share = Shake.on(matched, "workspace")
+  WsRun.in.member(_u => Cmd.add(target, ref, entry, rename, names, share))
 
 # `ez remove`: the name the line bound, in the member
 def dispatch.remove(+matched: Shake.Matched) -> IO(Unit):

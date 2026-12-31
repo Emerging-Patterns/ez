@@ -115,10 +115,12 @@ law every_section_folded:
   for +was: List<&2, M.Dep>
   for +shared: List<&2, M.Dep>
   for +dir: String
+  for +own: Bool
+  for +key: String
   for +d: M.Dep
   for +tl: List<&2, M.Dep>
-  {Fold.fold.deps(was, shared, dir, d <> tl)
-    == Fold.fold.dep(was, shared, dir, d) <> Fold.fold.deps(was, shared, dir, tl) : List<&2, M.Dep>}
+  {Fold.fold.deps(was, shared, dir, own, key, d <> tl)
+    == Fold.fold.dep(was, shared, dir, own, key, d) <> Fold.fold.deps(was, shared, dir, own, key, tl) : List<&2, M.Dep>}
 
 # LAW: a section whose key is not shared leaves the reason to the ones after it
 law every_section_judged:
@@ -145,8 +147,11 @@ law every_ledger_folded:
   for +shared: List<&2, M.Dep>
   for +spec: W.Spec
   for +kept: Bool
-  {Fold.fold.all(b <> tl, shared, spec, kept)
-    == Fold.fold.one(b, shared, spec, kept) <> Fold.fold.all(tl, shared, spec, kept) : List<&2, Fold.Folded>}
+  for +run: Fold.Run
+  for +key: String
+  {Fold.fold.all(b <> tl, shared, spec, kept, run, key)
+    == Fold.fold.one(b, shared, spec, kept, run, key) <> Fold.fold.all(tl, shared, spec, kept, run, key)
+    : List<&2, Fold.Folded>}
 
 # LAW: every ledger stands beside what the plan puts there
 law every_ledger_beside:
@@ -212,3 +217,58 @@ law every_unused_noted:
     == DP.Note{False{}, String.append("workspace: ",
         String.append(name, " is shared in ez.toml, and no package takes it"))}
       <> Doc.unused.notes(tl) : List<&2, DP.Note>}
+
+# LAW: an entry there was not before is named, ahead of the later ones
+law new_entry_named:
+  for +was: List<&2, M.Dep>
+  for +d: M.Dep
+  for +tl: List<&2, M.Dep>
+  for +new: {Sh.has(was, M.dep.name(d)) == False{} : Bool}
+  {Fold.names.new(was, d <> tl) == M.dep.name(d) <> Fold.names.new(was, tl) : List<&2, String>}
+
+# LAW: and one there was is not
+law old_entry_not_named:
+  for +was: List<&2, M.Dep>
+  for +d: M.Dep
+  for +tl: List<&2, M.Dep>
+  for +old: {Sh.has(was, M.dep.name(d)) == True{} : Bool}
+  {Fold.names.new(was, d <> tl) == Fold.names.new(was, tl) : List<&2, String>}
+
+# LAW: the command's own ledger is looked for among them all
+law own_ledger_looked_for:
+  for +dir: String
+  for +book: Book.Book
+  for +wr: Fold.Wrote
+  for +tl: List<&2, Fold.Both>
+  for +run: Fold.Run
+  {Fold.own.deps(Fold.Both{dir, book, wr} <> tl, run)
+    == Fold.own.pick(Fold.here(run, dir), Fold.deps(Fold.written.or(wr, Book.text(book))), Fold.own.deps(tl, run))
+    : List<&2, M.Dep>}
+
+# LAW: the key a package was recorded under is looked for in every section
+law recorded_key_looked_for:
+  for +d: M.Dep
+  for +tl: List<&2, M.Dep>
+  for +recs: List<&2, M.Dep>
+  for +hash: String
+  {Fold.key.of(d <> tl, recs, hash)
+    == Sh.first(Bool.pick(String, String.eq(M.dep.hash(M.find(recs, M.dep.name(d))), hash), M.dep.name(d), ""),
+      Fold.key.of(tl, recs, hash)) : String}
+
+# LAW: a line is compared with every one of the dropped tables
+law every_line_compared:
+  for +head: String
+  for +tl: List<&2, String>
+  for +line: String
+  {Fold.line.among(head <> tl, line) == Bool.or(String.eq(head, line), Fold.line.among(tl, line)) : Bool}
+
+# LAW: a shared name is looked for in every ledger as folded
+law every_ledger_asked:
+  for +dir: String
+  for +moved: Bool
+  for +text: String
+  for +why: String
+  for +tl: List<&2, Fold.Folded>
+  for +name: String
+  {Fold.listed(Fold.Folded{dir, moved, text, why} <> tl, name)
+    == Bool.or(Sh.has(Fold.deps(text), name), Fold.listed(tl, name)) : Bool}

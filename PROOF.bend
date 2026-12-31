@@ -283,6 +283,7 @@ import ./proofs/WalkPinsLedgerSources.bend as PWalkPinsLedgerSources
 import ./proofs/WorkspaceAddMovesMembers.bend as PWorkspaceAddMovesMembers
 import ./proofs/WorkspaceAddRefusalWritesNothing.bend as PWorkspaceAddRefusalWritesNothing
 import ./proofs/WorkspaceAddRemoveRelock.bend as PWorkspaceAddRemoveRelock
+import ./proofs/WorkspaceAddShares.bend as PWorkspaceAddShares
 import ./proofs/WorkspaceDoctorPerMember.bend as PWorkspaceDoctorPerMember
 import ./proofs/WorkspaceFetchChecksMembers.bend as PWorkspaceFetchChecksMembers
 import ./proofs/WorkspaceLocksOnce.bend as PWorkspaceLocksOnce
@@ -290,6 +291,7 @@ import ./proofs/WorkspaceMemberDependency.bend as PWorkspaceMemberDependency
 import ./proofs/WorkspaceMembersChosen.bend as PWorkspaceMembersChosen
 import ./proofs/WorkspaceOnePinPerSource.bend as PWorkspaceOnePinPerSource
 import ./proofs/WorkspaceRemoveRefusalWritesNothing.bend as PWorkspaceRemoveRefusalWritesNothing
+import ./proofs/WorkspaceRemoveSharedLast.bend as PWorkspaceRemoveSharedLast
 import ./proofs/WorkspaceRootFound.bend as PWorkspaceRootFound
 import ./proofs/WorkspaceSharedMoves.bend as PWorkspaceSharedMoves
 import ./proofs/WorkspaceSharedEveryEntry.bend as PWorkspaceSharedEveryEntry

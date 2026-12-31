@@ -20,6 +20,9 @@
 # `Fold.seen`), and its plan is folded back before it is run (`Fold.folded`).
 # ws/folded.bend decides both; that they are applied in that order, to these
 # inputs, is read off this file.
+# So is that `--workspace` is refused before anything else is read
+# (`Fold.outside`), and that a shared name alone is planned as its entry
+# (`Fold.words`).
 import Base
 import snap@1.7.0.0/main.bend as R
 import ../io/file.bend as F
@@ -48,13 +51,22 @@ import ../versions/said.bend as Said
 type Stands is Data:  # noqa: L001 carried between the IO driver's steps
   Stands{at: Rd.At, known: Al.Known}
 
+# the hash of the package an add that stands here records
+def hash.at(at: Rd.At) -> String:
+  match at:
+    case Rd.Open{_world, _next}:
+      ""
+    case Rd.Locking{_edit, _moves, hash, _lk}:
+      hash
+
 # the add's end: its plan run, or the loop gone on with another World
 def loop.end(
   mv: Al.Moved,
   +lib: String,
+  +flag: Fold.Flag,
   +real: Rel.Ws,
   +ws: Rel.Ws,
-  at: Rd.At,
+  +at: Rd.At,
   pl: LP.Plan,
   go: Stands -> IO(Unit)
 ) -> IO(Unit):
@@ -62,7 +74,8 @@ def loop.end(
     case Al.Stays{}:
       do IO<Unit>:
         was : Maybe<&2, String> <- F.read(Said.path(ws))
-        Run.exec.plan(lib, Fold.folded(real, Said.added(ws, at, F.text_of(was), pl)))
+        Run.exec.plan(lib, Fold.folded(real, Fold.share(flag, hash.at(at), real),
+          Said.added(ws, at, F.text_of(was), pl)))
     case Al.Moves{world, known}:
       go(Stands{Rd.at.onto(at, world), known})
 
@@ -72,6 +85,7 @@ def loop.end(
 def loop.step(
   st: AR.Next,
   +lib: String,
+  +flag: Fold.Flag,
   +line: Net.Line,
   +real: Rel.Ws,
   +ws: Rel.Ws,
@@ -98,7 +112,7 @@ def loop.step(
       Stands{+at, known} = now
       do IO<Unit>:
         mv : Al.Moved <- Run.along.read(Rd.at.reads(at), lib, line, pl, known)
-        loop.end(mv, lib, real, ws, at, pl, go)
+        loop.end(mv, lib, flag, real, ws, at, pl, go)
 
 # the rounds the loop may take. The add asks at most three rounds for a git
 # target and two for a name; the lock after it asks a round per level of the
@@ -117,6 +131,7 @@ def stands.step(+ws: Rel.Ws, now: Stands) -> AR.Next:
 def loop(  # noqa: L001 IO driver: the interpreter's loop
   fuel: Nat,
   +lib: String,
+  +flag: Fold.Flag,
   +line: Net.Line,
   +real: Rel.Ws,
   +ws: Rel.Ws,
@@ -126,7 +141,7 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
     case 0n:
       IO.die(Unit, 1, "ez: ez add kept asking questions")
     case 1n+f:
-      loop.step(stands.step(ws, now), lib, line, real, ws, now, to => loop(f, lib, line, real, ws, to))
+      loop.step(stands.step(ws, now), lib, flag, line, real, ws, now, to => loop(f, lib, flag, line, real, ws, to))
 
 # the package stage's step (add/package.bend): its questions answered and the
 # stage gone round again, or the World the add goes on with
@@ -165,6 +180,7 @@ def packaged(  # noqa: L001 IO driver: the package stage's loop
 # the package `--package` names, "" for none
 def run.started(
   +lib: String,
+  +flag: Fold.Flag,
   +line: Net.Line,
   +ws: Rel.Ws,
   +ls: W.Listing,
@@ -178,7 +194,7 @@ def run.started(
       Fold.seen.add(ws, A.aimed(aw, to, O.ref(ws, A.home(aw), to, A.ref(aw)))))
     was : Maybe<&2, String> <- F.read(Said.path(ws))
     +known : Al.Known <- IO.pure(Al.Known, Al.Known{Al.held.text(F.text_of(was)), []})
-    loop(rounds(), lib, line, ws, out,
+    loop(rounds(), lib, flag, line, ws, out,
       Stands{Rd.at.along(Rd.settle(out, AR.World{now, ls, []}), Al.known.pool(known)), known})
 
 # whether anything by this name is where ez runs, asked only of a word that
@@ -216,14 +232,26 @@ def run.first(st: N.Step, +lib: String, line: Net.Line, +aw: A.World, go: String
     case N.Stop{why}:
       run.settled(N.Stop{why}, lib, go)
 
-# `ez add <target> [ref] [entry.bend] [--rename NAME] [--package NAME]`, of
-# one package
+def run.inside.pick(fine: Bool, why: String) -> IO(Unit):
+  match fine:
+    case True{}:
+      IO.pure(Unit, Unit{})
+    case False{}:
+      IO.die(Unit, 1, why)
+
+# the add refused for where it runs, or nothing
+def run.inside(+why: String) -> IO(Unit):
+  run.inside.pick(String.is_empty(why), why)
+
+# `ez add <target> [ref] [entry.bend] [--rename NAME] [--package NAME]
+# [--workspace]`, of one package
 def run.one(
   +target: String,
   +ref: String,
   +entry: String,
   +rename: String,
-  +name: String
+  +name: String,
+  +share: Bool
 ) -> IO(Unit):
   do IO<Unit>:
     +lib : String <- Run.bend.lib()
@@ -234,31 +262,47 @@ def run.one(
     ig : Maybe<&2, String> <- F.read(A.ignore.file())
     +ls : W.Listing <- Run.read.listing()
     +ws : Rel.Ws <- WsRun.relock.ws()
+    run.inside(Fold.outside(share, ws))
     +line : Net.Line <- Net.fetch.line()
     +pins : L.Pins <- Pins.pins(lib, line, String.trim(R.text(pwd)), ws, led, ls)
     +all : Rel.Ws <- IO.pure(Rel.Ws, O.ws(ws, pins))
-    near : Bool <- run.here(N.bare(target), target)
-    +aw : A.World <- IO.pure(A.World, A.World{A.Args{target, ref, entry, rename, ""}, String.trim(R.text(pwd)),
-      home, O.own(led, pins), F.text_of(ig), [], []})
-    run.first(N.step(near, O.member.named(all, target), O.pins.deps(all), aw), lib, line, aw, to =>
-      run.started(lib, line, all, ls, aw, name, to))
+    +near : Bool <- run.here(N.bare(target), target)
+    +asked : Fold.Asked <- IO.pure(Fold.Asked, Fold.words(all, Fold.Asked{target, ref, entry, rename}, near))
+    +aw : A.World <- IO.pure(A.World, A.World{Fold.args(asked), String.trim(R.text(pwd)), home, O.own(led, pins),
+      F.text_of(ig), [], []})
+    run.first(N.step(near, O.member.named(all, Fold.target.of(asked)), O.pins.deps(all), aw), lib, line, aw, to =>
+      run.started(lib, Fold.Flag{share, Fold.rename.of(asked)}, line, all, ls, aw, name, to))
 
 # the packages `--package` names, added one after another. A refusal ends ez,
 # so the ones after it are not added, and the ones before it are.
-def run.names(names: List<&2, String>, +target: String, +ref: String, +entry: String, +rename: String) -> IO(Unit):
+def run.names(
+  names: List<&2, String>,
+  +target: String,
+  +ref: String,
+  +entry: String,
+  +rename: String,
+  +share: Bool
+) -> IO(Unit):
   match names:
     case []:
       IO.pure(Unit, Unit{})
     case +hd <> tl:
       do IO<Unit>:
-        run.one(target, ref, entry, rename, hd)
-        run.names(tl, target, ref, entry, rename)
+        run.one(target, ref, entry, rename, hd, share)
+        run.names(tl, target, ref, entry, rename, share)
 
 # the packages a line asks for, added, or the reason it asks for none
-def run.wanted(wanted: P.Wanted, +target: String, +ref: String, +entry: String, +rename: String) -> IO(Unit):
+def run.wanted(
+  wanted: P.Wanted,
+  +target: String,
+  +ref: String,
+  +entry: String,
+  +rename: String,
+  +share: Bool
+) -> IO(Unit):
   match wanted:
     case P.Each{names}:
-      run.names(names, target, ref, entry, rename)
+      run.names(names, target, ref, entry, rename, share)
     case P.Refused{why}:
       IO.die(Unit, 1, why)
 
@@ -268,6 +312,7 @@ def run(  # noqa: L001 IO entry of the command
   +ref: String,
   +entry: String,
   +rename: String,
-  +names: List<&2, String>
+  +names: List<&2, String>,
+  +share: Bool
 ) -> IO(Unit):
-  run.wanted(P.wanted(names, rename), target, ref, entry, rename)
+  run.wanted(P.wanted(names, rename), target, ref, entry, rename, share)
