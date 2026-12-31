@@ -318,6 +318,7 @@ import ./laws/WorkspaceMembersChosen.bend as WorkspaceMembersChosen
 import ./laws/WorkspaceOnePinPerSource.bend as WorkspaceOnePinPerSource
 import ./laws/WorkspaceRemoveRefusalWritesNothing.bend as WorkspaceRemoveRefusalWritesNothing
 import ./laws/WorkspaceRemoveSharedLast.bend as WorkspaceRemoveSharedLast
+import ./laws/WorkspaceRemoveStillImported.bend as WorkspaceRemoveStillImported
 import ./laws/WorkspaceRootKeepsSharedPins.bend as WorkspaceRootKeepsSharedPins
 import ./laws/WorkspaceRootFound.bend as WorkspaceRootFound
 import ./laws/WorkspaceSharedMoves.bend as WorkspaceSharedMoves

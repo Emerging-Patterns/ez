@@ -29,6 +29,7 @@ import ../ledger/manifest.bend as M
 import ../ledger/render.bend as Rend
 import ../ledger/upgrade.bend as Upg
 import ../pkg/path.bend as P
+import ../pkg/pkg.bend as K
 import ../relock/relock.bend as R
 import ../add/world.bend as A
 import ../add/plan.bend as AP
@@ -42,6 +43,7 @@ import ./shared.bend as Sh
 import ./up.bend as U
 import ./moved.bend as Mv
 import ./spread.bend as Sp
+import ./still.bend as Still
 
 # what a command run in a workspace reads of its root: the root's directory,
 # the path from it to where the command runs, the root's ledger, every other
@@ -551,12 +553,47 @@ def remove.lock(+root: Rooted, world: RR.World) -> Lock:
   RR.World{+rw, _here, _listing, locks} = world
   lock.of(ledgers(root, remove.edit(root, rw), RP.left(rw), RR.ledger.was(rw)), root, locks)
 
-# `ez remove` in a workspace: the remove, then the root's lock over what it
-# leaves, run from where the remove runs
-def remove.plan(+root: Rooted, world: RR.World) -> LP.Plan:
+# the members as read over these ledgers
+def remove.read(lg: Ledgers, +files: List<&2, K.Source>) -> J.Read:
+  Ledgers{book, fs} = lg
+  J.resolved(book, fs, files)
+
+# the lines for the files of the package the remove runs in that still import
+# what it removes (laws/WorkspaceRemoveStillImported.bend)
+def remove.still(+root: Rooted, +rw: RP.World) -> List<&2, String>:
+  Rooted{_at, +rel, +book, +fs, +listing, _lock} = root
+  +files = J.files(listing)
+  now = remove.read(ledgers(root, remove.edit(root, rw), RP.left(rw), RR.ledger.was(rw)), files)
+  Still.of.listed(listing, J.resolved(book, fs, files), now, rel)
+
+# whether the remove is refused before anything is asked for the lock
+def remove.stops(ws: Ws, +rw: RP.World) -> Bool:
+  match ws:
+    case Own{}:
+      R.refuses(RP.plan(rw))
+    case Inside{+root}:
+      still = remove.still(root, rw)
+      Bool.or(R.refuses(RP.plan(rw)), Bool.not(List.is_empty(&2, String, still)))
+
+# the remove, then the root's lock over what it leaves, run from where the
+# remove runs
+def remove.joined(+root: Rooted, world: RR.World) -> LP.Plan:
   RR.World{+rw, +here, +listing, +locks} = world
   +lk = remove.lock(root, RR.World{rw, here, listing, locks})
   R.join(remove.edit(root, rw), at.plan(rooted.at(root), lock.plan(lk)), [], RR.tail())
+
+# that plan, unless a file still imports what is removed, which refuses with
+# no effect
+def remove.unless(still: List<&2, String>, pl: LP.Plan) -> LP.Plan:
+  match still:
+    case []:
+      pl
+    case hd <> tl:
+      LP.Plan{[], LP.Refused{Still.why(hd <> tl) ++ RR.tail()}}
+
+# `ez remove` in a workspace
+def remove.plan(+root: Rooted, +world: RR.World) -> LP.Plan:
+  remove.unless(remove.still(root, RR.remove(world)), remove.joined(root, world))
 
 # the lock's step, once the remove succeeds
 def remove.next.lock(st: LP.Step, +root: Rooted, +world: RR.World) -> RR.Next:
@@ -578,7 +615,7 @@ def remove.next(ws: Ws, +world: RR.World) -> RR.Next:
     case Own{}:
       RR.next(world)
     case Inside{+root}:
-      remove.next.made(R.refuses(RP.plan(RR.remove(world))), root, world)
+      remove.next.made(remove.stops(Inside{root}, RR.remove(world)), root, world)
 
 # `ez remove`'s plan, wherever it runs
 def remove.planned(ws: Ws, world: RR.World) -> LP.Plan:

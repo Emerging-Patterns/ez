@@ -294,6 +294,7 @@ import ./proofs/WorkspaceMembersChosen.bend as PWorkspaceMembersChosen
 import ./proofs/WorkspaceOnePinPerSource.bend as PWorkspaceOnePinPerSource
 import ./proofs/WorkspaceRemoveRefusalWritesNothing.bend as PWorkspaceRemoveRefusalWritesNothing
 import ./proofs/WorkspaceRemoveSharedLast.bend as PWorkspaceRemoveSharedLast
+import ./proofs/WorkspaceRemoveStillImported.bend as PWorkspaceRemoveStillImported
 import ./proofs/WorkspaceRootKeepsSharedPins.bend as WorkspaceRootKeepsSharedPins
 import ./proofs/WorkspaceRootFound.bend as PWorkspaceRootFound
 import ./proofs/WorkspaceSharedMoves.bend as PWorkspaceSharedMoves

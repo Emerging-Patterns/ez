@@ -291,7 +291,7 @@ def left.at(refused: Bool, +ws: Rel.Ws, +world: RR.World) -> Left:
 
 # where a remove stands on its World
 def left(+ws: Rel.Ws, +world: RR.World) -> Left:
-  left.at(R.refuses(RP.plan(RR.remove(world))), ws, world)
+  left.at(Rel.remove.stops(ws, RR.remove(world)), ws, world)
 
 # the remove and the lock after it as one plan
 def left.joined(ws: Rel.Ws, edit: LP.Plan, lk: Rel.Lock) -> LP.Plan:
