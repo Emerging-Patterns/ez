@@ -16,6 +16,7 @@ import ../src/ledger/manifest.bend as M
 import ../src/ws/workspace.bend as WS
 import ../src/ws/joint.bend as J
 import ../src/ws/moved.bend as Mv
+import ../src/add/moves.bend as Mvs
 import ../src/ws/up.bend as U
 import ../src/versions/said.bend as Said
 import ../src/versions/versions.bend as V
@@ -112,7 +113,7 @@ def Laws.kept_reads_args_and_files(back, args, led, listing, rs, rs2, us, us2):
             case True{}:
               +files = J.files(listing)
               +base = Mv.now.ledger(led)
-              +old = List.append(&2, Mv.Held, Mv.locked(lock), base)
+              +old = Mv.old.of(lock, led, files)
               +left = J.joint(book, fs, files)
               first_reads_files(Mv.moves(old, Mv.now(left), base, only), Mv.Ctx{book, fs, files, old, base, only},
                 left, [], book, fs, W.Args{True{}, only, here}, led, listing, rs, rs2, us, us2)
@@ -164,6 +165,19 @@ law text_still:
 def text_still(text):
   Lines.rewrite_nothing_named([], text, none_named(String.lines(text)))
 
+# LAW: whether or not it is under `.ez/`
+law next_still:
+  for laid: Bool
+  for +text: String
+  {Mvs.next.at(laid, [], text) == text : String}
+
+def next_still(laid, text):
+  match laid:
+    case True{}:
+      {==}
+    case False{}:
+      text_still(text)
+
 # LAW: and every file
 law files_still:
   for fs: List<&2, K.Source>
@@ -174,7 +188,7 @@ def files_still(fs):
     case []:
       {==}
     case K.Source{+at, +text} <> +t:
-      %Equal.sym(String, Led.reimport.many([], text), text, text_still(text))
+      %Equal.sym(String, Mvs.next(at, [], text), text, next_still(String.starts_with(at, ".ez/"), text))
         : {K.Source{at, _} <> Mv.rewrite([], t) == K.Source{at, text} <> t : List<&2, K.Source>}
       Equal.cong(List<&2, K.Source>, List<&2, K.Source>, xs => K.Source{at, text} <> xs, Mv.rewrite([], t), t,
         files_still(t))
@@ -189,7 +203,7 @@ def no_edits(fs):
     case []:
       {==}
     case K.Source{+at, +text} <> +t:
-      %Equal.sym(String, Led.reimport.many([], text), text, text_still(text))
+      %Equal.sym(String, Mvs.next(at, [], text), text, next_still(String.starts_with(at, ".ez/"), text))
         : {Mv.edit.put(Bool.not(String.eq(_, text)), at, _, Mv.edits([], t)) == [] : List<&2, P.Effect>}
       %Equal.sym(Bool, String.eq(text, text), True{}, Eq.string_eq_self(text))
         : {Mv.edit.put(Bool.not(_), at, text, Mv.edits([], t)) == [] : List<&2, P.Effect>}
@@ -303,17 +317,16 @@ law cascaded_from:
   for +world: W.World
   {U.cascaded(es, book, fs, lock, world)
     == Mv.cascade.from(
-      Mv.Ctx{book, fs, Mv.after(es, U.files.of(world)),
-        List.append(&2, Mv.Held, Mv.locked(lock), Mv.now.ledger(W.ledger.of(world))),
+      Mv.Ctx{book, fs, Mv.after(es, U.files.of(world)), Mv.old.of(lock, W.ledger.of(world), U.files.of(world)),
         Mv.now.ledger(W.ledger.of(world)), W.args.only(world)},
-      Mv.moves(List.append(&2, Mv.Held, Mv.locked(lock), Mv.now.ledger(W.ledger.of(world))),
+      Mv.moves(Mv.old.of(lock, W.ledger.of(world), U.files.of(world)),
         Mv.now(J.joint(book, fs, Mv.after(es, U.files.of(world)))), Mv.now.ledger(W.ledger.of(world)),
         W.args.only(world))) : List<&2, Mv.Shift>}
 
 def cascaded_from(es, book, fs, lock, world):
   +done = Mv.after(es, U.files.of(world))
   +base = Mv.now.ledger(W.ledger.of(world))
-  +old = List.append(&2, Mv.Held, Mv.locked(lock), base)
+  +old = Mv.old.of(lock, W.ledger.of(world), U.files.of(world))
   +only = W.args.only(world)
   Equal.cong(List<&2, K.Source>, List<&2, Mv.Shift>,
     xs => Mv.cascade.from(Mv.Ctx{book, fs, done, old, base, only},
@@ -323,7 +336,7 @@ def cascaded_from(es, book, fs, lock, world):
 def Laws.kept_is_cascade(es, book, fs, lock, world):
   +done = Mv.after(es, U.files.of(world))
   +base = Mv.now.ledger(W.ledger.of(world))
-  +old = List.append(&2, Mv.Held, Mv.locked(lock), base)
+  +old = Mv.old.of(lock, W.ledger.of(world), U.files.of(world))
   +only = W.args.only(world)
   +first = Mv.moves(old, Mv.now(J.joint(book, fs, done)), base, only)
   +cx : Mv.Ctx = Mv.Ctx{book, fs, done, old, base, only}
@@ -554,8 +567,10 @@ def ran_up_same(pl, ms, es, book, spec, fs, lock, world, e):
       %Equal.sym(P.Plan, pl, P.plan(w2), e)
         : {U.ran.up(back, _, eds, w2) == U.plan.up(U.Up{w2, eds}, back) : P.Plan}
       %plan_refuses(w2)
-        : {U.edits.put(R.refuses(P.plan(w2)), eds, U.plan.back(P.plan(w2), U.writes(back, P.ledger.next(w2))))
-          == U.edits.put(_, eds, U.plan.back(P.plan(w2), U.writes(back, P.ledger.next(w2)))) : P.Plan}
+        : {U.left.why(back, w2,
+            U.edits.put(R.refuses(P.plan(w2)), eds, U.plan.back(P.plan(w2), U.writes(back, P.ledger.next(w2)))))
+          == U.left.why(back, w2, U.edits.put(_, eds, U.plan.back(P.plan(w2), U.writes(back, P.ledger.next(w2)))))
+          : P.Plan}
       {==}
 
 # LAW: and so is the one run from what is kept with the dependencies' moves

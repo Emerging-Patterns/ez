@@ -57,6 +57,20 @@ def plain_refused(
     case False{}:
       {==}
 
+# nor does the reason it gives change what it writes
+def why_writes(
+  back: UUp.Back,
+  world: W.World,
+  pl: P.Plan
+) -> {P.writes(UUp.left.why(back, world, pl)) == P.writes(pl) : Bool}:
+  match pl:
+    case P.Plan{_es, outcome}:
+      match outcome:
+        case P.Success{}:
+          {==}
+        case P.Refused{_why}:
+          {==}
+
 # a workspace's plan that refuses writes nothing, upgrade or not
 def up_refused_at(
   up: Bool,
@@ -71,6 +85,12 @@ def up_refused_at(
     case True{}:
       +w2 = UUp.up.world(UUp.up.of(book, fs, lock, world))
       +moved = UUp.felt(UUp.moves.up(world), UUp.keep([], book, fs, lock, world))
+      +es = Mv.edits(Mv.swaps(UUp.cascaded(moved, book, fs, lock, world)), Mv.after(moved, UUp.files.of(world)))
+      +pb = UUp.plan.back(P.plan(w2), UUp.writes(UUp.Back{book, spec, fs, lock}, P.ledger.next(w2)))
+      +ep = UUp.edits.put(P.refuses(w2), es, pb)
+      %Equal.sym(Bool, P.writes(UUp.left.why(UUp.Back{book, spec, fs, lock}, w2, ep)), P.writes(ep),
+        why_writes(UUp.Back{book, spec, fs, lock}, w2, ep))
+        : {_ == False{} : Bool}
       %Equal.sym(Bool, P.refuses(w2), True{}, er)
         : {P.writes(UUp.edits.put(_, Mv.edits(Mv.swaps(UUp.cascaded(moved, book, fs, lock, world)),
             Mv.after(moved, UUp.files.of(world))),

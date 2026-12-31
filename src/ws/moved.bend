@@ -13,7 +13,12 @@
 # the dependencies it moves, so a member whose files hold one has a new hash
 # before any member's line is rewritten: the rounds begin from the files as
 # the dependencies' moves leave them, against the members as they were
-# before. Everything here is pure: ws/up.bend plans with it.
+# before. A member that publishes under a name is imported by it, so the
+# upgrade moves the lines naming the hash the lock records for such a member,
+# or a name it no longer goes by, to the name it goes by now
+# (laws/MemberVersionMovesImports.bend). A tree under `.ez/` is a package's and
+# not the project's, so no line of one is judged or rewritten. Everything here is pure: ws/up.bend
+# plans with it.
 import Base
 import ../ledger/manifest.bend as M
 import ../ledger/upgrade.bend as U
@@ -23,12 +28,15 @@ import ../lock/book.bend as Book
 import ../lock/plan.bend as LP
 import ../pkg/pkg.bend as K
 import ../add/moves.bend as Mvs
+import ../ez/named.bend as Named
 import ../toml/toml.bend as T
 import ./joint.bend as J
 
 # a member's package: the directory it is written from, the name the joint
 # ledger gives it ("" where the lock is read, which records none), and its
-# hash
+# hash. In the list of what an import line may name for a member, `name` is
+# the name the line moves to ("" for the member's hash) and `hash` is what
+# the line names, a hash or a `<name>@<version>`.
 type Held is Data:
   Held{path: String, name: String, hash: String}
 
@@ -152,6 +160,40 @@ def move.found(
       move.put(Bool.and(Bool.not(String.eq(new, old)),
         Bool.or(U.chosen(only, name), Bool.not(String.eq(new, base)))), name, old, new, rest)
 
+# a member that moves to the name it goes by, `to`: chosen, or rewritten by
+# the upgrade, which its hash tells, whatever it is named
+def move.named(
+  found: Maybe<&2, Held>,
+  +to: String,
+  +base: String,
+  +old: String,
+  +only: String,
+  rest: List<&2, Shift>
+) -> List<&2, Shift>:
+  match found:
+    case None{}:
+      rest
+    case Some{hd}:
+      Held{hp, name, hash} = hd
+      move.found(Some{Held{hp, name, to}}, Bool.pick(String, String.eq(hash, base), to, ""), old, only, rest)
+
+# one thing a line may name, against its member as it is now: moved to the
+# member's name when it has one, and to its hash otherwise
+def move.aim(
+  bare: Bool,
+  +to: String,
+  found: Maybe<&2, Held>,
+  +base: String,
+  +old: String,
+  +only: String,
+  rest: List<&2, Shift>
+) -> List<&2, Shift>:
+  match bare:
+    case True{}:
+      move.found(found, base, old, only, rest)
+    case False{}:
+      move.named(found, to, base, old, only, rest)
+
 # every member the lock records that moves: `now` the members as they are,
 # `base` as they were before any line was rewritten
 def moves(
@@ -163,9 +205,9 @@ def moves(
   match old:
     case []:
       []
-    case Held{+path, _name, +hash} <> tl:
+    case Held{+path, +to, +hash} <> tl:
       rest = moves(tl, now, base, only)
-      move.found(at(now, path), hash.of(at(base, path)), hash, only, rest)
+      move.aim(String.is_empty(to), to, at(now, path), hash.of(at(base, path)), hash, only, rest)
 
 # the moves as the rewrites they make
 def swaps(ms: List<&2, Shift>) -> List<&2, U.Swap>:
@@ -180,11 +222,22 @@ def rewrite(+ss: List<&2, U.Swap>, fs: List<&2, K.Source>) -> List<&2, K.Source>
   match fs:
     case []:
       []
-    case K.Source{at, text} <> tl:
-      K.Source{at, U.reimport.many(ss, text)} <> rewrite(ss, tl)
+    case K.Source{+at, text} <> tl:
+      K.Source{at, Mvs.next(at, ss, text)} <> rewrite(ss, tl)
 
 # ---------------------------------------------------------------------------
 # a plain lock: a line naming a moved member's recorded hash
+
+# how a message says what a line names: a name holds an `@`, a hash none
+def stale.by.pick(named: Bool, +old: String) -> String:
+  match named:
+    case True{}:
+      "as " ++ old
+    case False{}:
+      "by " ++ old ++ ", the hash the lock records for it"
+
+def stale.by(+old: String) -> String:
+  stale.by.pick(String.contains(old, "@"), old)
 
 # why a file stops a plain lock: the first move one of its lines names
 def stale.moves(ms: List<&2, Shift>, +at: String, +text: String) -> String:
@@ -194,9 +247,8 @@ def stale.moves(ms: List<&2, Shift>, +at: String, +text: String) -> String:
     case Shift{+name, +old, +new} <> tl:
       rest = stale.moves(tl, at, text)
       Bool.pick(String, String.eq(U.reimport.many([U.Swap{old, new}], text), text), rest,
-        "ez: " ++ at ++ " imports workspace member " ++ name ++ " by " ++ old ++
-          ", the hash the lock records for it, and the member is " ++ new ++
-          " now; ez lock --upgrade --package " ++ name ++ " rewrites the import")
+        "ez: " ++ at ++ " imports workspace member " ++ name ++ " " ++ stale.by(old) ++
+          ", and the member is " ++ new ++ " now; ez lock --upgrade --package " ++ name ++ " rewrites the import")
 
 # why a plain lock refuses: the first committed file with a line naming a
 # moved member's recorded hash, "" when none does
@@ -225,17 +277,308 @@ def now.ledger(ledger: Maybe<&2, Book.Book>) -> List<&2, Held>:
     case Some{book}:
       now.read(Book.read(book))
 
+# ---------------------------------------------------------------------------
+# what an import line may name for a member
+
+# a member dependency's name, when it has one, at its directory
+def nvs.src(src: M.Source) -> List<&2, Held>:
+  match src:
+    case M.Hub{_nv}:
+      []
+    case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
+      []
+    case M.Member{path, +nv}:
+      Bool.pick(List<&2, Held>, String.is_empty(nv), [], [Held{path, "", nv}])
+
+# the name each member is imported by now, at its directory
+def nvs(ds: List<&2, M.Dep>) -> List<&2, Held>:
+  match ds:
+    case []:
+      []
+    case M.Dep{_nn, _hh, _ee, src} <> tl:
+      List.append(&2, Held, nvs.src(src), nvs(tl))
+
+# a `<name>@<version>` a dependency is recorded under
+def recorded.src(src: M.Source) -> List<&2, String>:
+  match src:
+    case M.Hub{nv}:
+      [nv]
+    case M.Git{_url, _rev, _tag, _root, _nar, _vend}:
+      []
+    case M.Member{_path, nv}:
+      [nv]
+
+# every name the ledger records a dependency under, a hub package's or a
+# member's
+def recorded(ds: List<&2, M.Dep>) -> List<&2, String>:
+  match ds:
+    case []:
+      []
+    case M.Dep{_nn, _hh, _ee, src} <> tl:
+      List.append(&2, String, recorded.src(src), recorded(tl))
+
+# the dependencies of the World's ledger, none when it cannot be read
+def deps.read(rd: M.Read) -> List<&2, M.Dep>:
+  match rd:
+    case M.Bad{_why}:
+      []
+    case M.Good{mm}:
+      J.deps.of(mm)
+
+def deps.ledger(ledger: Maybe<&2, Book.Book>) -> List<&2, M.Dep>:
+  match ledger:
+    case None{}:
+      []
+    case Some{book}:
+      deps.read(Book.read(book))
+
+# whether a list holds a string
+def among(xs: List<&2, String>, +one: String) -> Bool:
+  match xs:
+    case []:
+      False{}
+    case hd <> tl:
+      rest = among(tl, one)
+      Bool.or(String.eq(hd, one), rest)
+
+# the member written under a hash in the lock being rewritten
+def path.of(found: Maybe<&2, Held>) -> String:
+  match found:
+    case None{}:
+      ""
+    case Some{hd}:
+      held.path(hd)
+
+def by.hash(hs: List<&2, Held>, +hash: String) -> Maybe<&2, Held>:
+  match hs:
+    case []:
+      None{}
+    case Held{+hp, hn, +hh} <> tl:
+      rest = by.hash(tl, hash)
+      at.pick(String.eq(hh, hash), Held{hp, hn, hh}, rest)
+
+# one name of the lock being rewritten, as a thing a line may name: a
+# member's, moved to the name the member goes by now, unless the ledger still
+# records it, as it does a version of a hub package kept beside the member
+def named.put(
+  drop: Bool,
+  +nv: String,
+  +path: String,
+  +nvs: List<&2, Held>,
+  rest: List<&2, Held>
+) -> List<&2, Held>:
+  match drop:
+    case True{}:
+      rest
+    case False{}:
+      Held{path, hash.of(at(nvs, path)), nv} <> rest
+
+# whether a member goes by a name with the name part of this one now
+def same.part(+path: String, +nvs: List<&2, Held>, +nv: String) -> Bool:
+  String.eq(Named.hub.part(hash.of(at(nvs, path))), Named.hub.part(nv))
+
+# every name the lock being rewritten records for a member that no longer
+# publishes under its name part: the others are found where a line has them
+# (`strays`)
+def named.locked(
+  ns: List<&2, L.Name>,
+  +packs: List<&2, Held>,
+  +rec: List<&2, String>,
+  +nvs: List<&2, Held>
+) -> List<&2, Held>:
+  match ns:
+    case []:
+      []
+    case L.Name{+nv, hash} <> tl:
+      rest = named.locked(tl, packs, rec, nvs)
+      +path = path.of(by.hash(packs, hash))
+      +gone = Bool.or(String.is_empty(path), among(rec, nv))
+      named.put(Bool.or(gone, same.part(path, nvs, nv)), nv, path, nvs, rest)
+
+# the names of a lock that move, against the World's ledger
+def names.old(+lock: String, +ds: List<&2, M.Dep>) -> List<&2, Held>:
+  named.locked(L.names.read(lock), locked(lock), recorded(ds), nvs(ds))
+
+# whether a committed file is under `.ez/`
+def laid(src: K.Source) -> Bool:
+  K.Source{at, _text} = src
+  String.starts_with(at, ".ez/")
+
+def own.put(drop: Bool, src: K.Source, rest: List<&2, K.Source>) -> List<&2, K.Source>:
+  match drop:
+    case True{}:
+      rest
+    case False{}:
+      src <> rest
+
+# the committed files that are the project's own
+def own(fs: List<&2, K.Source>) -> List<&2, K.Source>:
+  match fs:
+    case []:
+      []
+    case +hd <> tl:
+      rest = own(tl)
+      own.put(laid(hd), hd, rest)
+
+def texts.files(fs: List<&2, K.Source>) -> List<&2, String>:
+  match fs:
+    case []:
+      []
+    case K.Source{_at, text} <> tl:
+      text <> texts.files(tl)
+
+# the names the project's own files import. With no member that has a name no
+# file is read.
+def written(nvs: List<&2, Held>, fs: List<&2, K.Source>) -> List<&2, String>:
+  match nvs:
+    case []:
+      []
+    case _hd <> _tl:
+      L.kids.named(texts.files(own(fs)))
+
+# the member published under a name part, once it is known whether the head is
+def publisher.pick(hit: Bool, hd: Held, rest: Maybe<&2, Held>) -> Maybe<&2, Held>:
+  match hit:
+    case True{}:
+      Some{hd}
+    case False{}:
+      rest
+
+# the first member that goes by a name with this part, or none
+def publisher(nvs: List<&2, Held>, +part: String) -> Maybe<&2, Held>:
+  match nvs:
+    case []:
+      None{}
+    case Held{path, name, +nv} <> tl:
+      rest = publisher(tl, part)
+      publisher.pick(String.eq(Named.hub.part(nv), part), Held{path, name, nv}, rest)
+
+# one imported name no ledger records: a member's when a member is published
+# under its name part, at whatever version the line has
+def stray.put(drop: Bool, +nv: String, found: Maybe<&2, Held>, rest: List<&2, Held>) -> List<&2, Held>:
+  match drop:
+    case True{}:
+      rest
+    case False{}:
+      match found:
+        case None{}:
+          rest
+        case Some{hd}:
+          Held{path, _name, to} = hd
+          Held{path, to, nv} <> rest
+
+# a list of names judged, with one more unless it is already in it
+def judged(known: Bool, +nv: String, +seen: List<&2, String>) -> List<&2, String>:
+  match known:
+    case True{}:
+      seen
+    case False{}:
+      nv <> seen
+
+# every imported name that is a member's and that no ledger records, each
+# once, `seen` the names already judged
+def strays(ns: List<&2, String>, +seen: List<&2, String>, +nvs: List<&2, Held>) -> List<&2, Held>:
+  match ns:
+    case []:
+      []
+    case +hd <> tl:
+      +known = among(seen, hd)
+      rest = strays(tl, judged(known, hd, seen), nvs)
+      stray.put(known, hd, publisher(nvs, Named.hub.part(hd)), rest)
+
+# the spellings of a list of things a line may name
+def spelled(hs: List<&2, Held>) -> List<&2, String>:
+  match hs:
+    case []:
+      []
+    case Held{_path, _name, spelling} <> tl:
+      spelling <> spelled(tl)
+
+# every name a line may hold that moves: those the lock records for a member
+# that changed `publish-as`, which only the lock tells, and those the files import
+# that are a member's at a version no ledger records
+def names.all(+lock: String, +ds: List<&2, M.Dep>, +files: List<&2, K.Source>) -> List<&2, Held>:
+  +known = names.old(lock, ds)
+  List.append(&2, Held, known,
+    strays(written(nvs(ds), files), List.append(&2, String, spelled(known), recorded(ds)), nvs(ds)))
+
+# a hash a line may name, moved to the name its member goes by, if any
+def aim(hs: List<&2, Held>, +nvs: List<&2, Held>) -> List<&2, Held>:
+  match hs:
+    case []:
+      []
+    case Held{+path, _name, hash} <> tl:
+      Held{path, hash.of(at(nvs, path)), hash} <> aim(tl, nvs)
+
+# a rewrite of every line naming a hash of a member with a name
+def idle.swaps(hs: List<&2, Held>) -> List<&2, U.Swap>:
+  match hs:
+    case []:
+      []
+    case Held{_path, +to, hash} <> tl:
+      +rest = idle.swaps(tl)
+      Bool.pick(List<&2, U.Swap>, String.is_empty(to), rest, U.Swap{hash, to} <> rest)
+
+# the hashes of members with no name
+def idle.drop(hs: List<&2, Held>) -> List<&2, Held>:
+  match hs:
+    case []:
+      []
+    case Held{path, +to, hash} <> tl:
+      +rest = idle.drop(tl)
+      Bool.pick(List<&2, Held>, String.is_empty(to), Held{path, to, hash} <> rest, rest)
+
+# whether one of these moves rewrites a line of one of these texts
+def rewrites(+ss: List<&2, U.Swap>, ts: List<&2, String>) -> Bool:
+  match ts:
+    case []:
+      False{}
+    case +hd <> tl:
+      rest = rewrites(ss, tl)
+      Bool.or(Bool.not(String.eq(U.reimport.many(ss, hd), hd)), rest)
+
+# whether a file imports, by its hash, a member that has a name. With no such
+# member no file is read.
+def imported(ss: List<&2, U.Swap>, fs: List<&2, K.Source>) -> Bool:
+  match ss:
+    case []:
+      False{}
+    case hd <> tl:
+      rewrites(hd <> tl, texts.files(fs))
+
+# the hashes that move: those of members with a name only when a file imports
+# one, since a move no line takes would only cost the upgrade a round
+def used(some: Bool, +hs: List<&2, Held>) -> List<&2, Held>:
+  match some:
+    case True{}:
+      hs
+    case False{}:
+      idle.drop(hs)
+
+# what an upgrade's import lines may name for a member: the hashes the lock
+# records and the members have now, and the names the lock records that no
+# ledger records any more
+def old.of(+lock: String, +ledger: Maybe<&2, Book.Book>, +files: List<&2, K.Source>) -> List<&2, Held>:
+  +ds = deps.ledger(ledger)
+  +hs = aim(List.append(&2, Held, locked(lock), now.ledger(ledger)), nvs(ds))
+  List.append(&2, Held, used(imported(idle.swaps(hs), own(files)), hs), names.all(lock, ds, files))
+
 # every member that moved since the lock being rewritten, against the
-# joint ledger the lock is planned from
-def moved(+lock: String, ledger: Maybe<&2, Book.Book>) -> List<&2, Shift>:
+# joint ledger the lock is planned from: a hash the member no longer has, or a
+# name it no longer goes by
+def moved(+lock: String, +ledger: Maybe<&2, Book.Book>, files: List<&2, K.Source>) -> List<&2, Shift>:
   +now = now.ledger(ledger)
-  moves(locked(lock), now, now, "")
+  moves(List.append(&2, Held, locked(lock), names.all(lock, deps.ledger(ledger), files)), now, now, "")
+
+# why the committed files stop a plain lock, "" when they do not
+def stale.in(+lock: String, +ledger: Maybe<&2, Book.Book>, +files: List<&2, K.Source>) -> String:
+  stale(moved(lock, ledger, files), own(files))
 
 # why a plain lock at a workspace root refuses before it asks anything, ""
 # when it does not
 def stale.world(+lock: String, world: LW.World) -> String:
   LW.World{_args, ledger, listing, _replies, _ups} = world
-  stale(moved(lock, ledger), J.files(listing))
+  stale.in(lock, ledger, J.files(listing))
 
 # ---------------------------------------------------------------------------
 # the upgrade: rewrite, walk again, until nothing moves further
@@ -321,8 +664,8 @@ def after(ss: List<&2, U.Swap>, fs: List<&2, K.Source>) -> List<&2, K.Source>:
 
 # the context of the rounds of an upgrade whose moves of its dependencies are
 # `es`: the files as they leave them, against the members as they were before,
-# as the ledger the upgrade begins from has them, which count beside the
-# hashes the lock records as hashes an import may name
+# as the ledger the upgrade begins from has them, and what an import line may
+# name for one (`old.of`)
 def ctx.up(
   +book: Book.Book,
   +fs: List<&2, J.Found>,
@@ -330,10 +673,9 @@ def ctx.up(
   es: List<&2, U.Swap>,
   +lock: String,
   +only: String,
-  ledger: Maybe<&2, Book.Book>
+  +ledger: Maybe<&2, Book.Book>
 ) -> Ctx:
-  +base = now.ledger(ledger)
-  Ctx{book, fs, after(es, files), List.append(&2, Held, locked(lock), base), base, only}
+  Ctx{book, fs, after(es, files), old.of(lock, ledger, files), now.ledger(ledger), only}
 
 # the members the upgrade moves, the rounds begun from the moves already
 # found, with the fuel `cascade` gives them
@@ -345,15 +687,6 @@ def cascade.from(cx: Ctx, first: List<&2, Shift>) -> List<&2, Shift>:
 # leave them
 def cascade.after(+cx: Ctx) -> List<&2, Shift>:
   cascade.from(cx, round(cx, []))
-
-# whether one of these moves rewrites a line of one of these texts
-def rewrites(+ss: List<&2, U.Swap>, ts: List<&2, String>) -> Bool:
-  match ts:
-    case []:
-      False{}
-    case +hd <> tl:
-      rest = rewrites(ss, tl)
-      Bool.or(Bool.not(String.eq(U.reimport.many(ss, hd), hd)), rest)
 
 # the texts of one answer
 def texts.of(answer: LW.Answer) -> List<&2, String>:
@@ -386,7 +719,7 @@ def edits(+ss: List<&2, U.Swap>, fs: List<&2, K.Source>) -> List<&2, LP.Effect>:
     case []:
       []
     case K.Source{+at, +text} <> tl:
-      +new = U.reimport.many(ss, text)
+      +new = Mvs.next(at, ss, text)
       edit.put(Bool.not(String.eq(new, text)), at, new, edits(ss, tl))
 
 # the committed files as the lock is to read them

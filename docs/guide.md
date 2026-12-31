@@ -1286,7 +1286,22 @@ package from outside:
   hash, records it under `[names]`, and never asks the hub or the old lock
   about it. Edit the member and run `ez lock`, and the name moves to the new
   hash with no source rewritten. The import is the same once the
-  member is published.
+  member is published. Raising `version`, or changing `publish-as`, leaves
+  the import lines on the old name: a plain `ez lock` refuses, and `ez lock
+  --upgrade --package <name>`, with the member's `[package] name`, moves
+  them in every member and at the root, as `ez lock --upgrade` does. A line on
+  any older version of the member's `publish-as` that no ledger records moves
+  too, so a branch from before a release can be merged and upgraded. `ez add`
+  and `ez remove` refuse while such a line is there. That
+  upgrade also moves lines that import the member by its hash to the name,
+  which is what to run once after a member first gets a `publish-as` and a
+  `version`. A version that a ledger records as a dependency of its own, to
+  keep a published one beside the member, stays where it is. Files committed
+  under `.ez/` are packages' and are left alone.
+- Someone else's package on the hub may have the name a member publishes
+  under. To import one, record it under a name of its own (`ez add
+  <name>@<version> --rename <other>`): that version stays. An import of a
+  version that no ledger records moves to the member.
 - A member with neither is imported by its `0x` hash. Editing it moves its
   hash and leaves the import lines naming the old one, so a plain `ez lock`
   refuses, naming the file, the member and `ez lock --upgrade --package

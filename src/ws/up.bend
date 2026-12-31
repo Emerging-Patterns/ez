@@ -503,7 +503,7 @@ def keep.first(
 # (laws/WorkspaceUpgradeKeptOnce.bend)
 def keep(+es: List<&2, U.Swap>, +book: Book.Book, +fs: List<&2, J.Found>, +lock: String, +world: LW.World) -> Kept:
   +base = Mv.now.ledger(LW.ledger.of(world))
-  +old = List.append(&2, Mv.Held, Mv.locked(lock), base)
+  +old = Mv.old.of(lock, LW.ledger.of(world), files.of(world))
   +only = LW.args.only(world)
   +done = Mv.after(es, files.of(world))
   +left = J.joint(book, fs, done)
@@ -696,11 +696,32 @@ def edits.put(refuses: Bool, eds: List<&2, LP.Effect>, pl: LP.Plan) -> LP.Plan:
       LP.Plan{es, outcome} = pl
       LP.Plan{edits.before(eds, es), outcome}
 
-# an upgrade's plan on the World it rewrote: the planner's plan with the
-# ledgers written back, and the files the members' moves rewrite
+# a reason when there is one, the planner's otherwise
+def why.or(+why: String, own: String) -> String:
+  Bool.pick(String, String.is_empty(why), own, why)
+
+# why a line is left naming what a member no longer has, "" for none
+def why.stale(back: Back, world: LW.World) -> String:
+  match back:
+    case Alone{}:
+      ""
+    case Back{_book, _spec, _fs, lock}:
+      Mv.stale.world(lock, world)
+
+# a refused upgrade that leaves such a line, one of a member `--package` did
+# not choose, says so and names the upgrade that moves it, in place of the
+# lock planner's reason. Its effects are as they were.
+def left.why(back: Back, world: LW.World, pl: LP.Plan) -> LP.Plan:
+  LP.Plan{es, outcome} = pl
+  match outcome:
+    case LP.Success{}:
+      LP.Plan{es, LP.Success{}}
+    case LP.Refused{why}:
+      LP.Plan{es, LP.Refused{why.or(why.stale(back, world), why)}}
+
 def plan.up(got: Up, +back: Back) -> LP.Plan:
   Up{+w2, eds} = got
-  edits.put(LP.refuses(w2), eds, plan.back(LP.plan(w2), writes(back, LP.ledger.next(w2))))
+  left.why(back, w2, edits.put(LP.refuses(w2), eds, plan.back(LP.plan(w2), writes(back, LP.ledger.next(w2)))))
 
 # a plain lock's plan, once it is known whether a line is stale
 def plan.plain(fine: Bool, +why: String, +world: LW.World) -> LP.Plan:
@@ -817,7 +838,8 @@ def ran.up(back: Back, +pl: LP.Plan, eds: List<&2, LP.Effect>, +w2: LW.World) ->
     case Alone{}:
       pl
     case Back{+book, +spec, +fs, +lock}:
-      edits.put(R.refuses(pl), eds, plan.back(pl, writes(Back{book, spec, fs, lock}, LP.ledger.next(w2))))
+      left.why(Back{book, spec, fs, lock}, w2,
+        edits.put(R.refuses(pl), eds, plan.back(pl, writes(Back{book, spec, fs, lock}, LP.ledger.next(w2)))))
 
 # the plan the interpreter runs, from what was kept
 def ran.kept(kp: Kept, back: Back, pl: LP.Plan, +world: LW.World) -> LP.Plan:
