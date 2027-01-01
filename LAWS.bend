@@ -339,3 +339,4 @@ import ./laws/WrittenLedgerReadsBack.bend as WrittenLedgerReadsBack
 import ./laws/RewriteKeepsTheLedger.bend as RewriteKeepsTheLedger
 import ./laws/DependencyKeepsItsPlace.bend as DependencyKeepsItsPlace
 import ./laws/ReplacedKeyIsSaid.bend as ReplacedKeyIsSaid
+import ./laws/UnservedHashNamesMembers.bend as UnservedHashNamesMembers

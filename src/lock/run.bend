@@ -38,6 +38,7 @@ import ./heard.bend as H
 import ./front.bend as Front
 import ../ledger/keep.bend as Keep
 import ../ws/run.bend as WsRun
+import ../ws/unserved.bend as Unserved
 import ../ws/up.bend as WsUp
 import ../ws/joint.bend as J
 import ../versions/said.bend as Said
@@ -1194,13 +1195,13 @@ def loop.from(bg: WsUp.Begin, +lib: String, +line: Net.Line) -> IO(Plan.Plan):
 
 # the loop, on the ledger the lock is planned from, with the workspace's
 # members already answered
-def run.planned(pd: WsRun.Planned, +lib: String, up: Bool, only: String, here: String, ls: W.Listing) -> IO(Unit):
-  WsRun.Planned{led, back, seeds} = pd
+def run.planned(pd: WsRun.Planned, +lib: String, up: Bool, only: String, here: String, +ls: W.Listing) -> IO(Unit):
+  WsRun.Planned{led, +back, seeds} = pd
   do IO<Unit>:
     rs : List<&2, W.Reply> <- settle(seeds, lib)
     line : Net.Line <- Net.fetch.line()
     pl : Plan.Plan <- loop.from(WsUp.begin(back, W.World{W.Args{up, only, here}, led, ls, rs, []}), lib, line)
-    exec.plan(lib, pl)
+    exec.plan(lib, Unserved.hinted(back, ls, pl))
 
 # `ez lock` and `ez lock --upgrade [--package only]`: the directory it runs
 # in, the ledger and the listing read, every question answered, and the plan
