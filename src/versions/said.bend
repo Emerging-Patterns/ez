@@ -137,7 +137,7 @@ def removed(ws: Rel.Ws, at: Rd.Left, was: String, +pl: P.Plan) -> P.Plan:
 # over the World doctor puts to the lock planner, and the names the lock there
 # is records
 def relocked(locked: List<&2, L.Name>, hw: H.World) -> List<&2, String>:
-  H.World{_args, ledger, listing, hs, _ups} = hw
+  H.World{_args, ledger, listing, _names, _read, hs, _ups} = hw
   +led = DW.read.of(ledger)
   +ns = V.known(L.ledger.names(led), locked)
   List.append(&2, String,

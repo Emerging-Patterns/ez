@@ -1251,9 +1251,9 @@ def Laws.new_lock_said(was, path, world, pl, text, wrote, other, ns, names):
     : {V.noted.changed(_, _u => V.told(text, world)) == V.told(text, world) : List<&2, String>}
   {==}
 
-def Laws.doctor_says_all(locked, args, ledger, fs, hs, ups, ns, names):
+def Laws.doctor_says_all(locked, args, ledger, fs, read, sure, hs, ups, ns, names):
   +led = DW.read.of(ledger)
-  %names : {Said.relocked(locked, H.World{args, ledger, fs, hs, ups})
+  %names : {Said.relocked(locked, H.World{args, ledger, fs, read, sure, hs, ups})
     == List.append(&2, String, V.lines(V.doubles(V.versions(_, P.listing.files(fs), _u => H.scan(hs)), led, _, None{}),
       V.naming(led, _)), B.lines(B.all(V.deps(led)))) : List<&2, String>}
   {==}

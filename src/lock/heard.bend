@@ -245,86 +245,207 @@ def judge(+orgs: List<&2, L.Origin>, +hub: String, hs: List<&2, Heard>) -> Judge
 # ---------------------------------------------------------------------------
 # the step
 
+# the names of a World's listing as it holds them: none, or the listing's own
+def names.held(listing: W.Listing, names: Maybe<&2, P.Fronts>) -> Maybe<&2, P.Fronts>:
+  match names:
+    case None{}:
+      None{}
+    case Some{_fr}:
+      Some{P.fronts(listing)}
+
 # everything `ez lock` reads (`W.World`), its package answers with what was
-# worked out
+# worked out, and what the committed sources name, when that is read once
 type World is Data:
-  World{args: W.Args, ledger: Maybe<&2, Book.Book>, listing: W.Listing, heard: List<&2, Heard>,
+  World{
+    args: W.Args,
+    ledger: Maybe<&2, Book.Book>,
+    listing: W.Listing,
+    names: Maybe<&2, P.Fronts>,
+    read: {names.held(listing, names) == names : Maybe<&2, P.Fronts>},
+    heard: List<&2, Heard>,
     ups: List<&2, Up.Reply>}
+
+# a World whose sources' names are read when they are asked for
+def world.bare(
+  args: W.Args,
+  ledger: Maybe<&2, Book.Book>,
+  listing: W.Listing,
+  heard: List<&2, Heard>,
+  ups: List<&2, Up.Reply>
+) -> World:
+  World{args, ledger, listing, None{}, {==}, heard, ups}
+
+# the names a World holds: a plain lock's, read once. An upgrade rewrites
+# import lines, and reads them when it plans.
+def names.of(up: Bool, +listing: W.Listing) -> Maybe<&2, P.Fronts>:
+  match up:
+    case True{}:
+      None{}
+    case False{}:
+      Some{P.fronts(listing)}
+
+# whether a command upgrades
+def args.up(args: W.Args) -> Bool:
+  W.Args{up, _only, _here} = args
+  up
+
+# and they are the listing's
+law names.own:
+  for up: Bool
+  for +listing: W.Listing
+  {names.held(listing, names.of(up, listing)) == names.of(up, listing) : Maybe<&2, P.Fronts>}
+
+def names.own(up, listing):
+  match up:
+    case True{}:
+      {==}
+    case False{}:
+      {==}
 
 # the World alone
 def world(hw: World) -> W.World:
-  World{args, ledger, listing, hs, ups} = hw
+  World{args, ledger, listing, _names, _read, hs, ups} = hw
   W.World{args, ledger, listing, replies(hs), ups}
 
 # a World, its answers as they come
 def start(world: W.World) -> World:
-  W.World{args, ledger, listing, rs, ups} = world
-  World{args, ledger, listing, all(rs), ups}
+  W.World{+args, ledger, +listing, rs, ups} = world
+  +up = args.up(args)
+  World{args, ledger, listing, names.of(up, listing), names.own(up, listing), all(rs), ups}
 
 # the World with more answers in it
 def more(hw: World, more: List<&2, Heard>, us: List<&2, Up.Reply>) -> World:
-  World{args, ledger, listing, hs, ups} = hw
-  World{args, ledger, listing, List.append(&2, Heard, hs, more), List.append(&2, Up.Reply, ups, us)}
+  World{args, ledger, listing, names, read, hs, ups} = hw
+  World{args, ledger, listing, names, read, List.append(&2, Heard, hs, more), List.append(&2, Up.Reply, ups, us)}
 
 # the answers to the upgrade's own trees, which come before the others
 def trees(+nx: Up.Next) -> List<&2, W.Reply>:
   W.laid.replies(Up.next.trees(nx), W.next.origins(nx), W.next.hub(nx))
 
 # what a round still asks (`P.open.of`)
-def open(+here: String, +nx: Up.Next, listing: W.Listing, hs: List<&2, Heard>) -> P.Open:
-  P.open.stop(String.is_empty(Up.next.stop(nx)), here, Up.next.model(nx), W.listing.of(nx, listing),
+def open.with(
+  +held: Maybe<&2, P.Fronts>,
+  +here: String,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  hs: List<&2, Heard>
+) -> P.Open:
+  +moved = W.listing.of(nx, listing)
+  P.open.stop.with(P.fronts.or(held, moved), String.is_empty(Up.next.stop(nx)), here, Up.next.model(nx), moved,
     List.append(&2, W.Judged, P.lean(P.scan(trees(nx))), scan(hs)))
 
+# and with the names read here
+def open(+here: String, +nx: Up.Next, +listing: W.Listing, hs: List<&2, Heard>) -> P.Open:
+  open.with(None{}, here, nx, listing, hs)
+
 # the lock decided over the answers judged, the upgrade's own trees' in front
-def doc.judged(+nx: Up.Next, listing: W.Listing, first: List<&2, W.Judged>, ls: List<&2, W.Judged>) -> P.Doc:
-  P.decide(W.Inputs{Up.next.model(nx), Up.next.stop(nx), W.listing.of(nx, listing),
+def doc.judged.with(
+  +held: Maybe<&2, P.Fronts>,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  first: List<&2, W.Judged>,
+  ls: List<&2, W.Judged>
+) -> P.Doc:
+  +moved = W.listing.of(nx, listing)
+  P.decide.with(P.fronts.or(held, moved), W.Inputs{Up.next.model(nx), Up.next.stop(nx), moved,
     List.append(&2, W.Judged, P.lean(first), ls)})
 
+# and with the names read here
+def doc.judged(+nx: Up.Next, +listing: W.Listing, first: List<&2, W.Judged>, ls: List<&2, W.Judged>) -> P.Doc:
+  doc.judged.with(None{}, nx, listing, first, ls)
+
 # and the plan
-def plan.judged(
+def plan.judged.with(
+  +held: Maybe<&2, P.Fronts>,
   +nx: Up.Next,
-  listing: W.Listing,
+  +listing: W.Listing,
   cs: List<&2, String>,
   +first: List<&2, W.Judged>,
   jd: Judged
 ) -> P.Plan:
   Judged{js, ls} = jd
-  P.made(nx, cs, List.append(&2, W.Judged, first, js), doc.judged(nx, listing, first, ls))
+  P.made(nx, cs, List.append(&2, W.Judged, first, js), doc.judged.with(held, nx, listing, first, ls))
+
+# and with the names read here
+def plan.judged(
+  +nx: Up.Next,
+  +listing: W.Listing,
+  cs: List<&2, String>,
+  +first: List<&2, W.Judged>,
+  jd: Judged
+) -> P.Plan:
+  plan.judged.with(None{}, nx, listing, cs, first, jd)
 
 # the answers to the upgrade's own trees, judged
 def trees.judged(+nx: Up.Next) -> List<&2, W.Judged>:
   W.judge(W.next.origins(nx), W.next.hub(nx), trees(nx))
 
 # the plan (`P.plan.of`)
-def plan(+nx: Up.Next, listing: W.Listing, +hs: List<&2, Heard>) -> P.Plan:
-  plan.judged(nx, listing, P.fetched(List.append(&2, W.Reply, trees(nx), replies(hs))), trees.judged(nx),
+def plan.with(+held: Maybe<&2, P.Fronts>, +nx: Up.Next, +listing: W.Listing, +hs: List<&2, Heard>) -> P.Plan:
+  plan.judged.with(held, nx, listing, P.fetched(List.append(&2, W.Reply, trees(nx), replies(hs))), trees.judged(nx),
     judge(W.next.origins(nx), W.next.hub(nx), hs))
 
-def step.names(names: List<&2, W.Ask>, +nx: Up.Next, listing: W.Listing, +hs: List<&2, Heard>) -> P.Step:
+# and with the names read here
+def plan(+nx: Up.Next, +listing: W.Listing, +hs: List<&2, Heard>) -> P.Plan:
+  plan.with(None{}, nx, listing, hs)
+
+def step.names.with(
+  +held: Maybe<&2, P.Fronts>,
+  names: List<&2, W.Ask>,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  +hs: List<&2, Heard>
+) -> P.Step:
   match names:
     case []:
-      P.Run{plan(nx, listing, hs)}
+      P.Run{plan.with(held, nx, listing, hs)}
     case h <> t:
       P.Asking{[], [], h <> t}
 
-def step.pkgs(
+# and with the names read here
+def step.names(names: List<&2, W.Ask>, +nx: Up.Next, +listing: W.Listing, +hs: List<&2, Heard>) -> P.Step:
+  step.names.with(None{}, names, nx, listing, hs)
+
+def step.pkgs.with(
+  +held: Maybe<&2, P.Fronts>,
   asks: List<&2, W.Ask>,
   names: List<&2, W.Ask>,
   +nx: Up.Next,
-  listing: W.Listing,
+  +listing: W.Listing,
   +hs: List<&2, Heard>
 ) -> P.Step:
   match asks:
     case []:
-      step.names(names, nx, listing, hs)
+      step.names.with(held, names, nx, listing, hs)
     case h <> t:
       P.Asking{h <> t, [], names}
 
-def step.open(open: P.Open, +nx: Up.Next, listing: W.Listing, +hs: List<&2, Heard>) -> P.Step:
-  P.Open{pkgs, names} = open
-  step.pkgs(pkgs, names, nx, listing, hs)
+# and with the names read here
+def step.pkgs(
+  asks: List<&2, W.Ask>,
+  names: List<&2, W.Ask>,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  +hs: List<&2, Heard>
+) -> P.Step:
+  step.pkgs.with(None{}, asks, names, nx, listing, hs)
 
-def step.ups(
+def step.open.with(
+  +held: Maybe<&2, P.Fronts>,
+  open: P.Open,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  +hs: List<&2, Heard>
+) -> P.Step:
+  P.Open{pkgs, names} = open
+  step.pkgs.with(held, pkgs, names, nx, listing, hs)
+
+# and with the names read here
+def step.open(open: P.Open, +nx: Up.Next, +listing: W.Listing, +hs: List<&2, Heard>) -> P.Step:
+  step.open.with(None{}, open, nx, listing, hs)
+
+def step.ups.with(
+  +held: Maybe<&2, P.Fronts>,
   ups: List<&2, Up.Ask>,
   +here: String,
   +nx: Up.Next,
@@ -333,19 +454,35 @@ def step.ups(
 ) -> P.Step:
   match ups:
     case []:
-      step.open(open(here, nx, listing, hs), nx, listing, hs)
+      step.open.with(held, open.with(held, here, nx, listing, hs), nx, listing, hs)
     case h <> t:
       P.Asking{[], P.queries(here, h <> t), []}
 
+# and with the names read here
+def step.ups(
+  ups: List<&2, Up.Ask>,
+  +here: String,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  +hs: List<&2, Heard>
+) -> P.Step:
+  step.ups.with(None{}, ups, here, nx, listing, hs)
+
 # what the interpreter does next (`P.step`)
 def step(hw: World) -> P.Step:
-  World{+args, +ledger, +listing, +hs, ups} = hw
+  World{+args, +ledger, +listing, _names, _read, +hs, ups} = hw
   +nx = W.next(args, ledger, ups)
   step.ups(Up.next.asks(nx), W.here.of(args), nx, listing, hs)
 
+# `step` from the names the World holds (laws/LockReadsNamesOnce.bend)
+def step.fronted(hw: World) -> P.Step:
+  World{+args, +ledger, +listing, names, _read, +hs, ups} = hw
+  +nx = W.next(args, ledger, ups)
+  step.ups.with(P.fronts.moved(Up.next.swaps(nx), names), Up.next.asks(nx), W.here.of(args), nx, listing, hs)
+
 # what a World still asks (`P.open`)
 def asked(hw: World) -> P.Open:
-  World{+args, +ledger, listing, hs, ups} = hw
+  World{+args, +ledger, listing, _names, _read, hs, ups} = hw
   open(W.here.of(args), W.next(args, ledger, ups), listing, hs)
 
 def decided.judged(+nx: Up.Next, listing: W.Listing, jd: Judged) -> P.Doc:
@@ -354,6 +491,6 @@ def decided.judged(+nx: Up.Next, listing: W.Listing, jd: Judged) -> P.Doc:
 
 # what a lock decides on a World (`P.decided`)
 def decided(hw: World) -> P.Doc:
-  World{+args, +ledger, listing, hs, ups} = hw
+  World{+args, +ledger, listing, _names, _read, hs, ups} = hw
   +nx = W.next(args, ledger, ups)
   decided.judged(nx, listing, judge(W.next.origins(nx), W.next.hub(nx), hs))

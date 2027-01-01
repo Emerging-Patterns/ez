@@ -123,6 +123,7 @@ import ./proofs/LockNamesHub.bend as PLockNamesHub
 import ./proofs/LockNamesPackagesOfTwoCommits.bend as PLockNamesPackagesOfTwoCommits
 import ./proofs/LockPinsReadBack.bend as PLockPinsReadBack
 import ./proofs/LockReadsSourceFronts.bend as PLockReadsSourceFronts
+import ./proofs/LockReadsNamesOnce.bend as PLockReadsNamesOnce
 import ./proofs/LockRecordsItsPins.bend as PLockRecordsItsPins
 import ./proofs/LockReproducible.bend as PLockReproducible
 import ./proofs/LockWalksOnceARound.bend as PLockWalksOnceARound
