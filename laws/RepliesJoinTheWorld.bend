@@ -63,8 +63,9 @@ law publish_replies_join:
   for ledger: Maybe<&2, Book.Book>
   for replies: List<&2, PW.Reply>
   for rs: List<&2, PW.Reply>
-  {PW.more(PW.World{here, ledger, replies}, rs)
-    == PW.World{here, ledger, List.append(&2, PW.Reply, replies, rs)} : PW.World}
+  for version: Maybe<&2, String>
+  {PW.more(PW.World{here, ledger, replies, version}, rs)
+    == PW.World{here, ledger, List.append(&2, PW.Reply, replies, rs), version} : PW.World}
 
 # LAW: `ez tool` adds its own answers and git's after the ones the World
 # held, each to its own list

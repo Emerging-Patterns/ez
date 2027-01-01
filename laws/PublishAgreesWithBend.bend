@@ -143,6 +143,7 @@ law pub_reports_hash:
   for +here: String
   for +text: Book.Book
   for +rs: List<&2, PW.Reply>
+  for +v: Maybe<&2, String>
   for +n: String
   for +e: String
   for +b: String
@@ -152,7 +153,8 @@ law pub_reports_hash:
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
   for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
-  for u: {PP.naming(pa, pv) == PP.ByHash{} : PP.Named}
-  for ok: {PP.succeeds(PW.World{here, Some{text}, rs}) == True{} : Bool}
-  {P.said(PP.plan(PW.World{here, Some{text}, rs})) == [PP.hash(PW.World{here, Some{text}, rs}),
-    Git.import.line(PP.hash(PW.World{here, Some{text}, rs}), PP.at(PW.World{here, Some{text}, rs}))] : List<&2, String>}
+  for u: {PP.publishing(pa, pv, v) == PP.ByHash{} : PP.Named}
+  for ok: {PP.succeeds(PW.World{here, Some{text}, rs, v}) == True{} : Bool}
+  {P.said(PP.plan(PW.World{here, Some{text}, rs, v})) == [PP.hash(PW.World{here, Some{text}, rs, v}),
+    Git.import.line(PP.hash(PW.World{here, Some{text}, rs, v}), PP.at(PW.World{here, Some{text}, rs, v}))] : List<&2,
+      String>}

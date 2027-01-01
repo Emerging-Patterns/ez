@@ -7,4 +7,5 @@ import ../src/pub/plan.bend as PP
 law pub_needs_ledger:
   for +here: String
   for rs: List<&2, PW.Reply>
-  {PP.stops(PW.World{here, None{}, rs}) == True{} : Bool}
+  for +v: Maybe<&2, String>
+  {PP.stops(PW.World{here, None{}, rs, v}) == True{} : Bool}

@@ -44,13 +44,13 @@ def quiet_pub(v, _w):
 def Laws.pub_refusal_writes_nothing(w, _r):
   quiet_pub(PP.decide(w), w)
 
-def Laws.pub_misnamed_writes_nothing(here, text, rs, n, e, b, h, pa, pv, ds, ts, why, g, u):
+def Laws.pub_misnamed_writes_nothing(here, text, rs, v, n, e, b, h, pa, pv, ds, ts, why, g, u):
   %Equal.sym(M.Read, Book.read(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
-    : {PP.plan.v(PP.decide.led(PP.led.read(_), PW.World{here, Some{text}, rs}), PW.World{here, Some{text},
-      rs}) == P.Plan{[], P.Refused{why}} : P.Plan}
-  %Equal.sym(PP.Named, PP.naming(pa, pv), PP.Unnamed{why}, u)
+    : {PP.plan.v(PP.decide.led(PP.led.read(_, v), PW.World{here, Some{text}, rs, v}), PW.World{here, Some{text},
+      rs, v}) == P.Plan{[], P.Refused{why}} : P.Plan}
+  %Equal.sym(PP.Named, PP.publishing(pa, pv, v), PP.Unnamed{why}, u)
     : {PP.plan.v(PP.decide.led(PP.led.named(Bool.pick(String, String.is_empty(e), "main.bend", e), _), PW.World{here,
-      Some{text}, rs}), PW.World{here, Some{text}, rs}) == P.Plan{[], P.Refused{why}} : P.Plan}
+      Some{text}, rs, v}), PW.World{here, Some{text}, rs, v}) == P.Plan{[], P.Refused{why}} : P.Plan}
   {==}
 
 # LAW: a verdict that sends nothing has a plan with no effect

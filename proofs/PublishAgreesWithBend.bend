@@ -353,6 +353,7 @@ law called_hash:
   for +here: String
   for +text: Book.Book
   for +rs: List<&2, PW.Reply>
+  for +v: Maybe<&2, String>
   for +n: String
   for +e: String
   for +b: String
@@ -362,26 +363,28 @@ law called_hash:
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
   for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
-  for u: {PP.naming(pa, pv) == PP.ByHash{} : PP.Named}
-  {PP.called(PW.World{here, Some{text}, rs}) == PP.hash(PW.World{here, Some{text}, rs}) : String}
+  for u: {PP.publishing(pa, pv, v) == PP.ByHash{} : PP.Named}
+  {PP.called(PW.World{here, Some{text}, rs, v}) == PP.hash(PW.World{here, Some{text}, rs, v}) : String}
 
-def called_hash(here, text, rs, n, e, b, h, pa, pv, ds, ts, g, u):
+def called_hash(here, text, rs, v, n, e, b, h, pa, pv, ds, ts, g, u):
   %Equal.sym(M.Read, Book.read(text), M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}}, g)
-    : {PP.called.of(PP.named.of(PP.led.read(_)), PP.hash(PW.World{here, Some{text}, rs})) == PP.hash(PW.World{here,
-      Some{text}, rs}) : String}
-  %Equal.sym(PP.Named, PP.naming(pa, pv), PP.ByHash{}, u)
+    : {PP.called.of(PP.named.of(PP.led.read(_, v)), PP.hash(PW.World{here, Some{text}, rs, v}))
+      == PP.hash(PW.World{here,
+      Some{text}, rs, v}) : String}
+  %Equal.sym(PP.Named, PP.publishing(pa, pv, v), PP.ByHash{}, u)
     : {PP.called.of(PP.named.of(PP.led.named(Bool.pick(String, String.is_empty(e), "main.bend", e), _)),
-      PP.hash(PW.World{here, Some{text}, rs})) == PP.hash(PW.World{here, Some{text}, rs}) : String}
+      PP.hash(PW.World{here, Some{text}, rs, v})) == PP.hash(PW.World{here, Some{text}, rs, v}) : String}
   {==}
 
-def Laws.pub_reports_hash(here, text, rs, n, e, b, h, pa, pv, ds, ts, g, u, ok):
-  Equal.trans(List<&2, String>, P.said(PP.plan(PW.World{here, Some{text}, rs})),
-    [PP.hash(PW.World{here, Some{text}, rs}), Git.import.line(PP.called(PW.World{here, Some{text}, rs}),
-      PP.at(PW.World{here, Some{text}, rs}))],
-    [PP.hash(PW.World{here, Some{text}, rs}), Git.import.line(PP.hash(PW.World{here, Some{text}, rs}),
-      PP.at(PW.World{here, Some{text}, rs}))],
-    Laws.pub_reports_ours(PW.World{here, Some{text}, rs}, ok),
+def Laws.pub_reports_hash(here, text, rs, v, n, e, b, h, pa, pv, ds, ts, g, u, ok):
+  Equal.trans(List<&2, String>, P.said(PP.plan(PW.World{here, Some{text}, rs, v})),
+    [PP.hash(PW.World{here, Some{text}, rs, v}), Git.import.line(PP.called(PW.World{here, Some{text}, rs, v}),
+      PP.at(PW.World{here, Some{text}, rs, v}))],
+    [PP.hash(PW.World{here, Some{text}, rs, v}), Git.import.line(PP.hash(PW.World{here, Some{text}, rs, v}),
+      PP.at(PW.World{here, Some{text}, rs, v}))],
+    Laws.pub_reports_ours(PW.World{here, Some{text}, rs, v}, ok),
     Equal.cong(String, List<&2, String>,
-      x => [PP.hash(PW.World{here, Some{text}, rs}), Git.import.line(x, PP.at(PW.World{here, Some{text}, rs}))],
-      PP.called(PW.World{here, Some{text}, rs}), PP.hash(PW.World{here, Some{text}, rs}), called_hash(here, text, rs,
+      x => [PP.hash(PW.World{here, Some{text}, rs, v}), Git.import.line(x, PP.at(PW.World{here, Some{text}, rs, v}))],
+      PP.called(PW.World{here, Some{text}, rs, v}), PP.hash(PW.World{here, Some{text}, rs, v}), called_hash(here,
+      text, rs, v,
         n, e, b, h, pa, pv, ds, ts, g, u)))

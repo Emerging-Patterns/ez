@@ -87,6 +87,14 @@ def spec.lock() -> Shake.Sub:
         "with --upgrade, only this dependency or tool", False{}, None{}, [])
     ], [])
 
+# `ez publish`: the version of a name whose ledger gives none
+def spec.publish() -> Shake.Sub:
+  Shake.sub("publish", "send the entry to the hub, under ez's 0x name",
+    [
+      Shake.opt("version", None{}, Some{"version"},
+        "publish as publish-as at this MAJOR.MINOR.PATCH", False{}, None{}, [])
+    ], [])
+
 # a `tool` subcommand that names a target and may name the entry to build
 def spec.tool.target(+name: String, +about: String) -> Shake.Sub:
   Shake.sub(name, about,
@@ -128,8 +136,7 @@ def spec() -> Shake.Cli:
         ], []),
       Shake.sub("run", "check and run the entry", [], []),
       spec.tool(),
-      Shake.sub("publish", "send the entry to the hub, under ez's 0x name",
-        [], []),
+      spec.publish(),
       Shake.sub("test", "run every */tests/*.bend against its trailer", [], []),
       Shake.sub("prove", "check every PROOF.bend: the proof gate",
         [], []),

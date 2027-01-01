@@ -190,6 +190,7 @@ import ./proofs/PublishNeedsDepsOnHub.bend as PPublishNeedsDepsOnHub
 import ./proofs/PublishNeedsLedger.bend as PPublishNeedsLedger
 import ./proofs/PublishSaysDescription.bend as PPublishSaysDescription
 import ./proofs/PublishUnderName.bend as PPublishUnderName
+import ./proofs/PublishVersionGiven.bend as PPublishVersionGiven
 import ./proofs/PublishedMemberImportedByName.bend as PPublishedMemberImportedByName
 import ./proofs/ReadTextIsBytes.bend as PReadTextIsBytes
 import ./proofs/ReaddKeepsVendor.bend as PReaddKeepsVendor

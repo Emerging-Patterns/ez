@@ -214,6 +214,7 @@ import ./laws/PublishNeedsDepsOnHub.bend as PublishNeedsDepsOnHub
 import ./laws/PublishNeedsLedger.bend as PublishNeedsLedger
 import ./laws/PublishSaysDescription.bend as PublishSaysDescription
 import ./laws/PublishUnderName.bend as PublishUnderName
+import ./laws/PublishVersionGiven.bend as PublishVersionGiven
 import ./laws/PublishedMemberImportedByName.bend as PublishedMemberImportedByName
 import ./laws/ReadTextIsBytes.bend as ReadTextIsBytes
 import ./laws/ReaddKeepsVendor.bend as ReaddKeepsVendor
