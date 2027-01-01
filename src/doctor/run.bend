@@ -138,6 +138,30 @@ def loop(  # noqa: L001 IO driver: the interpreter's loop
     case 1n+f:
       loop.step(Kept.step(back, world), lib, fronts, world, w => loop(f, lib, fronts, back, w))
 
+# the lock's lines once nothing is left to ask, or the asks answered and the
+# loop gone round again
+def judge.step(
+  asks: List<&2, DW.Ask>,
+  +lib: String,
+  world: Kept.World,
+  go: Kept.World -> IO(List<&2, DP.Note>)
+) -> IO(List<&2, DP.Note>):
+  match asks:
+    case []:
+      IO.pure(List<&2, DP.Note>, Kept.lock.judged(world))
+    case h <> t:
+      do IO<List<&2, DP.Note>>:
+        rs : List<&2, DW.Reply> <- answer.all(lib, False{}, h <> t)
+        go(Kept.more(world, rs))
+
+# `ez doctor`'s loop as far as its two lines about the lock, under fuel
+def judge(fuel: Nat, +lib: String, +world: Kept.World) -> IO(List<&2, DP.Note>):  # noqa: L001 IO driver
+  match fuel:
+    case 0n:
+      IO.die(List<&2, DP.Note>, 1, "ez: judging the lock kept asking questions")
+    case 1n+f:
+      judge.step(Kept.lock.wants(world), lib, world, w => judge(f, lib, w))
+
 # a variable's text, "" when it is unset
 def var(name: String) -> IO(String):  # noqa: L001 IO: reads an environment variable
   do IO<String>:

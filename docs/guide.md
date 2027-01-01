@@ -990,7 +990,18 @@ made before the upload is made first:
 3. the walk from the entry makes a package;
 4. git tracks every file of that package, unchanged (`git ls-files -v` tag
    `H`), so an ignored file is refused too;
-5. every hub package the package imports is on the hub.
+5. `ez lock` would leave the lock as it is;
+6. every hub package the package imports is on the hub.
+
+The fifth is what `ez doctor` says of the lock, over the whole workspace in a
+workspace: checks and builds read the lock, so with a stale one they looked at
+other packages than the ones the files import now. It asks no network, and so
+needs the locked packages under `BEND_LIB`, which `ez fetch` lays:
+
+```
+ez: the lock is not as ez lock would leave it, so what was checked may not be what would be sent. Nothing was sent; run ez lock, or what a line below says:
+  ez.lock.toml: out of date with ez.toml and the sources; run ez lock
+```
 
 For the last check ez reads the hub imports of the package's files, each
 `0x<hash>/...` and each `<name>@<version>/...`, and asks the hub the ledger
@@ -1194,7 +1205,7 @@ From any member:
 | `ez doctor` | every member, and the root's lock |
 | `ez add`, `ez remove` | the member's own ledger, then the root's `ez.lock.toml` |
 | `ez check`, `ez build`, `ez run` | the member's own entry, with `BEND_LIB` at the root's `.ez/lib` |
-| `ez publish` | the member's own package, judged against the root's lock |
+| `ez publish` | the member's own package, judged against the root's lock, which has to be current |
 | `ez tool run`, `install`, `upgrade`, `sync` | the pins of the root's ledger and every member's, and the root's lock |
 
 The tool commands read every pin of the workspace from its root or any

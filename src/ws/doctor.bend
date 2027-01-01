@@ -46,6 +46,16 @@ def joint(jj: J.Joint, +book: Book.Book, +fs: List<&2, J.Found>) -> Doctored:
     case J.Joint{mm}:
       Doctored{Some{Book.alone(Rend.show(mm))}, Back{book, fs, ""}}
 
+# why the joint ledger could not be made, as a line about the lock, which is
+# not checked then
+def refused(back: Back) -> List<&2, DP.Note>:
+  match back:
+    case Alone{}:
+      []
+    case Back{_book, _found, +why}:
+      Bool.pick(List<&2, DP.Note>, String.is_empty(why), [],
+        [DP.Note{True{}, DW.lockfile() ++ ": not checked, since ez lock refuses here: " ++ why}])
+
 # ---------------------------------------------------------------------------
 # each member's own files
 

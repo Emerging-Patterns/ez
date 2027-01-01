@@ -796,6 +796,30 @@ def hub_lock(need, got, w, s):
     case True{}:
       hub_lock.got(got, w, s)
 
+# LAW: so is one past the lock's judgement
+law hub_fit:
+  for got: PW.Heard
+  for +w: PW.World
+  for s: {PP.sends.v(PP.decide.fit(got, w)) == True{} : Bool}
+  {PP.on.hub(w) == True{} : Bool}
+
+def hub_fit(got, w, s):
+  match got:
+    case PW.Open{}:
+      Eq.bit.absurd(&2, {PP.on.hub(w) == True{} : Bool}, s)
+    case PW.Heard{a}:
+      match a:
+        case PW.Unfit{lines}:
+          match lines:
+            case []:
+              hub_lock(PP.any(PP.nvs(w)), PW.heard(w, PW.Lock{}), w, s)
+            case _h <> _t:
+              Eq.bit.absurd(&2, {PP.on.hub(w) == True{} : Bool}, s)
+        case PW.Told{_t}:
+          Eq.bit.absurd(&2, {PP.on.hub(w) == True{} : Bool}, s)
+        case PW.Ran{_ok, _text}:
+          Eq.bit.absurd(&2, {PP.on.hub(w) == True{} : Bool}, s)
+
 law hub_kept:
   for k: PP.Kept
   for +w: PW.World
@@ -805,7 +829,7 @@ law hub_kept:
 def hub_kept(k, w, s):
   match k:
     case PP.Kept{}:
-      hub_lock(PP.any(PP.nvs(w)), PW.heard(w, PW.Lock{}), w, s)
+      hub_fit(PW.heard(w, PW.Judged{}), w, s)
     case PP.Stray{_path}:
       Eq.bit.absurd(&2, {PP.on.hub(w) == True{} : Bool}, s)
     case PP.KeptWait{}:

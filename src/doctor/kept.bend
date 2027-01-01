@@ -269,6 +269,32 @@ def head(kw: World) -> List<&2, DP.Note>:
   DP.head.lines(DP.ledger.seen(DW.read.of(ledger)), cc, lib, locked, names, replies(ks),
     fresh.notes(text, ledger, lock, ks))
 
+# the questions the two lines about the lock still leave open: the lock
+# check's own, and nothing of the toolchain or BEND_LIB's listing, which they
+# do not read
+def lock.wants(kw: World) -> List<&2, DW.Ask>:
+  World{_cc, _lib, +ledger, +lock, +ks} = kw
+  Lock{+text, _locked, _names, _came, _is_locked, _is_names, _is_came} = lock
+  DP.open(trees.of(text, ledger, lock, ks), replies(ks))
+
+# what doctor says of the lock: what it amounts to, and whether it is the one
+# `ez lock` would write (`DP.lock.note`, `DP.checked`). `ez publish` refuses
+# on a wrong one of these (`lines.wrong`, laws/PublishNeedsCurrentLock.bend).
+def lock.judged(kw: World) -> List<&2, DP.Note>:
+  World{_cc, _lib, +ledger, +lock, +ks} = kw
+  Lock{+text, +locked, _names, _came, _is_locked, _is_names, _is_came} = lock
+  DP.lock.note(DP.deps.count(DP.ledger.seen(DW.read.of(ledger))), locked) <> fresh.notes(text, ledger, lock, ks)
+
+# the lines among notes that say something is wrong, indented as a refusal
+# lists them
+def lines.wrong(ns: List<&2, DP.Note>) -> List<&2, String>:
+  match ns:
+    case []:
+      []
+    case DP.Note{wrong, text} <> t:
+      +rest = lines.wrong(t)
+      Bool.pick(List<&2, String>, wrong, ("  " ++ text) <> rest, rest)
+
 # `ez doctor`'s plan (`WD.plan`)
 def plan(back: WD.Back, +kw: World) -> P.Plan:
   match back:

@@ -210,6 +210,7 @@ import ./laws/ProgressNamesBriefly.bend as ProgressNamesBriefly
 import ./laws/ProofPassesOnVerdictLine.bend as ProofPassesOnVerdictLine
 import ./laws/PublishAgreesWithBend.bend as PublishAgreesWithBend
 import ./laws/PublishNeedsCleanTree.bend as PublishNeedsCleanTree
+import ./laws/PublishNeedsCurrentLock.bend as PublishNeedsCurrentLock
 import ./laws/PublishNeedsDepsOnHub.bend as PublishNeedsDepsOnHub
 import ./laws/PublishNeedsLedger.bend as PublishNeedsLedger
 import ./laws/PublishSaysDescription.bend as PublishSaysDescription

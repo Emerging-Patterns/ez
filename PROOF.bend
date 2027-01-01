@@ -186,6 +186,7 @@ import ./proofs/ProgressNamesBriefly.bend as PProgressNamesBriefly
 import ./proofs/ProofPassesOnVerdictLine.bend as PProofPassesOnVerdictLine
 import ./proofs/PublishAgreesWithBend.bend as PPublishAgreesWithBend
 import ./proofs/PublishNeedsCleanTree.bend as PPublishNeedsCleanTree
+import ./proofs/PublishNeedsCurrentLock.bend as PPublishNeedsCurrentLock
 import ./proofs/PublishNeedsDepsOnHub.bend as PPublishNeedsDepsOnHub
 import ./proofs/PublishNeedsLedger.bend as PPublishNeedsLedger
 import ./proofs/PublishSaysDescription.bend as PPublishSaysDescription
