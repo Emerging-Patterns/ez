@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.66.0](https://github.com/Emerging-Patterns/ez/compare/v1.65.0...v1.66.0) (2027-01-01)
+
+
+### Features
+
+* publish-as needs no version in ez.toml, ez publish --version says it ([#302](https://github.com/Emerging-Patterns/ez/issues/302)) ([88c05d5](https://github.com/Emerging-Patterns/ez/commit/88c05d5710bed89b97854ff449a68749c704c180))
+
+
+### Bug Fixes
+
+* ez publish refuses while ez.lock.toml is out of date ([#303](https://github.com/Emerging-Patterns/ez/issues/303)) ([c01ff2e](https://github.com/Emerging-Patterns/ez/commit/c01ff2e5831bd49eab4437b3515f972387f17c88))
+
+
+### Performance Improvements
+
+* ez lock reads what the sources import once, not every round ([#300](https://github.com/Emerging-Patterns/ez/issues/300)) ([406d6cb](https://github.com/Emerging-Patterns/ez/commit/406d6cbbdc81a3853a4890abb478de44b83b220f))
+
 ## [1.65.0](https://github.com/Emerging-Patterns/ez/compare/v1.64.0...v1.65.0) (2027-01-01)
 
 
