@@ -15,7 +15,7 @@ Build `ez` from the Bend hub (published as `ezx`). Create `t.bend`:
 <!-- x-release-please-start-version -->
 
 ```bend
-import ezx@1.65.0.0/main.bend as Ez
+import ezx@1.66.0.0/main.bend as Ez
 
 def main() -> IO(Unit):
   Ez.main()
