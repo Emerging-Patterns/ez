@@ -775,14 +775,42 @@ def step(+back: Back, +world: LW.World) -> LP.Step:
   +why = stale(back, world)
   step.plain(String.is_empty(why), why, plans.on(back, world))
 
+# `step.plain` from the names the listing gives
+def step.plain.fronted(fine: Bool, +why: String, +fr: LP.Fronts, +world: LW.World) -> LP.Step:
+  match fine:
+    case True{}:
+      LP.step.fronted(fr, world)
+    case False{}:
+      LP.Run{refused(why)}
+
+# `step` for an interpreter that holds the names of the World's listing
+# (laws/LockReadsNamesOnce.bend). An upgrade plans on files it rewrites, and
+# reads them again.
+def step.at(up: Bool, +fr: LP.Fronts, +back: Back, +world: LW.World) -> LP.Step:
+  match up:
+    case True{}:
+      step(back, world)
+    case False{}:
+      +why = stale(back, world)
+      step.plain.fronted(String.is_empty(why), why, fr, world)
+
+# a workspace root's step from those names, when the World holds any
+def step.named(names: Maybe<&2, LP.Fronts>, +back: Back, +world: LW.World) -> LP.Step:
+  match names:
+    case None{}:
+      step(back, world)
+    case Some{fr}:
+      step.at(LW.args.upgrade(world), fr, back, world)
+
 # the same step, from answers whose checks are not made again. A workspace
 # root's goes over the World alone.
 def step.heard(back: Back, hw: H.World) -> LP.Step:
   match back:
     case Alone{}:
-      H.step(hw)
+      H.step.fronted(hw)
     case Back{book, spec, fs, lock}:
-      step(Back{book, spec, fs, lock}, H.world(hw))
+      H.World{args, ledger, listing, names, _read, hs, ups} = hw
+      step.named(names, Back{book, spec, fs, lock}, LW.World{args, ledger, listing, H.replies(hs), ups})
 
 # the plan the interpreter runs when a step says to run one: that plan, which
 # is the command's own for a project of its own (laws/StepRunsThePlan.bend).
@@ -810,9 +838,8 @@ def kept.heard(kp: Kept, hw: H.World) -> H.World:
     case Unkept{}:
       hw
     case Kept{+jj, files, seeds, _edits}:
-      H.World{args, ledger, _listing, hs, ups} = hw
-      H.World{args, J.joint.book(jj, ledger), LW.Listed{files},
-        List.append(&2, H.Heard, hs, H.all(seeds)), ups}
+      H.World{args, ledger, _listing, _names, _read, hs, ups} = hw
+      H.world.bare(args, J.joint.book(jj, ledger), LW.Listed{files}, List.append(&2, H.Heard, hs, H.all(seeds)), ups)
 
 # the World `ez lock` plans on, from what was kept
 def plans.kept(kp: Kept, back: Back, +world: LW.World) -> LW.World:
@@ -828,7 +855,7 @@ def step.kept(kp: Kept, back: Back, hw: H.World) -> LP.Step:
     case Unkept{}:
       step.heard(back, hw)
     case Kept{jj, files, seeds, edits}:
-      H.step(kept.heard(Kept{jj, files, seeds, edits}, hw))
+      H.step.fronted(kept.heard(Kept{jj, files, seeds, edits}, hw))
 
 # an upgrade's plan from the step's own, which is the lock planner's on the
 # World kept: the ledgers written back in place of the joint one, behind the

@@ -10,6 +10,10 @@ import ../src/lock/plan.bend as P
 import ../src/lock/heard.bend as H
 import ../src/ws/up.bend as U
 import ../laws/LockChecksTreesOnce.bend as Laws
+import ../laws/LockReadsNamesOnce.bend as Once
+import ./LockReadsNamesOnce.bend as POnce
+import ./lemmas/NamesGiven.bend as Given
+import ./lemmas/RootNamesGiven.bend as Root
 
 # ---------------------------------------------------------------------------
 # reading a tree
@@ -461,13 +465,20 @@ def ups_same(ups, here, nx, listing, hs):
 
 def Laws.kept_checks_step(back, hw):
   match back:
-    case U.Back{_book, _spec, _fs, _lock}:
-      {==}
+    case U.Back{+book, +spec, +fs, +lock}:
+      match hw:
+        case H.World{+args, +ledger, +listing, +names, sure, +hs, +ups}:
+          Root.root_named(names, book, spec, fs, lock, args, ledger, listing, H.replies(hs), ups,
+            Given.own(names, listing, sure))
     case U.Alone{}:
       match hw:
-        case H.World{+args, +ledger, +listing, +hs, +ups}:
+        case H.World{+args, +ledger, +listing, +names, sure, +hs, +ups}:
           +nx = W.next(args, ledger, ups)
-          ups_same(Up.next.asks(nx), W.here.of(args), nx, listing, hs)
+          Equal.trans(P.Step, H.step.fronted(H.World{args, ledger, listing, names, sure, hs, ups}),
+            H.step(H.World{args, ledger, listing, names, sure, hs, ups}),
+            P.step(W.World{args, ledger, listing, H.replies(hs), ups}),
+            Once.heard_step_given(H.World{args, ledger, listing, names, sure, hs, ups}),
+            ups_same(Up.next.asks(nx), W.here.of(args), nx, listing, hs))
 
 # ---------------------------------------------------------------------------
 # the rounds
@@ -525,7 +536,7 @@ def replies_append(xs, ys):
 
 def Laws.kept_checks_grow(hw, hs, us):
   match hw:
-    case H.World{+args, +ledger, +listing, +old, +ups}:
+    case H.World{+args, +ledger, +listing, _names, _sure, +old, +ups}:
       Equal.cong(List<&2, W.Reply>, W.World,
         xs => W.World{args, ledger, listing, xs, List.append(&2, Up.Reply, ups, us)},
         H.replies(List.append(&2, H.Heard, old, hs)), List.append(&2, W.Reply, H.replies(old), H.replies(hs)),
@@ -536,12 +547,12 @@ def Laws.kept_checks_grow(hw, hs, us):
 
 def Laws.kept_checks_ask(hw):
   match hw:
-    case H.World{+args, +ledger, +listing, +hs, +ups}:
+    case H.World{+args, +ledger, +listing, _names, _sure, +hs, +ups}:
       open_same(W.here.of(args), W.next(args, ledger, ups), listing, hs)
 
 def Laws.kept_checks_decide(hw):
   match hw:
-    case H.World{+args, +ledger, +listing, +hs, +ups}:
+    case H.World{+args, +ledger, +listing, _names, _sure, +hs, +ups}:
       +nx = W.next(args, ledger, ups)
       +orgs = W.next.origins(nx)
       +hub = W.next.hub(nx)

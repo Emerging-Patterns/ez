@@ -163,8 +163,8 @@ def lock.heard(lock: Lock) -> H.Heard:
 
 # that World, over the sources git listed
 def relock(ledger: Maybe<&2, Book.Book>, +lock: Lock, +ks: List<&2, Reply>, fs: List<&2, W.Source>) -> H.World:
-  H.World{W.Args{False{}, "", ""}, Al.ledger(ledger, lock.came(lock)), W.Listed{P.sift(fs)},
-    List.append(&2, H.Heard, trees(ks), lock.heard(lock) <> H.all(DP.held(replies(ks)))), []}
+  H.world.bare(W.Args{False{}, "", ""}, Al.ledger(ledger, lock.came(lock)), W.Listed{P.sift(fs)},
+    List.append(&2, H.Heard, trees(ks), lock.heard(lock) <> H.all(DP.held(replies(ks)))), [])
 
 # ---------------------------------------------------------------------------
 # the step

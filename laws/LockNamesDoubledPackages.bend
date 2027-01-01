@@ -385,11 +385,13 @@ law doctor_says_all:
   for +args: W.Args
   for +ledger: Maybe<&2, Book.Book>
   for +fs: W.Listing
+  for read: Maybe<&2, P.Fronts>
+  for sure: {H.names.held(fs, read) == read : Maybe<&2, P.Fronts>}
   for +hs: List<&2, H.Heard>
   for +ups: List<&2, LU.Reply>
   for +ns: List<&2, L.Name>
   for names: {V.known(L.ledger.names(DW.read.of(ledger)), locked) == ns : List<&2, L.Name>}
-  {Said.relocked(locked, H.World{args, ledger, fs, hs, ups})
+  {Said.relocked(locked, H.World{args, ledger, fs, read, sure, hs, ups})
     == List.append(&2, String, V.lines(V.doubles(V.versions(ns, P.listing.files(fs), _u => H.scan(hs)),
       DW.read.of(ledger), ns, None{}), V.naming(DW.read.of(ledger), ns)), B.lines(B.all(V.deps(DW.read.of(ledger)))))
     : List<&2, String>}

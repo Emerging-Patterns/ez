@@ -26,6 +26,8 @@ import ./StepRunsThePlan.bend as Runs
 import ../laws/LockChecksTreesOnce.bend as Heard
 import ../laws/StepRunsThePlan.bend as Steps
 import ../laws/WorkspaceUpgradeKeptOnce.bend as Laws
+import ../laws/LockReadsNamesOnce.bend as Once2
+import ./LockReadsNamesOnce.bend as POnce2
 
 # LAW: what a round keeps reads the World's files, whatever else it holds
 law round_reads_files:
@@ -426,7 +428,7 @@ def kept_heard(kp, hw):
       {==}
     case U.Kept{+jj, +files, +seeds, _edits}:
       match hw:
-        case H.World{+args, +ledger, _listing, +hs, +ups}:
+        case H.World{+args, +ledger, _listing, _names, _sure, +hs, +ups}:
           Equal.cong(List<&2, W.Reply>, W.World,
             xs => W.World{args, J.joint.book(jj, ledger), W.Listed{files}, xs, ups},
             H.replies(List.append(&2, H.Heard, hs, H.all(seeds))), List.append(&2, W.Reply, H.replies(hs), seeds),
@@ -444,7 +446,9 @@ law heard_step:
   {H.step(hw) == P.step(H.world(hw)) : P.Step}
 
 def heard_step(hw):
-  Heard.kept_checks_step(U.Alone{}, hw)
+  Equal.trans(P.Step, H.step(hw), H.step.fronted(hw), P.step(H.world(hw)),
+    Equal.sym(P.Step, H.step.fronted(hw), H.step(hw), Once2.heard_step_given(hw)),
+    Heard.kept_checks_step(U.Alone{}, hw))
 
 # LAW: and so the step over what was kept is the lock planner's on the World
 # kept
@@ -492,8 +496,10 @@ def kept_step_of(kp, back, hw, st, n, u, k):
     case U.Unkept{}:
       k
     case U.Kept{+jj, +files, +seeds, +edits}:
-      Equal.trans(P.Step, H.step(U.kept.heard(U.Kept{jj, files, seeds, edits}, hw)), st, U.step(back, H.world(hw)), n,
-        Equal.sym(P.Step, U.step(back, H.world(hw)), st, u))
+      +got = U.kept.heard(U.Kept{jj, files, seeds, edits}, hw)
+      Equal.trans(P.Step, H.step.fronted(got), H.step(got), U.step(back, H.world(hw)), Once2.heard_step_given(got),
+        Equal.trans(P.Step, H.step(got), st, U.step(back, H.world(hw)), n,
+          Equal.sym(P.Step, U.step(back, H.world(hw)), st, u)))
 
 def Laws.kept_step(back, hw):
   match back:
@@ -501,19 +507,20 @@ def Laws.kept_step(back, hw):
       Heard.kept_checks_step(U.Alone{}, hw)
     case U.Back{+book, +spec, +fs, +lock}:
       match hw:
-        case H.World{+args, +ledger, +listing, +hs, +ups}:
+        case H.World{+args, +ledger, +listing, +names, sure, +hs, +ups}:
           match args:
             case W.Args{up, +only, +here}:
               match up:
                 case False{}:
                   Heard.kept_checks_step(U.Back{book, spec, fs, lock},
-                    H.World{W.Args{False{}, only, here}, ledger, listing, hs, ups})
+                    H.World{W.Args{False{}, only, here}, ledger, listing, names, sure, hs, ups})
                 case True{}:
-                  +h : H.World = H.World{W.Args{True{}, only, here}, ledger, listing, hs, ups}
+                  +h : H.World = H.World{W.Args{True{}, only, here}, ledger, listing, names, sure, hs, ups}
                   +es = U.felt(U.moves.up(H.world(h)), U.keep([], book, fs, lock, H.world(h)))
                   kept_step_of(U.keep(es, book, fs, lock, H.world(h)), U.Back{book, spec, fs, lock}, h,
                     P.step(U.up.world(U.up.with(es, book, fs, lock, H.world(h)))),
-                    kept_step_up(es, book, fs, lock, h), {==}, {==})
+                    kept_step_up(es, book, fs, lock, h), {==},
+                    Heard.kept_checks_step(U.Back{book, spec, fs, lock}, h))
 
 # LAW: a plan refuses when what was decided for it is a refusal
 law made_refuses:

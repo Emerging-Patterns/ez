@@ -33,6 +33,7 @@
 # something the lock records.
 import Base
 import ./world.bend as W
+import ../ledger/upgrade.bend as Led
 import ./up.bend as Up
 import ./lock.bend as L
 import ../ledger/manifest.bend as M
@@ -341,6 +342,14 @@ def listing.files(listing: W.Listing) -> List<&2, W.Source>:
 # what a listing names, none when git could not list it
 def fronts(+listing: W.Listing) -> Fronts:
   Fronts{roots(listing.files(listing)), roots.named(listing.files(listing))}
+
+# the names handed on, or else the listing's, read now
+def fronts.or(held: Maybe<&2, Fronts>, +listing: W.Listing) -> Fronts:
+  match held:
+    case None{}:
+      fronts(listing)
+    case Some{fr}:
+      fr
 
 # the walk from every committed source and every hub tool. A listing git
 # could not give is a walk refused before its first step.
@@ -1716,9 +1725,20 @@ def open.stop(clean: Bool, +here: String, +led: M.Read, +listing: W.Listing, js:
   open.stop.with(fronts(listing), clean, here, led, listing, js)
 
 # what `wants.of` and `names.wants.of` ask, from one walk
-def open.of(+here: String, +nx: Up.Next, listing: W.Listing, replies: List<&2, W.Reply>) -> Open:
-  open.stop(String.is_empty(Up.next.stop(nx)), here, Up.next.model(nx),
-    W.listing.of(nx, listing), lean(scan(W.replies.of(nx, replies))))
+def open.of.with(
+  +held: Maybe<&2, Fronts>,
+  +here: String,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  replies: List<&2, W.Reply>
+) -> Open:
+  +moved = W.listing.of(nx, listing)
+  open.stop.with(fronts.or(held, moved), String.is_empty(Up.next.stop(nx)), here, Up.next.model(nx),
+    moved, lean(scan(W.replies.of(nx, replies))))
+
+# and with the names read here
+def open.of(+here: String, +nx: Up.Next, +listing: W.Listing, replies: List<&2, W.Reply>) -> Open:
+  open.of.with(None{}, here, nx, listing, replies)
 
 # what a World still asks
 def open(world: W.World) -> Open:
@@ -1735,41 +1755,78 @@ def decided(world: W.World) -> Doc:
   decide.lean(W.inputs(world))
 
 # `plan.of`, the walk made on the texts it reads
-def plan.lean(+nx: Up.Next, listing: W.Listing, +replies: List<&2, W.Reply>) -> Plan:
+def plan.lean.with(+held: Maybe<&2, Fronts>, +nx: Up.Next, +listing: W.Listing, +replies: List<&2, W.Reply>) -> Plan:
   +js = W.judged.of(nx, replies)
+  +moved = W.listing.of(nx, listing)
   made(nx, fetched(W.replies.of(nx, replies)), js,
-    decide(W.Inputs{Up.next.model(nx), Up.next.stop(nx), W.listing.of(nx, listing), lean(js)}))
+    decide.with(fronts.or(held, moved), W.Inputs{Up.next.model(nx), Up.next.stop(nx), moved, lean(js)}))
+
+# and with the names read here
+def plan.lean(+nx: Up.Next, +listing: W.Listing, +replies: List<&2, W.Reply>) -> Plan:
+  plan.lean.with(None{}, nx, listing, replies)
 
 # the package questions still open, or the name questions, or the plan once
 # there are none
-def step.names(names: List<&2, W.Ask>, +nx: Up.Next, listing: W.Listing, replies: List<&2, W.Reply>) -> Step:
+def step.names.with(
+  +held: Maybe<&2, Fronts>,
+  names: List<&2, W.Ask>,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  replies: List<&2, W.Reply>
+) -> Step:
   match names:
     case []:
-      Run{plan.lean(nx, listing, replies)}
+      Run{plan.lean.with(held, nx, listing, replies)}
     case h <> t:
       Asking{[], [], h <> t}
 
-def step.pkgs(
+# and with the names read here
+def step.names(names: List<&2, W.Ask>, +nx: Up.Next, +listing: W.Listing, replies: List<&2, W.Reply>) -> Step:
+  step.names.with(None{}, names, nx, listing, replies)
+
+def step.pkgs.with(
+  +held: Maybe<&2, Fronts>,
   asks: List<&2, W.Ask>,
   names: List<&2, W.Ask>,
   +nx: Up.Next,
-  listing: W.Listing,
+  +listing: W.Listing,
   replies: List<&2, W.Reply>
 ) -> Step:
   match asks:
     case []:
-      step.names(names, nx, listing, replies)
+      step.names.with(held, names, nx, listing, replies)
     case h <> t:
       Asking{h <> t, [], names}
 
+# and with the names read here
+def step.pkgs(
+  asks: List<&2, W.Ask>,
+  names: List<&2, W.Ask>,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  replies: List<&2, W.Reply>
+) -> Step:
+  step.pkgs.with(None{}, asks, names, nx, listing, replies)
+
 # a round's questions, or the plan
-def step.open(open: Open, +nx: Up.Next, listing: W.Listing, replies: List<&2, W.Reply>) -> Step:
+def step.open.with(
+  +held: Maybe<&2, Fronts>,
+  open: Open,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  replies: List<&2, W.Reply>
+) -> Step:
   Open{pkgs, names} = open
-  step.pkgs(pkgs, names, nx, listing, replies)
+  step.pkgs.with(held, pkgs, names, nx, listing, replies)
+
+# and with the names read here
+def step.open(open: Open, +nx: Up.Next, +listing: W.Listing, replies: List<&2, W.Reply>) -> Step:
+  step.open.with(None{}, open, nx, listing, replies)
 
 # the upgrade's questions first, since the packages the lock reads depend on
 # where the pins move
-def step.ups(
+def step.ups.with(
+  +held: Maybe<&2, Fronts>,
   ups: List<&2, Up.Ask>,
   +here: String,
   +nx: Up.Next,
@@ -1778,9 +1835,19 @@ def step.ups(
 ) -> Step:
   match ups:
     case []:
-      step.open(open.of(here, nx, listing, replies), nx, listing, replies)
+      step.open.with(held, open.of.with(held, here, nx, listing, replies), nx, listing, replies)
     case h <> t:
       Asking{[], queries(here, h <> t), []}
+
+# and with the names read here
+def step.ups(
+  ups: List<&2, Up.Ask>,
+  +here: String,
+  +nx: Up.Next,
+  +listing: W.Listing,
+  +replies: List<&2, W.Reply>
+) -> Step:
+  step.ups.with(None{}, ups, here, nx, listing, replies)
 
 # what the interpreter does next on a World. The upgrade is decided once per
 # round, and every answer of the round is read from that one decision.
@@ -1788,6 +1855,23 @@ def step(world: W.World) -> Step:
   W.World{+args, +ledger, +listing, +replies, ups} = world
   +nx = W.next(args, ledger, ups)
   step.ups(Up.next.asks(nx), W.here.of(args), nx, listing, replies)
+
+# the names known of the files the lock reads: those of the listing as it was
+# committed, unless the upgrade rewrites its import lines
+def fronts.moved(ss: List<&2, Led.Swap>, held: Maybe<&2, Fronts>) -> Maybe<&2, Fronts>:
+  match ss:
+    case []:
+      held
+    case _h <> _t:
+      None{}
+
+# `step` for an interpreter that read the listing's names once and holds them
+# (laws/LockReadsNamesOnce.bend)
+def step.fronted(+fr: Fronts, world: W.World) -> Step:
+  W.World{+args, +ledger, +listing, +replies, ups} = world
+  +nx = W.next(args, ledger, ups)
+  step.ups.with(fronts.moved(Up.next.swaps(nx), Some{fr}), Up.next.asks(nx), W.here.of(args), nx, listing,
+    replies)
 
 # where a place is
 def place.dir(+lib: String, pl: Place) -> String:
