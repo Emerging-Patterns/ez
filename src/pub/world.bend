@@ -26,12 +26,14 @@ type Ask is Data:
   Upload{entry: String, named: String, says: String}  # `bend <entry> --publish [<named>]`
   Lock{}                    # ez.lock.toml's text
   Hub{url: String}          # `GET <url>`, a url under the ledger's hub
+  Judged{}                  # what `ez doctor` finds wrong with the lock
 
 # the answer to one: the tool commands' answer, or whether a program exited 0
 # and what it printed
 type Answer is Data:
   Told{answer: TW.Answer}
   Ran{ok: Bool, text: String}
+  Unfit{lines: List<&2, String>}
 
 # one question, answered
 type Reply is Data:
@@ -81,6 +83,8 @@ def key(ask: Ask) -> String:
       "lock"
     case Hub{url}:
       "hub " ++ url
+    case Judged{}:
+      "judged"
 
 # an answer looked up, or none yet
 type Heard is Data:

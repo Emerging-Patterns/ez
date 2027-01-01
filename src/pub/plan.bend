@@ -454,6 +454,8 @@ def status.answer(got: PW.Answer) -> Status:
       status.told(t)
     case PW.Ran{_ok, _text}:
       StatusNo{"ez: git was not asked about the project"}
+    case PW.Unfit{_ls}:
+      StatusNo{"ez: git was not asked about the project"}
 
 def status.of(got: PW.Heard) -> Status:
   match got:
@@ -483,6 +485,8 @@ def tree.read(got: PW.Answer, +path: String, rest: K.Tree) -> K.Tree:
     case PW.Told{t}:
       tree.told(t, path, rest)
     case PW.Ran{_ok, _text}:
+      K.tree.gone(rest, path)
+    case PW.Unfit{_ls}:
       K.tree.gone(rest, path)
 
 def tree.tool(ask: TW.Ask, got: PW.Answer, rest: K.Tree) -> K.Tree:
@@ -628,6 +632,8 @@ def kept.answer(got: PW.Answer, +ps: List<&2, String>) -> Kept:
       kept.ran(ok, text, ps)
     case PW.Told{_t}:
       KeptNo{"ez: git was not asked what it tracks"}
+    case PW.Unfit{_ls}:
+      KeptNo{"ez: git was not asked what it tracks"}
 
 def kept.heard(got: PW.Heard, +ps: List<&2, String>) -> Kept:
   match got:
@@ -703,6 +709,8 @@ def agreed.answer(got: PW.Answer, +ours: String) -> Bool:
       Bool.and(ok, agrees(ours, String.lines(text)))
     case PW.Told{_t}:
       False{}
+    case PW.Unfit{_ls}:
+      False{}
 
 def agreed.of(got: PW.Heard, +ours: String) -> Bool:
   match got:
@@ -743,6 +751,8 @@ def why.answer(got: PW.Answer, +words: String, +ours: String) -> String:
     case PW.Ran{ok, text}:
       why.ran(ok, words, ours, text)
     case PW.Told{_t}:
+      "ez: bend was not asked to publish"
+    case PW.Unfit{_ls}:
       "ez: bend was not asked to publish"
 
 def why.of(got: PW.Heard, +words: String, +ours: String) -> String:
@@ -869,6 +879,8 @@ def lock.answer(got: PW.Answer) -> String:
     case PW.Told{t}:
       lock.told(t)
     case PW.Ran{_ok, _text}:
+      ""
+    case PW.Unfit{_ls}:
       ""
 
 def lock.of(got: PW.Heard) -> String:
@@ -1070,6 +1082,8 @@ def seen.answer(one: Probe, got: PW.Answer, +who: String) -> Seen:
       seen.ran(one, ok, text, who)
     case PW.Told{_t}:
       Off{"  " ++ who ++ ": the hub was not asked"}
+    case PW.Unfit{_ls}:
+      Off{"  " ++ who ++ ": the hub was not asked"}
 
 def seen.heard(got: PW.Heard, one: Probe, +who: String) -> Seen:
   match got:
@@ -1228,11 +1242,44 @@ def decide.lock(need: Bool, got: PW.Heard, +world: PW.World) -> Verdict:
         case PW.Heard{_a}:
           decide.hub(hubbed(world), world)
 
+# why a lock `ez lock` would refuse or change is not published from
+def why.unfit(lines: List<&2, String>) -> String:
+  "ez: the lock is not as ez lock would leave it, so what was checked may not be what would be sent. " ++
+    "Nothing was sent; run ez lock, or what a line below says:\n" ++ String.join(lines, "\n")
+
+# a lock judged: something wrong refuses, and nothing wrong goes on to the
+# hub's imports, reading the lock first when the package imports a package by
+# name
+def decide.judged(lines: List<&2, String>, +world: PW.World) -> Verdict:
+  match lines:
+    case []:
+      decide.lock(any(nvs(world)), PW.heard(world, PW.Lock{}), world)
+    case h <> t:
+      Stop{why.unfit(h <> t)}
+
+def decide.answer(got: PW.Answer, +world: PW.World) -> Verdict:
+  match got:
+    case PW.Unfit{lines}:
+      decide.judged(lines, world)
+    case PW.Told{_t}:
+      Stop{"ez: the lock was not judged"}
+    case PW.Ran{_ok, _text}:
+      Stop{"ez: the lock was not judged"}
+
+# what `ez doctor` says of the lock, asked before anything is asked of the hub
+# or sent (laws/PublishNeedsCurrentLock.bend)
+def decide.fit(got: PW.Heard, +world: PW.World) -> Verdict:
+  match got:
+    case PW.Open{}:
+      Pending{[PW.Judged{}]}
+    case PW.Heard{a}:
+      decide.answer(a, world)
+
 # every file of the package tracked, or the first that is not refused
 def decide.kept(kept: Kept, +world: PW.World) -> Verdict:
   match kept:
     case Kept{}:
-      decide.lock(any(nvs(world)), PW.heard(world, PW.Lock{}), world)
+      decide.fit(PW.heard(world, PW.Judged{}), world)
     case Stray{path}:
       Stop{why.stray(path)}
     case KeptWait{}:
@@ -1386,6 +1433,8 @@ def is.upload(ask: PW.Ask) -> Bool:
       False{}
     case PW.Lock{}:
       False{}
+    case PW.Judged{}:
+      False{}
     case PW.Hub{_url}:
       False{}
 
@@ -1412,3 +1461,72 @@ def sends.v(verdict: Verdict) -> Bool:
 # whether `ez publish` gets as far as the upload on a World
 def sends(+world: PW.World) -> Bool:
   sends.v(decide(world))
+
+# whether the World's lock was judged, and nothing in it was wrong
+def fit.answer(got: PW.Answer) -> Bool:
+  match got:
+    case PW.Unfit{lines}:
+      Bool.not(any(lines))
+    case PW.Told{_t}:
+      False{}
+    case PW.Ran{_ok, _text}:
+      False{}
+
+def fit.of(got: PW.Heard) -> Bool:
+  match got:
+    case PW.Open{}:
+      False{}
+    case PW.Heard{a}:
+      fit.answer(a)
+
+# whether a World is fit to be published from: its lock judged, and fine
+def fit(+world: PW.World) -> Bool:
+  fit.of(PW.heard(world, PW.Judged{}))
+
+# whether a question goes to the hub: a GET of it, or the upload
+def to.hub(ask: PW.Ask) -> Bool:
+  match ask:
+    case PW.Hub{_url}:
+      True{}
+    case PW.Upload{_entry, _named, _says}:
+      True{}
+    case PW.ToolAsk{_q}:
+      False{}
+    case PW.Tracked{}:
+      False{}
+    case PW.Lock{}:
+      False{}
+    case PW.Judged{}:
+      False{}
+
+def to.hub.any(asks: List<&2, PW.Ask>) -> Bool:
+  match asks:
+    case []:
+      False{}
+    case h <> t:
+      +rest = to.hub.any(t)
+      Bool.or(to.hub(h), rest)
+
+# whether a verdict asks the hub for something
+def asks.hub.v(verdict: Verdict) -> Bool:
+  match verdict:
+    case Go{}:
+      False{}
+    case Pending{asks}:
+      to.hub.any(asks)
+    case Stop{_why}:
+      False{}
+
+def asks.hub(+world: PW.World) -> Bool:
+  asks.hub.v(decide(world))
+
+# whether a verdict is at the hub or past it: it asks the hub for something,
+# or it has nothing left to check
+def hubward.v(verdict: Verdict) -> Bool:
+  match verdict:
+    case Go{}:
+      True{}
+    case Pending{asks}:
+      to.hub.any(asks)
+    case Stop{_why}:
+      False{}

@@ -271,6 +271,29 @@ def ag_lock(need, got, w, e):
     case True{}:
       ag_lock.got(got, w, e)
 
+law ag_fit:
+  for got: PW.Heard
+  for +w: PW.World
+  for e: {PP.agreed(w) == False{} : Bool}
+  {PP.succeeds.plan(PP.plan.v(PP.decide.fit(got, w), w)) == False{} : Bool}
+
+def ag_fit(got, w, e):
+  match got:
+    case PW.Open{}:
+      {==}
+    case PW.Heard{a}:
+      match a:
+        case PW.Unfit{lines}:
+          match lines:
+            case []:
+              ag_lock(PP.any(PP.nvs(w)), PW.heard(w, PW.Lock{}), w, e)
+            case _h <> _t:
+              {==}
+        case PW.Told{_t}:
+          {==}
+        case PW.Ran{_ok, _text}:
+          {==}
+
 law ag_kept:
   for k: PP.Kept
   for +w: PW.World
@@ -280,7 +303,7 @@ law ag_kept:
 def ag_kept(k, w, e):
   match k:
     case PP.Kept{}:
-      ag_lock(PP.any(PP.nvs(w)), PW.heard(w, PW.Lock{}), w, e)
+      ag_fit(PW.heard(w, PW.Judged{}), w, e)
     case PP.Stray{_path}:
       {==}
     case PP.KeptWait{}:
