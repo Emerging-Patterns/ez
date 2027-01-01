@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.65.0](https://github.com/Emerging-Patterns/ez/compare/v1.64.0...v1.65.0) (2027-01-01)
+
+
+### Bug Fixes
+
+* a lock that cannot be served a member's old hash names the members it can be ([#299](https://github.com/Emerging-Patterns/ez/issues/299)) ([d76d187](https://github.com/Emerging-Patterns/ez/commit/d76d187e3c8ad7f288a6eedfaa3fec44066f6f11))
+* ez add says when it puts another package under a key ([#298](https://github.com/Emerging-Patterns/ez/issues/298)) ([2ee852c](https://github.com/Emerging-Patterns/ez/commit/2ee852c33d86d2b6edf3992956bfac9bc484f09f))
+
+
+### Performance Improvements
+
+* ez lock --upgrade and ez add do less over again in a workspace ([#296](https://github.com/Emerging-Patterns/ez/issues/296)) ([3277ee8](https://github.com/Emerging-Patterns/ez/commit/3277ee861370b9976e194da853129077ce05983c))
+
 ## [1.64.0](https://github.com/Emerging-Patterns/ez/compare/v1.63.0...v1.64.0) (2026-12-31)
 
 
