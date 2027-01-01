@@ -475,6 +475,17 @@ In a workspace, every member that has the replaced version changes with it.
 Without `--rename` the add is refused, so nothing is replaced by accident. To
 keep both, give `--rename` a new name.
 
+When the name goes over to another package, `ez add` says which it was and
+which it is now, and, for an entry the workspace shares, who takes it from
+there:
+
+```
+ez.toml: the workspace's snap was snap@1.6.0.0, now ezjson@1.14.0.0; taken from there by the root, libs/a, libs/b
+```
+
+Another package is another hub name, or another repository or folder. A new
+version or commit of the same one is not said.
+
 In a workspace the move is for every member: see "Workspaces" below.
 
 ### What a refused add leaves
