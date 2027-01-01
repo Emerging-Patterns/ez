@@ -25,6 +25,8 @@ import ../laws/StepRunsThePlan.bend as Ran
 import ./StepRunsThePlan.bend as PStepRunsThePlan
 import ../laws/PlainLockReadsImporters.bend as L1
 import ../laws/AddRoundsPlanOnce.bend as Laws
+import ../laws/WorkspaceAddJoinedOnce.bend as J1
+import ./WorkspaceAddJoinedOnce.bend as PJoinedOnce
 import ./PlainLockReadsImporters.bend as PPlainLockReadsImporters
 
 # ---------------------------------------------------------------------------
@@ -270,6 +272,35 @@ def stepped(ws: Rel.Ws, nx: AP.Next, +world: AR.World) -> AR.Next:
     case Rel.Inside{+root}:
       Rel.add.next.add(nx, root, world)
 
+# LAW: the rounds begin from the add's own lock, though they make the joint
+# ledger it needs once (laws/WorkspaceAddJoinedOnce.bend)
+law locking_made:
+  for +root: Rel.Rooted
+  for +aw: A.World
+  for +listing: W.Listing
+  for +locks: List<&2, W.Reply>
+  {Rd.locking(Rel.Inside{root}, AR.did(aw), AR.World{aw, listing, locks})
+    == Rd.Locking{Rel.add.edit(root, aw), Rel.add.moves(root, aw), AR.added(aw),
+      Rd.begun(Rel.lock.of(Rel.add.ledgers(root, aw), Rel.rooted.moved(root, Rel.add.swaps(root, aw)),
+        List.append(&2, W.Reply, AR.seeds(aw), locks)))} : Rd.At}
+
+def locking_made(root, aw, _listing, locks):
+  +lg = Rel.add.ledgers(root, aw)
+  +own = AR.swaps(aw)
+  +ch = Rel.add.change(root, aw)
+  +xs = List.append(&2, W.Reply, AR.seeds(aw), locks)
+  +tn = Rel.add.turned(root, own, ch, lg)
+  +was = Rel.add.own(root, aw)
+  %J1.turned_moves(root, own, ch, lg)
+    : {Rd.locking(Rel.Inside{root}, AR.did(aw), AR.World{aw, _listing, locks})
+      == Rd.Locking{Rel.add.edit(root, aw), Rel.add.moves.of(root, was, lg, _, AR.dep(aw)), AR.added(aw),
+        Rd.begun(Rel.lock.of(lg, Rel.rooted.moved(root, _), xs))} : Rd.At}
+  %J1.turned_locks(root, own, ch, lg, Rel.rooted.moved(root, Rel.turned.swaps(tn)), xs)
+    : {Rd.locking(Rel.Inside{root}, AR.did(aw), AR.World{aw, _listing, locks})
+      == Rd.Locking{Rel.add.edit(root, aw), Rel.add.moves.of(root, was, lg, Rel.turned.swaps(tn), AR.dep(aw)),
+        AR.added(aw), Rd.begun(_)} : Rd.At}
+  {==}
+
 # LAW: the lock after an add takes the add's step, with every answer it has
 # been given since
 law locking_round:
@@ -299,13 +330,18 @@ def locking_round(ws, aw, listing, locks, rs):
       +xs = List.append(&2, W.Reply, AR.seeds(aw), locks)
       +edit = Rel.add.edit(root, aw)
       +moves = Rel.add.moves(root, aw)
+      %Equal.sym(Rd.At, Rd.locking(Rel.Inside{root}, AR.did(aw), AR.World{aw, listing, locks}),
+          Rd.Locking{edit, moves, AR.added(aw), Rd.begun(Rel.lock.of(lg, rt, xs))}, locking_made(root, aw,
+            listing, locks))
+        : {Rd.round(Rel.Inside{root}, Rd.more.lock(_, rs))
+          == made(Rel.Inside{root}, False{}, AR.World{aw, listing, List.append(&2, W.Reply, locks, rs)}) : AR.Next}
       %Str.list_append_assoc(W.Reply, AR.seeds(aw), locks, rs)
-        : {Rd.round(Rel.Inside{root}, Rd.more.lock(Rd.locking(Rel.Inside{root}, AR.did(aw),
-            AR.World{aw, listing, locks}), rs))
+        : {Rd.round(Rel.Inside{root}, Rd.more.lock(Rd.Locking{edit, moves, AR.added(aw),
+          Rd.begun(Rel.lock.of(lg, rt, xs))}, rs))
           == Rd.round(Rel.Inside{root}, Rd.Locking{edit, moves, AR.added(aw), Rel.lock.of(lg, rt, _)}) : AR.Next}
       %lock_heard(lg, rt, xs, rs)
-        : {Rd.round(Rel.Inside{root}, Rd.more.lock(Rd.locking(Rel.Inside{root}, AR.did(aw),
-            AR.World{aw, listing, locks}), rs))
+        : {Rd.round(Rel.Inside{root}, Rd.more.lock(Rd.Locking{edit, moves, AR.added(aw),
+          Rd.begun(Rel.lock.of(lg, rt, xs))}, rs))
           == Rd.round(Rel.Inside{root}, Rd.Locking{edit, moves, AR.added(aw), _}) : AR.Next}
       begun_round(Rel.Inside{root}, edit, moves, AR.added(aw), Rel.lock.of(lg, rt, xs), rs)
 

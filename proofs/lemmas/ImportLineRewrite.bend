@@ -10,6 +10,7 @@ import ../../laws/RewriteKeepsOtherLines.bend as L2
 import ../../laws/defs/LockInputs.bend as D1
 import ../../laws/defs/WorldAfterLock.bend as D2
 import ./PlanEffectFacts.bend as M1
+import ./ImportStarts.bend as Fast
 
 # Import rewriting. The text is cut at its newlines and joined back, and no
 # rewritten line holds a newline, so the lines afterwards are the lines
@@ -201,7 +202,16 @@ def by_line.arm(ss, ps, ok, ec, ne):
       Str.split_join(U.reimport.many.line(ss, p), U.reimport.many.lines(ss, r), '\n',
         many_lines_clear(ss, p <> r, ok, ec))
 
+def L1.rewrite_joined(ss, text):
+  Equal.cong(List<&2, String>, String, ls => String.join(ls, "\n"),
+    U.reimport.fast.lines(U.reimport.heads(ss), String.lines(text)),
+    U.reimport.many.lines(ss, String.lines(text)),
+    Fast.fast_lines(String.lines(text), ss))
+
 def L1.rewrite_by_line(ss, text, ok):
+  %Equal.sym(String, U.reimport.many(ss, text),
+      String.join(U.reimport.many.lines(ss, String.lines(text)), "\n"), L1.rewrite_joined(ss, text))
+    : {String.lines(_) == U.reimport.many.lines(ss, String.lines(text)) : List<&2, String>}
   by_line.arm(ss, String.split(text, '\n'), ok, Str.split_clear(text, '\n'),
     Str.split_cons(text, '\n'))
 

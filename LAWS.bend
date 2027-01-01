@@ -309,6 +309,7 @@ import ./laws/WalkKeepsHashesDistinct.bend as WalkKeepsHashesDistinct
 import ./laws/WalkPinsLedgerSources.bend as WalkPinsLedgerSources
 import ./laws/WorkspaceAddMovesMembers.bend as WorkspaceAddMovesMembers
 import ./laws/WorkspaceAddRefusalWritesNothing.bend as WorkspaceAddRefusalWritesNothing
+import ./laws/WorkspaceAddJoinedOnce.bend as WorkspaceAddJoinedOnce
 import ./laws/WorkspaceAddRemoveRelock.bend as WorkspaceAddRemoveRelock
 import ./laws/WorkspaceAddShares.bend as WorkspaceAddShares
 import ./laws/WorkspaceDoctorPerMember.bend as WorkspaceDoctorPerMember

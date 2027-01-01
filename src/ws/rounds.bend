@@ -116,9 +116,11 @@ def locking.root(+root: Rel.Rooted, did: AR.Did, +aw: A.World, locks: List<&2, L
   +was = Rel.ledgers(root, edit, AR.left.of(dep, aw), A.ledger(aw))
   +ch = Rel.add.change.of(root, Rel.add.dep.of(root, dep), aw)
   +now = Rel.spread(was, ch)
-  +ss = Rel.add.swaps.of(root, AR.swaps.of(dep, aw), ch, now)
+  +tn = Rel.add.turned(root, AR.swaps.of(dep, aw), ch, now)
+  +ss = Rel.turned.swaps(tn)
   Locking{edit, Rel.add.moves.of(root, was, now, ss, dep), hash,
-    begun(Rel.lock.of(now, Rel.rooted.moved(root, ss), List.append(&2, LW.Reply, seeds, locks)))}
+    begun(Rel.lock.kept(Rel.turned.joined(tn), now, Rel.rooted.moved(root, ss),
+      List.append(&2, LW.Reply, seeds, locks)))}
 
 # the lock after an add that decided this
 def locking(ws: Rel.Ws, did: AR.Did, world: AR.World) -> At:
