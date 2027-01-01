@@ -11,7 +11,7 @@ def Laws.fetch_replies_join(_here, _ledger, _lock, _replies, _rs):
 def Laws.doctor_replies_join(_cc, _lib, _ledger, _lock, _replies, _rs):
   {==}
 
-def Laws.publish_replies_join(_here, _ledger, _replies, _rs):
+def Laws.publish_replies_join(_here, _ledger, _replies, _rs, _version):
   {==}
 
 def Laws.tool_replies_join(

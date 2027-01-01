@@ -2,5 +2,5 @@
 import Base
 import ../laws/PublishNeedsLedger.bend as Laws
 
-def Laws.pub_needs_ledger(_here, _rs):
+def Laws.pub_needs_ledger(_here, _rs, _v):
   {==}

@@ -192,10 +192,18 @@ type Named is Data:
   ByName{nv: String}
   Unnamed{why: String}
 
-# why a `publish-as` with no `version` is refused
-def why.nover(+name: String) -> String:
+# why a `publish-as` is not published while nothing says its version
+def why.unversioned(+name: String) -> String:
   "ez: ez.toml's [package] has publish-as = \"" ++ name ++ "\" and no version; " ++
-    "a named publish needs both, and one with neither publishes by hash"
+    "pass --version MAJOR.MINOR.PATCH to ez publish, or set version in ez.toml"
+
+# why a `--version` beside another `version` in ez.toml is refused
+def why.differs(+asked: String, +ver: String) -> String:
+  "ez: --version " ++ asked ++ " differs from version = \"" ++ ver ++ "\" in ez.toml's [package]"
+
+# why a `--version` for a ledger with no `publish-as` is refused
+def why.nameless(+asked: String) -> String:
+  "ez: --version " ++ asked ++ " is the version of a name, and ez.toml's [package] has no publish-as"
 
 # why a `version` with no `publish-as` is refused
 def why.noname(+ver: String) -> String:
@@ -213,6 +221,11 @@ def why.ver(+ver: String) -> String:
     "with no leading zeros and no pre-release or build suffix, which ez " ++
     "publishes as bend's four-part MAJOR.MINOR.PATCH.0"
 
+# and a `--version` that is none, said as the option it is
+def why.asked(+asked: String) -> String:
+  "ez: --version " ++ asked ++ " is not MAJOR.MINOR.PATCH: three numbers with no leading zeros " ++
+    "and no pre-release or build suffix"
+
 # both keys given: the name first, then the version, then the name bend is
 # asked for, the version with bend's fourth number, `0`, after it
 def naming.both(name: Bool, ver: Bool, +pa: String, +pv: String) -> Named:
@@ -226,9 +239,17 @@ def naming.both(name: Bool, ver: Bool, +pa: String, +pv: String) -> Named:
         case True{}:
           ByName{pa ++ "@" ++ pv ++ ".0"}
 
-# which of the two keys the ledger gives. Neither is a publish by hash, as
-# before the keys existed; one without the other is refused rather than
-# guessed at, as `cargo publish` refuses a package with no version.
+# a `publish-as` with no version: imported by its hash, when it is a name
+def naming.alone(name: Bool, +pa: String) -> Named:
+  match name:
+    case False{}:
+      Unnamed{why.name(pa)}
+    case True{}:
+      ByHash{}
+
+# which of the two keys the ledger gives. Neither is a hash, as before the
+# keys existed, and so is `publish-as` alone, whose version is given when it
+# is published; `version` alone is refused.
 def naming.go(noname: Bool, nover: Bool, +pa: String, +pv: String) -> Named:
   match noname:
     case True{}:
@@ -240,13 +261,80 @@ def naming.go(noname: Bool, nover: Bool, +pa: String, +pv: String) -> Named:
     case False{}:
       match nover:
         case True{}:
-          Unnamed{why.nover(pa)}
+          naming.alone(K.name.part(pa), pa)
         case False{}:
           naming.both(K.name.part(pa), semver(pv), pa, pv)
 
-# how `publish-as` and `version` name the package
+# how `publish-as` and `version` name the package to those that import it
 def naming(+pa: String, +pv: String) -> Named:
   naming.go(String.is_empty(pa), String.is_empty(pv), pa, pv)
+
+# with no `--version`, a package with a name and no version is not published:
+# by its hash it would go up unnamed for good
+def publishing.unasked(got: Named, nameless: Bool, +pa: String) -> Named:
+  match got:
+    case ByHash{}:
+      match nameless:
+        case True{}:
+          ByHash{}
+        case False{}:
+          Unnamed{why.unversioned(pa)}
+    case ByName{nv}:
+      ByName{nv}
+    case Unnamed{why}:
+      Unnamed{why}
+
+# a `--version` beside a `version`: the same one, or neither is taken
+def publishing.both(same: Bool, +pa: String, +pv: String, +asked: String) -> Named:
+  match same:
+    case True{}:
+      naming(pa, pv)
+    case False{}:
+      Unnamed{why.differs(asked, pv)}
+
+# a name whose version is `--version`'s
+def publishing.given(name: Bool, ver: Bool, +pa: String, +asked: String) -> Named:
+  match name:
+    case False{}:
+      Unnamed{why.name(pa)}
+    case True{}:
+      match ver:
+        case False{}:
+          Unnamed{why.asked(asked)}
+        case True{}:
+          ByName{pa ++ "@" ++ asked ++ ".0"}
+
+# `--version` where ez.toml gives a name: the version when ez.toml gives none
+def publishing.named(nover: Bool, +pa: String, +pv: String, +asked: String) -> Named:
+  match nover:
+    case True{}:
+      publishing.given(K.name.part(pa), semver(asked), pa, asked)
+    case False{}:
+      publishing.both(String.eq(pv, asked), pa, pv, asked)
+
+# `--version` where ez.toml gives no name
+def publishing.nameless(nover: Bool, +pa: String, +pv: String, +asked: String) -> Named:
+  match nover:
+    case True{}:
+      Unnamed{why.nameless(asked)}
+    case False{}:
+      naming(pa, pv)
+
+def publishing.asked(noname: Bool, +pa: String, +pv: String, +asked: String) -> Named:
+  match noname:
+    case True{}:
+      publishing.nameless(String.is_empty(pv), pa, pv, asked)
+    case False{}:
+      publishing.named(String.is_empty(pv), pa, pv, asked)
+
+# how `ez publish` names the package: by the two keys, and by what
+# `--version` said, if it was given (laws/PublishVersionGiven.bend)
+def publishing(+pa: String, +pv: String, asked: Maybe<&2, String>) -> Named:
+  match asked:
+    case None{}:
+      publishing.unasked(naming(pa, pv), String.is_empty(pa), pa)
+    case Some{v}:
+      publishing.asked(String.is_empty(pa), pa, pv, v)
 
 # ---------------------------------------------------------------------------
 # the ledger
@@ -268,29 +356,29 @@ def led.named(+entry: String, got: Named) -> Led:
       LedNo{why}
 
 # the entry a parsed ledger names, `main.bend` when it names none, and the
-# name its `publish-as` and `version` give it
-def led.read(ledger: M.Read) -> Led:
+# name its `publish-as` and `version`, and `--version`, give it
+def led.read(ledger: M.Read, asked: Maybe<&2, String>) -> Led:
   match ledger:
     case M.Bad{why}:
       LedNo{M.said(why)}
     case M.Good{m}:
       M.Manifest{_n, +e, _b, _h, +pa, +pv, _ds, _ts} = m
-      led.named(Bool.pick(String, String.is_empty(e), "main.bend", e), naming(pa, pv))
+      led.named(Bool.pick(String, String.is_empty(e), "main.bend", e), publishing(pa, pv, asked))
 
 # the ledger read. With no ez.toml there is no package, and nothing is
 # guessed in its place (`cargo publish` refuses a directory with no
 # Cargo.toml the same way).
-def led.of(got: Maybe<&2, Book.Book>) -> Led:
+def led.of(got: Maybe<&2, Book.Book>, asked: Maybe<&2, String>) -> Led:
   match got:
     case None{}:
       LedNo{"ez: no " ++ PW.toml() ++ " here; ez publish sends the package " ++
         "a project's ledger names, and ez init makes one"}
     case Some{book}:
-      led.read(Book.read(book))
+      led.read(Book.read(book), asked)
 
 # what the World's ledger says
-def led(world: PW.World) -> Led:
-  led.of(PW.ledger(world))
+def led(+world: PW.World) -> Led:
+  led.of(PW.ledger(world), PW.asked(world))
 
 # the entry, as the walk takes it, "" when the ledger names none
 def entry.of(ledger: Led) -> String:

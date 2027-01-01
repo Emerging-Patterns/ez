@@ -134,8 +134,8 @@ def run(as: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
 # the hub once the tree is clean and git tracks every file of the package,
 # and bend's answer checked against the `0x` name ez computed. A ledger that
 # is missing or does not parse is refused, and nothing is sent.
-def publish() -> IO(Unit):  # noqa: L001 IO driver
-  PubRun.run()
+def publish(version: Maybe<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
+  PubRun.run(version)
 
 # `ez lock`, plain or `--upgrade`, is the planner's
 # (lock/plan.bend, lock/up.bend): a plain lock copies every pin as the ledger

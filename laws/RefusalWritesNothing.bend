@@ -93,6 +93,7 @@ law pub_misnamed_writes_nothing:
   for +here: String
   for +text: Book.Book
   for +rs: List<&2, PW.Reply>
+  for +v: Maybe<&2, String>
   for +n: String
   for +e: String
   for +b: String
@@ -103,8 +104,8 @@ law pub_misnamed_writes_nothing:
   for +ts: List<&2, M.Cli>
   for +why: String
   for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
-  for u: {PP.naming(pa, pv) == PP.Unnamed{why} : PP.Named}
-  {PP.plan(PW.World{here, Some{text}, rs}) == P.Plan{[], P.Refused{why}} : P.Plan}
+  for u: {PP.publishing(pa, pv, v) == PP.Unnamed{why} : PP.Named}
+  {PP.plan(PW.World{here, Some{text}, rs, v}) == P.Plan{[], P.Refused{why}} : P.Plan}
 
 # LAW: and its plan has no effect at all: it writes nothing and says nothing
 # but why it refuses

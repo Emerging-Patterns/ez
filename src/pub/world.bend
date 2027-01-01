@@ -1,8 +1,9 @@
 # pub/world: what `ez publish` reads. The directory the project is in
 # (`here`), which git is asked about; ez.toml beside its lock
-# (lock/book.bend), None when there is no ez.toml; and the answers to the questions the planner (pub/plan.bend)
-# asked. There is no field for BEND_LIB, the hub or the clock, because the
-# planner reads none of them.
+# (lock/book.bend), None when there is no ez.toml; the answers to the
+# questions the planner (pub/plan.bend) asked; and what `--version` said, if
+# it was given. There is no field for BEND_LIB, the hub or the clock, because
+# the planner reads none of them.
 #
 # A question is one of the tool commands' own (tool/world.bend): `Locate` for
 # what git says of the project, `git status --porcelain
@@ -38,7 +39,7 @@ type Reply is Data:
 
 # everything `ez publish` reads
 type World is Data:
-  World{here: String, ledger: Maybe<&2, Book.Book>, replies: List<&2, Reply>}
+  World{here: String, ledger: Maybe<&2, Book.Book>, replies: List<&2, Reply>, version: Maybe<&2, String>}
 
 # the ledger's path, which is fixed
 def toml() -> String:
@@ -46,18 +47,23 @@ def toml() -> String:
 
 # the directory the project is in
 def here(world: World) -> String:
-  World{h, _ledger, _replies} = world
+  World{h, _ledger, _replies, _version} = world
   h
 
 # the ledger, None when there is no ez.toml
 def ledger(world: World) -> Maybe<&2, Book.Book>:
-  World{_here, l, _replies} = world
+  World{_here, l, _replies, _version} = world
   l
 
 # every question answered so far
 def replies(world: World) -> List<&2, Reply>:
-  World{_here, _ledger, rs} = world
+  World{_here, _ledger, rs, _version} = world
   rs
+
+# what `--version` said, None when it was not given
+def asked(world: World) -> Maybe<&2, String>:
+  World{_here, _ledger, _replies, v} = world
+  v
 
 # the key a question is looked up by. A command uploads once, so the upload's
 # key does not name the entry: the planner looks its answer up without
@@ -104,5 +110,5 @@ def heard(+world: World, ask: Ask) -> Heard:
 
 # the World with more answers in it
 def more(world: World, rs: List<&2, Reply>) -> World:
-  World{here, ledger, replies} = world
-  World{here, ledger, List.append(&2, Reply, replies, rs)}
+  World{here, ledger, replies, version} = world
+  World{here, ledger, List.append(&2, Reply, replies, rs), version}

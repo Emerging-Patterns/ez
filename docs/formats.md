@@ -89,7 +89,7 @@ hub = "bolt@1.90.0.0"
 | `bin` | the file `ez build`, `ez run` and the tool commands build; the entry when absent |
 | `hub` | the hub the packages come from; `https://hub.bend-lang.com` when absent |
 | `publish-as` | the hub name `ez publish` names the package by; absent publishes it by hash alone |
-| `version` | the version `ez publish` names it with |
+| `version` | the version `ez publish` names it with; with `publish-as` alone, `ez publish --version` says it, and members import the package by hash |
 
 A root ledger with no `[package]` table is a virtual workspace root.
 

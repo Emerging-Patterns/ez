@@ -7,6 +7,10 @@
 # and never asks the hub or reads the lock being rewritten for it. Editing
 # such a member and running `ez lock` rewrites no source.
 #
+# A member with `publish-as` alone, its version given when it is published
+# (laws/PublishVersionGiven.bend), is imported by its hash like one with
+# neither key.
+#
 # also rests on: laws/LedgerNamesFirst.bend, laws/LockLaysItsNames.bend,
 # laws/PlainLockWritesOnlyLock.bend, laws/ResolvedMembersJoin.bend,
 # laws/ResolvedNotAsked.bend

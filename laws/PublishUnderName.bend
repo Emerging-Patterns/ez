@@ -1,25 +1,27 @@
-# `ez publish` publishes under a name when the ledger's `[package]` table
-# gives both `publish-as` and `version`: it runs `bend <entry> --publish
+# `ez publish` publishes under a name when `PP.publishing` reads one from the
+# ledger's `[package]` table and `--version`: it runs `bend <entry> --publish
 # <publish-as>@<version>.0` and, on success, prints the hash and the import
 # line by that name. `publish-as` must be a hub name as bend's NAMED rule
-# reads one, and `version` MAJOR.MINOR.PATCH with no leading zeros and no
-# pre-release or build suffix. With only one of the two keys, or with either
-# one malformed, it refuses before it asks git anything or sends anything.
-# With neither it publishes by hash as before.
+# reads one, and a version MAJOR.MINOR.PATCH with no leading zeros and no
+# pre-release or build suffix. `version` without `publish-as`, or either one
+# malformed, refuses before it asks git anything or sends anything, and so
+# does a `publish-as` whose version nothing gives
+# (laws/PublishVersionGiven.bend). With neither key it publishes by hash as
+# before.
 #
 # This guarantee is proved over the plan `ez publish` runs
 # (`src/pub/plan.bend`). `PP.naming` reads the two `[package]` keys the
 # ledger model carries: neither is a publish by hash (`neither_is_hash`),
-# one without the other is refused naming the key that is missing
-# (`name_needs_version`, `version_needs_name`), a `publish-as` that
-# `K.name.part` refuses, the NAMED name rule the package walk already reads
-# imports by, is refused (`bad_name_refused`), and so is a `version` that
-# `PP.semver` refuses: one with a character other than a digit or a dot
-# anywhere (`semver_needs_digits`, `prerelease_refused`, `build_refused`),
-# or one that is not three numbers each as `K.ver.num` reads one
-# (`bad_version_refused`). Both good are `<publish-as>@<version>.0`
-# (`named_is_four_part`). Over a World whose ledger text parses to a model
-# with those keys, a refusal stops before git is asked
+# `version` with no `publish-as` is refused naming the key that is missing
+# (`version_needs_name`), a `publish-as` that `K.name.part` refuses, the
+# NAMED name rule the package walk already reads imports by, is refused
+# (`bad_name_refused`), and so is a `version` that `PP.semver` refuses: one
+# with a character other than a digit or a dot anywhere
+# (`semver_needs_digits`, `prerelease_refused`, `build_refused`), or one that
+# is not three numbers each as `K.ver.num` reads one (`bad_version_refused`).
+# Both good are `<publish-as>@<version>.0` (`named_is_four_part`). Over a
+# World whose ledger text parses to a model with those keys, and whatever
+# `--version` said, what `PP.publishing` refuses stops before git is asked
 # (`pub_misnamed_stops`) and its plan is the refusal alone
 # (`pub_misnamed_writes_nothing`); a name is asked for in the upload
 # question (`pub_named_uploads_named`), and no name asks for the upload by
@@ -76,15 +78,7 @@ law neither_is_hash:
   for e1: {True{} == String.is_empty(pv) : Bool}
   {PP.naming(pa, pv) == PP.ByHash{} : PP.Named}
 
-# LAW: `publish-as` with no `version` is refused, naming the missing key
-law name_needs_version:
-  for +pa: String
-  for +pv: String
-  for e0: {False{} == String.is_empty(pa) : Bool}
-  for e1: {True{} == String.is_empty(pv) : Bool}
-  {PP.naming(pa, pv) == PP.Unnamed{PP.why.nover(pa)} : PP.Named}
-
-# LAW: and `version` with no `publish-as`
+# LAW: `version` with no `publish-as` is refused, naming the missing key
 law version_needs_name:
   for +pa: String
   for +pv: String
@@ -144,6 +138,7 @@ law pub_misnamed_stops:
   for +here: String
   for +text: Book.Book
   for +rs: List<&2, PW.Reply>
+  for +v: Maybe<&2, String>
   for +n: String
   for +e: String
   for +b: String
@@ -154,8 +149,8 @@ law pub_misnamed_stops:
   for +ts: List<&2, M.Cli>
   for +why: String
   for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
-  for u: {PP.naming(pa, pv) == PP.Unnamed{why} : PP.Named}
-  {PP.stops(PW.World{here, Some{text}, rs}) == True{} : Bool}
+  for u: {PP.publishing(pa, pv, v) == PP.Unnamed{why} : PP.Named}
+  {PP.stops(PW.World{here, Some{text}, rs, v}) == True{} : Bool}
 
 # LAW: a World whose ledger names the package asks for the upload under that
 # name
@@ -163,6 +158,7 @@ law pub_named_uploads_named:
   for +here: String
   for +text: Book.Book
   for +rs: List<&2, PW.Reply>
+  for +v: Maybe<&2, String>
   for +n: String
   for +e: String
   for +b: String
@@ -173,15 +169,16 @@ law pub_named_uploads_named:
   for +ts: List<&2, M.Cli>
   for +nv: String
   for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
-  for u: {PP.naming(pa, pv) == PP.ByName{nv} : PP.Named}
-  {PP.upload(PW.World{here, Some{text}, rs}) == PW.Upload{PP.entry(PW.World{here, Some{text}, rs}), nv,
-    PP.said(PW.World{here, Some{text}, rs})} : PW.Ask}
+  for u: {PP.publishing(pa, pv, v) == PP.ByName{nv} : PP.Named}
+  {PP.upload(PW.World{here, Some{text}, rs, v}) == PW.Upload{PP.entry(PW.World{here, Some{text}, rs, v}), nv,
+    PP.said(PW.World{here, Some{text}, rs, v})} : PW.Ask}
 
 # LAW: and one whose ledger names none asks for the upload by hash
 law pub_unnamed_uploads_by_hash:
   for +here: String
   for +text: Book.Book
   for +rs: List<&2, PW.Reply>
+  for +v: Maybe<&2, String>
   for +n: String
   for +e: String
   for +b: String
@@ -191,9 +188,9 @@ law pub_unnamed_uploads_by_hash:
   for +ds: List<&2, M.Dep>
   for +ts: List<&2, M.Cli>
   for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
-  for u: {PP.naming(pa, pv) == PP.ByHash{} : PP.Named}
-  {PP.upload(PW.World{here, Some{text}, rs}) == PW.Upload{PP.entry(PW.World{here, Some{text}, rs}), "",
-    PP.said(PW.World{here, Some{text}, rs})} : PW.Ask}
+  for u: {PP.publishing(pa, pv, v) == PP.ByHash{} : PP.Named}
+  {PP.upload(PW.World{here, Some{text}, rs, v}) == PW.Upload{PP.entry(PW.World{here, Some{text}, rs, v}), "",
+    PP.said(PW.World{here, Some{text}, rs, v})} : PW.Ask}
 
 # LAW: a named publish that succeeds says the hash ez computed, then the
 # import line by the name it was published under
@@ -201,6 +198,7 @@ law pub_reports_name:
   for +here: String
   for +text: Book.Book
   for +rs: List<&2, PW.Reply>
+  for +v: Maybe<&2, String>
   for +n: String
   for +e: String
   for +b: String
@@ -211,10 +209,10 @@ law pub_reports_name:
   for +ts: List<&2, M.Cli>
   for +nv: String
   for g: {Book.read(text) == M.Good{M.Manifest{n, e, b, h, pa, pv, ds, ts}} : M.Read}
-  for u: {PP.naming(pa, pv) == PP.ByName{nv} : PP.Named}
-  for ok: {PP.succeeds(PW.World{here, Some{text}, rs}) == True{} : Bool}
-  {P.said(PP.plan(PW.World{here, Some{text}, rs})) == [PP.hash(PW.World{here, Some{text}, rs}),
-    Git.import.line(nv, PP.at(PW.World{here, Some{text}, rs}))] : List<&2, String>}
+  for u: {PP.publishing(pa, pv, v) == PP.ByName{nv} : PP.Named}
+  for ok: {PP.succeeds(PW.World{here, Some{text}, rs, v}) == True{} : Bool}
+  {P.said(PP.plan(PW.World{here, Some{text}, rs, v})) == [PP.hash(PW.World{here, Some{text}, rs, v}),
+    Git.import.line(nv, PP.at(PW.World{here, Some{text}, rs, v}))] : List<&2, String>}
 
 # LAW: the ledger `ez init` makes names no `publish-as` and no `version`,
 # whatever the package and entry: with `init_ledger_reads_back` it reads back

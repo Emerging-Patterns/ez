@@ -62,6 +62,11 @@ def dispatch.lock(+matched: Shake.Matched) -> IO(Unit):
   +only = L.get(matched, "package")
   WsRun.at.root(_u => Cmd.lock(up, only))
 
+# `ez publish`: the version `--version` gave, if any, in the member
+def dispatch.publish(matched: Shake.Matched) -> IO(Unit):
+  +version = Shake.get(matched, "version")
+  WsRun.in.member(_u => Cmd.publish(version))
+
 # what a subcommand runs. `L.line` never runs `CHelp`, which names no
 # command; it is here so the match is whole, and it writes the help a bare
 # `ez` would. The directories `ez check` and `ez build` write into are made
@@ -96,7 +101,7 @@ def dispatch(sub: L.Sub, +matched: Shake.Matched, +as: List<&2, String>) -> IO(U
     case L.CToolUpgrade{}:
       ToolRun.run(TW.Upgrade{}, L.get(matched, "target"), L.get(matched, "entry"))
     case L.CPublish{}:
-      WsRun.in.member(_u => Cmd.publish())
+      dispatch.publish(matched)
     case L.CTest{}:
       Test.run()
     case L.CProve{}:

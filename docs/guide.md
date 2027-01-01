@@ -116,7 +116,8 @@ entry = "src/lib.bend"
   so `ez fetch` puts them on `BEND_LIB` too.
 - `bin` is the file the tool commands build. With no `bin`, that is the entry.
 - `publish-as` and `version` name the package on the hub when it is published
-  (see [Publish](#publish)). `ez init` writes neither.
+  (see [Publish](#publish)). `version` may be left out and given to
+  `ez publish --version` instead. `ez init` writes neither.
 
 Paths in the ledger use forward slashes, on every system: write
 `src/main.bend`, not `src\main.bend`.
@@ -1043,7 +1044,7 @@ another hub names it in both places.
 
 A package can also go on the hub under a name, so that others import it as
 `<name>@<version>` (see [Named imports](#named-imports)). Give the ledger's
-`[package]` table both keys:
+`[package]` table `publish-as`, and a version:
 
 ```toml
 [package]
@@ -1059,6 +1060,13 @@ the hash and `import bend-tensors@1.2.0.0/tensors.bend as Tensors`. bend asks
 you to `bend login` the first time, and the hub refuses a name that is
 someone else's or a version that does not go up.
 
+The version can be left out of ez.toml and said when publishing, for a project
+whose version is already written elsewhere, such as in a release tag:
+
+```
+ez publish --version 1.2.0
+```
+
 - `publish-as` is a hub name, as bend's rule reads one: a lowercase letter,
   then a-z, 0-9 and `-`, 1 to 64 characters in all. Whether you may take a
   name is the hub's to decide. It is not `name`, which
@@ -1068,10 +1076,15 @@ someone else's or a version that does not go up.
   bend's versions have four numbers, so ez publishes `1.2.0` as `1.2.0.0`. A
   pre-release or build suffix, such as `1.2.0-rc.1` or `1.2.0+abc`, is
   refused: the hub has no way to write one.
-- With only one of the two keys, or with either one malformed, `ez publish`
-  refuses with exit 1 before it asks git anything or runs bend, and says which
-  key is missing or wrong.
-- With neither, it publishes by hash as above.
+- With `publish-as` and no `version`, `ez publish` needs `--version`, and
+  without it refuses, naming both ways to give one. It does not publish such a
+  package by hash.
+- `--version` beside a `version` in ez.toml must be the same one; another is
+  refused, naming both. `--version` with no `publish-as` is refused.
+- With `version` and no `publish-as`, or with either one or `--version`
+  malformed, `ez publish` refuses.
+- All of these exit 1 before ez asks git anything or runs bend.
+- With neither key, it publishes by hash as above.
 
 ## Tree
 
@@ -1343,7 +1356,8 @@ package from outside:
   under. To import one, record it under a name of its own (`ez add
   <name>@<version> --rename <other>`): that version stays. An import of a
   version that no ledger records moves to the member.
-- A member with neither is imported by its `0x` hash. Editing it moves its
+- A member with neither, or with `publish-as` and no `version`, is imported by
+  its `0x` hash. Editing it moves its
   hash and leaves the import lines naming the old one, so a plain `ez lock`
   refuses, naming the file, the member and `ez lock --upgrade --package
   <name>`, and writes nothing. That upgrade rewrites the lines, and carries

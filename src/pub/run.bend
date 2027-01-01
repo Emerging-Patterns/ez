@@ -109,10 +109,10 @@ def loop(fuel: Nat, +lib: String, +world: PW.World) -> IO(Unit):  # noqa: L001 I
 
 # `ez publish`: the package the project's ledger names, checked, sent, and
 # the hash bend answered checked against ez's own
-def run() -> IO(Unit):  # noqa: L001 IO entry of the command
+def run(+version: Maybe<&2, String>) -> IO(Unit):  # noqa: L001 IO entry of the command
   do IO<Unit>:
     lib : String <- Env.lib()
     +pwd : String <- R.exec(["pwd"])
     led : Maybe<&2, Book.Book> <- WsRun.book.here()
     ws : Rel.Ws <- WsRun.relock.ws()
-    loop(rounds(), lib, PW.World{String.trim(R.text(pwd)), Fold.seen(ws, led), []})
+    loop(rounds(), lib, PW.World{String.trim(R.text(pwd)), Fold.seen(ws, led), [], version})
