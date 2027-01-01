@@ -431,6 +431,11 @@ def accept.src(src: L.Src, how: How, +hash: String, +manifest: String, +ss: List
     case L.Member{_path, _entry}:
       member.how(how, hash, manifest, ss)
 
+# how the reason begins for a hash the ledger does not name and the hub does
+# not serve (ws/unserved.bend reads it)
+def unnamed(+hash: String) -> String:
+  "ez: " ++ hash ++ " is imported, ez.toml does not name it, and the hub at "
+
 # why a hub package could not be read. One the ledger names is explained the
 # way a hub miss always was. One it does not name is said to be unnamed, since
 # that, and not the hub, is what a person has to fix.
@@ -439,7 +444,7 @@ def hub.why(named: Bool, +hash: String, +hub: String, +why: String) -> String:
     case True{}:
       Say.hub.explain(hash, L.url_of(hub, hash, "manifest"), why)
     case False{}:
-      "ez: " ++ hash ++ " is imported, ez.toml does not name it, and the hub at " ++
+      unnamed(hash) ++
         hub ++ " did not serve it (" ++ why ++ "). A package taken from git is recorded with `ez add`. " ++
         "If you changed its tag or rev in ez.toml, change it back and `ez add` the new one, which " ++
         "moves the import lines too."

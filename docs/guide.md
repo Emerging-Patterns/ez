@@ -1352,6 +1352,12 @@ package from outside:
   moves the member too, and does the same with the lines that name it, in one
   run, with `--package <dependency>` as well.
 
+  That takes the lock that records the old hash. With no record of it, `ez
+  lock` asks the hub for the hash, and when the hub has no such package it
+  also names the members that have every file imported under it, each with
+  its hash now. A member whose own package holds the importing file is not
+  among them. Write the one you meant on the import line and run `ez lock`.
+
 `ez fetch` lays a member from the committed tree, and only when its walk
 hashes to what the lock records; a member edited since the lock was written
 is refused by name and nothing is laid. The `LICENSE` and the `README.md`
