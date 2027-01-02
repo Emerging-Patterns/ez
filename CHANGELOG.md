@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.68.0](https://github.com/Emerging-Patterns/ez/compare/v1.67.0...v1.68.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **nix:** mkDocs is called mkDocCheck ([#307](https://github.com/Emerging-Patterns/ez/issues/307))
+
+### Features
+
+* **nix:** mkDocs is called mkDocCheck ([#307](https://github.com/Emerging-Patterns/ez/issues/307)) ([9f7270a](https://github.com/Emerging-Patterns/ez/commit/9f7270a3a26c485fd2a41e7f4a5ebfe0f4939975))
+
+
+### Bug Fixes
+
+* **nix:** mkDocs takes doccmd from its own flake ([#306](https://github.com/Emerging-Patterns/ez/issues/306)) ([08e7473](https://github.com/Emerging-Patterns/ez/commit/08e7473dfe5d4891b64abde3bdd9930121be7ded))
+
 ## [1.67.0](https://github.com/Emerging-Patterns/ez/compare/v1.66.0...v1.67.0) (2027-01-02)
 
 
