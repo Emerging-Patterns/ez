@@ -351,6 +351,39 @@ rec {
       })
       (copyTree src (lib.escapeShellArgs ([ "bolt" ] ++ words)));
 
+  # Every `bend` code block of the documents, each checked as a program of its
+  # own with `bend --check-only` in a copy of src: doccmd hands the blocks to
+  # ./bend-doc.py, which reads an import of the documented package from that
+  # copy. An error names the document's line. `paths` are files and directories
+  # under src; by default README.md and docs/, whichever src has. A check that
+  # finds no block to check fails. `bend`, `lock` and `bendLib` are as in
+  # mkLint.
+  mkDocs = {
+    src,
+    bend ? defaultBend,
+    name ? "docs",
+    lock ? null,
+    bendLib ? null,
+    paths ? builtins.filter (p: builtins.pathExists (src + "/${p}")) [ "README.md" "docs" ],
+  }:
+    pkgs.runCommand name
+      (withBendLib (bendLibFor bendLib src lock) {
+        nativeBuildInputs = [ bend pkgs.python3 (pkgs.callPackage ./doccmd.nix { }) ];
+      })
+      (copyTree src ''
+        export HOME=$TMPDIR/home
+        mkdir -p "$HOME"
+        doccmd --language bend --command "python3 ${./bend-doc.py}" \
+          --temporary-file-extension .bend --markdown-extension .md --myst-extension . \
+          --no-write-to-file --no-respect-gitignore --continue-on-error --use-pty no \
+          --example-workers "$NIX_BUILD_CORES" --verbose \
+          ${lib.escapeShellArgs paths} 2>&1 | tee "$TMPDIR/said"
+        grep -q "on code block at" "$TMPDIR/said" || {
+          echo "no bend block in: ${toString paths}"
+          exit 1
+        }
+      '');
+
   # ez's own repo as a fresh clone would have it, with no network: the
   # tracked files of src in a new git repo, the lock's BEND_LIB copied into
   # .ez/lib, then the README's steps. `sh bootstrap.sh` must fetch nothing and
