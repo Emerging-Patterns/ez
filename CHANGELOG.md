@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.67.0](https://github.com/Emerging-Patterns/ez/compare/v1.66.0...v1.67.0) (2027-01-02)
+
+
+### Features
+
+* **nix:** mkDocs checks the Bend code in a project's docs ([#304](https://github.com/Emerging-Patterns/ez/issues/304)) ([27bd1a8](https://github.com/Emerging-Patterns/ez/commit/27bd1a82c9c7f6b478305f3935a27d4847c6d9df))
+
 ## [1.66.0](https://github.com/Emerging-Patterns/ez/compare/v1.65.0...v1.66.0) (2027-01-01)
 
 
