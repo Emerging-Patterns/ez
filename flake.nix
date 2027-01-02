@@ -1,7 +1,7 @@
 {
   # bend comes from bendlang/bend's own flake; this one adds the clang the
-  # native lane needs. Nothing else: ez is Bend, and what it shells out to is
-  # git and coreutils.
+  # native lane needs, and doccmd for mkDocs. Nothing else: ez is Bend, and
+  # what it shells out to is git and coreutils.
   description = "ez: dependency tracking, lockfile and vendoring tool for Bend 2, written in Bend";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -9,6 +9,14 @@
   # v2.0.41 tag may package the release before it)
   inputs.bend = {
     url = "github:bendlang/bend/24cb8940881f80e3123d868f57f18c60592c7a8b";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  # what finds the code blocks for mkDocs. Its flake takes every Python package
+  # from its own uv.lock and only Python itself from nixpkgs. Pinned by tag:
+  # nix/bend-doc.py reads the names it gives the blocks' files.
+  inputs.doccmd = {
+    url = "github:adamtheturtle/doccmd/2026.12.14";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
@@ -20,7 +28,10 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           bend = inputs.bend.packages.${system}.default;
-          ez = import ./nix/lib.nix { inherit pkgs bend; };
+          ez = import ./nix/lib.nix {
+            inherit pkgs bend;
+            doccmd = inputs.doccmd.packages.${system}.default;
+          };
           bend-cc = ez.bend-cc;
           libssl = "${pkgs.openssl.out}/lib/libssl${pkgs.stdenv.hostPlatform.extensions.sharedLibrary}";
 

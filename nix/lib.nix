@@ -3,7 +3,7 @@
 #   ez = inputs.ez.lib.${system};
 #   bolt = ez.toolPackage { name = "bolt"; inherit src; };
 #   lint = ez.mkLint { src = self; };
-{ pkgs, bend ? null }:
+{ pkgs, bend ? null, doccmd ? throw "mkDocs needs doccmd" }:
 
 let
   lib = pkgs.lib;
@@ -368,7 +368,7 @@ rec {
   }:
     pkgs.runCommand name
       (withBendLib (bendLibFor bendLib src lock) {
-        nativeBuildInputs = [ bend pkgs.python3 (pkgs.callPackage ./doccmd.nix { }) ];
+        nativeBuildInputs = [ bend pkgs.python3 doccmd ];
       })
       (copyTree src ''
         export HOME=$TMPDIR/home
