@@ -1423,7 +1423,7 @@ checks.${system}.proofs = ez.mkProofs {
   name = "…-proofs";
 };
 lint = ez.mkLint { src = self; };
-docs = ez.mkDocs { src = self; };
+docs = ez.mkDocCheck { src = self; };
 ```
 
 - `mkPackage` builds `bin` from `ez.toml` when that is set, otherwise
@@ -1446,7 +1446,7 @@ docs = ez.mkDocs { src = self; };
   version is a bolt before 1.65.0, whose bare `bolt` linted (`ez.lintArgs
   pin` is that choice). `args` overrides the words after `bolt`; with an
   explicit `bolt` they default to `check`.
-- `mkDocs` checks the Bend code in `README.md` and `docs/`; see [Code in the
+- `mkDocCheck` checks the Bend code in `README.md` and `docs/`; see [Code in the
   docs](#code-in-the-docs).
 - `toolPackage` builds one locked tool, from its commit or from its hub
   packages, and `devPackages src` builds every
@@ -1463,8 +1463,8 @@ byte. CI also follows the README's install steps without nix and runs
 
 ### Code in the docs
 
-`mkDocs` runs `bend --check-only` on every code block tagged `bend`, each as a
-program of its own, and names the line of the document an error is on. It
+`mkDocCheck` runs `bend --check-only` on every code block tagged `bend`, each
+as a program of its own, and names the line of the document an error is on. It
 looks in `README.md` and `docs/`, or in `paths`, a list of files and
 directories. Nothing is run, and there is no network: a block may import
 what `ez.lock.toml` locks.
