@@ -91,6 +91,7 @@
           #               bendLib?, wrapEnv?, defaultWrapEnv?, extraPath?, extraInstall? }
           #   mkProofs { ez, src, name?, lock?, bendLib? }
           #   mkLint { src, bolt?, bend?, name?, lock?, bendLib?, args? }
+          #   mkDocs { src, bend?, name?, lock?, bendLib?, paths? }
           #   lintArgs pin                    the words after `bolt` that
           #                                   lint: `check` from bolt 1.65.0,
           #                                   none before
@@ -100,7 +101,7 @@
           #   mkShell { packages, extraHook?, src? }
           # mkPackage builds `bin` from ez.toml, otherwise `entry`, otherwise
           # main.bend, and wraps $out/bin/<name> with bend on PATH. Version falls
-          # back to 0.1.0. mkProofs and mkLint set BEND_LIB from an explicit
+          # back to 0.1.0. mkProofs, mkLint and mkDocs set BEND_LIB from an explicit
           # bendLib, else from lock (or src/ez.lock.toml), else set none.
           # mkFresh is ez's own fresh-clone check: bootstrap.sh over the lock's
           # BEND_LIB fetches nothing, the README's build builds, and `ez lock`
@@ -147,6 +148,12 @@
             hub-tool = import ./nix/tests/hub-tool.nix {
               inherit pkgs bend;
               nativeBuildInputs = [ ez.cc ];
+            };
+            # mkDocs over a small project, and over it broken six ways, each
+            # of which has to fail at the document's line
+            docs = import ./nix/tests/docs.nix {
+              inherit pkgs;
+              inherit (ez) mkDocs;
             };
             # `ez add` writes the lock (laws/AddRemoveRelock.bend): an add
             # on a project that already imports the package, then mkPackage

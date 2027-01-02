@@ -1,0 +1,4 @@
+[package]
+name = "docs"
+publish-as = "docs-fixture"
+entry = "main.bend"

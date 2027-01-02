@@ -1423,6 +1423,7 @@ checks.${system}.proofs = ez.mkProofs {
   name = "…-proofs";
 };
 lint = ez.mkLint { src = self; };
+docs = ez.mkDocs { src = self; };
 ```
 
 - `mkPackage` builds `bin` from `ez.toml` when that is set, otherwise
@@ -1445,6 +1446,8 @@ lint = ez.mkLint { src = self; };
   version is a bolt before 1.65.0, whose bare `bolt` linted (`ez.lintArgs
   pin` is that choice). `args` overrides the words after `bolt`; with an
   explicit `bolt` they default to `check`.
+- `mkDocs` checks the Bend code in `README.md` and `docs/`; see [Code in the
+  docs](#code-in-the-docs).
 - `toolPackage` builds one locked tool, from its commit or from its hub
   packages, and `devPackages src` builds every
   one.
@@ -1457,6 +1460,57 @@ This repo's `fresh` check (`mkFresh`) is a clone with no network:
 builds, and `ez lock` with `ez.lock.toml` deleted writes it back byte for
 byte. CI also follows the README's install steps without nix and runs
 `ez prove`.
+
+### Code in the docs
+
+`mkDocs` runs `bend --check-only` on every code block tagged `bend`, each as a
+program of its own, and names the line of the document an error is on. It
+looks in `README.md` and `docs/`, or in `paths`, a list of files and
+directories. Nothing is run, and there is no network: a block may import
+what `ez.lock.toml` locks.
+
+An import of the package itself, `import acme-json@1.4.0.0/main.bend`, is read
+from the tree being checked, whatever the version. So a release pull request
+passes with a version the hub does not have yet, and `X.Y.Z.0` can stand for
+"the one you have". The package's hub name is `publish-as` in `ez.toml`, or
+`name` without one.
+
+[doccmd](https://github.com/adamtheturtle/doccmd) finds the blocks, and its
+comments say what a block needs that a reader does not. They do not show on
+the rendered page:
+
+````markdown
+<!--- group doccmd[all]: start -->
+
+<!--- invisible-code-block: bend
+import acme-json@X.Y.Z.0/main.bend as Json
+-->
+
+```bend
+def one() -> String:
+  Json.print(Json.num("1"))
+```
+
+<!--- invisible-code-block: bend
+law one_is_1:
+  {one() == "1" : String}
+def one_is_1():
+  {==}
+-->
+
+<!--- group doccmd[all]: end -->
+````
+
+- The blocks between `group` comments are one program, so a later block can use
+  what an earlier one imports and defines.
+- An `invisible-code-block` holds what the page leaves out. A law there keeps a
+  result the page states true.
+- `<!--- skip doccmd[all]: next -->` leaves out the block after it, for one
+  that is a sketch and not a program.
+
+A block that reaches an effect or an `@unsafe` def passes when it type-checks,
+unless that is how it proves a law. A fence with no tag is not looked at, and
+the check fails when it finds no block at all.
 
 ## Prove and test
 
