@@ -1,8 +1,8 @@
-# mkDocs over a small project, then over the same project broken one way at a
-# time: each broken one must fail, and say what ./docs leads one to expect at
+# mkDocCheck over a small project, then over the same project broken one way at
+# a time: each broken one must fail, and say what ./docs leads one to expect at
 # the line of the document it is on. ./docs holds the ledger and the
 # documents. Its program is a string here for the reason named.nix gives.
-{ pkgs, mkDocs }:
+{ pkgs, mkDocCheck }:
 
 let
   lib = pkgs.lib;
@@ -22,7 +22,7 @@ let
   '';
 
   # the check over ./docs with the shell lines `edit` run in it first
-  docs = name: edit: mkDocs {
+  docs = name: edit: mkDocCheck {
     name = "docs-${name}";
     src = pkgs.runCommand "docs-${name}-src" { } ''
       cp -r ${./docs} $out

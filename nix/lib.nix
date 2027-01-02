@@ -3,7 +3,7 @@
 #   ez = inputs.ez.lib.${system};
 #   bolt = ez.toolPackage { name = "bolt"; inherit src; };
 #   lint = ez.mkLint { src = self; };
-{ pkgs, bend ? null, doccmd ? throw "mkDocs needs doccmd" }:
+{ pkgs, bend ? null, doccmd ? throw "mkDocCheck needs doccmd" }:
 
 let
   lib = pkgs.lib;
@@ -358,7 +358,7 @@ rec {
   # under src; by default README.md and docs/, whichever src has. A check that
   # finds no block to check fails. `bend`, `lock` and `bendLib` are as in
   # mkLint.
-  mkDocs = {
+  mkDocCheck = {
     src,
     bend ? defaultBend,
     name ? "docs",
